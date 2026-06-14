@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BuyLater — 想买清单</title>
+<link rel="stylesheet" href="css/tokens.css">
+<style>
+  .search-wrap { padding: var(--space-3) var(--space-4); background: var(--bg); position: sticky; top: 80px; z-index: 50; }
+  .filter-section { padding: 0 var(--space-4) var(--space-2); }
+  .filter-label { font-size: 11px; font-weight: 600; color: var(--meta); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 1px; }
+  .filter-row { margin-bottom: 10px; }
+  .list-header { display: flex; align-items: center; justify-content: space-between; padding: var(--space-2) var(--space-4); }
+  .list-count { font-size: 13px; color: var(--muted); }
+  .sort-btn {
+    display: flex; align-items: center; gap: 4px;
+    padding: 4px 10px; border-radius: var(--radius-pill);
+    font-size: 12px; font-weight: 500; color: var(--accent);
+    border: 1px solid var(--accent); background: transparent;
+    cursor: pointer; font-family: var(--font-body);
+  }
+  .product-list { padding: 0 var(--space-4); }
+  .product-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: var(--space-3) 0; cursor: pointer;
+    border-bottom: 1px solid var(--border-soft);
+    transition: background var(--motion-fast); text-decoration: none; color: inherit;
+  }
+  .product-row:active { background: var(--surface); }
+  .pr-icon {
+    width: 44px; height: 44px; border-radius: var(--radius-md);
+    background: var(--surface); display: flex;
+    align-items: center; justify-content: center;
+    font-size: 22px; flex-shrink: 0;
+  }
+  .pr-info { flex: 1; min-width: 0; }
+  .pr-name { font-size: 15px; font-weight: 500; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pr-meta-row { display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+  .pr-price { font-family: var(--font-mono); font-size: 13px; color: var(--fg-2); white-space: nowrap; }
+  .pr-price .arrow { color: var(--meta); margin: 0 2px; }
+  .pr-price .target { color: var(--meta); }
+  .pr-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .pr-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+  .pr-date { font-size: 10px; color: var(--meta); white-space: nowrap; }
+  .sort-menu {
+    position: absolute; top: 100%; right: var(--space-4);
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius-md); box-shadow: var(--elev-raised);
+    z-index: 60; overflow: hidden; display: none; min-width: 140px;
+  }
+  .sort-menu.visible { display: block; }
+  .sort-option {
+    display: block; width: 100%; padding: 10px 16px;
+    border: none; background: transparent; text-align: left;
+    font-family: var(--font-body); font-size: 14px; color: var(--fg);
+    cursor: pointer; transition: background var(--motion-fast);
+  }
+  .sort-option:hover { background: var(--surface); }
+  .sort-option.active { color: var(--accent); font-weight: 600; }
+  .sort-wrap { position: relative; }
+</style>
+</head>
+<body>
+
+<div class="app-frame" id="appFrame">
+  <div class="status-bar">
+    <span class="time">9:41</span>
+    <span class="icons">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C17.93 4.04 6.07 4.04 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-6-6l2 2c2.76-2.76 7.24-2.76 10 0l2-2C13.14 6.48 6.86 6.48 3 11z"/></svg>
+      <svg viewBox="0 0 24 24" fill="currentColor"><rect x="1" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.5" fill="none"/><rect x="20" y="9" width="2" height="6" rx="1" fill="currentColor"/></svg>
+    </span>
+  </div>
+
+  <div class="app-header">
+    <h1>想买清单</h1>
+    <div class="sort-wrap">
+      <button class="sort-btn" id="sortBtn" onclick="toggleSortMenu()">
+        排序 ▾
+      </button>
+      <div class="sort-menu" id="sortMenu">
+        <button class="sort-option active" onclick="setSort('newest',this)">最新添加</button>
+        <button class="sort-option" onclick="setSort('oldest',this)">最早添加</button>
+        <button class="sort-option" onclick="setSort('price-high',this)">价格从高到低</button>
+        <button class="sort-option" onclick="setSort('price-low',this)">价格从低到高</button>
+        <button class="sort-option" onclick="setSort('priority',this)">优先级</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 搜索栏 -->
+  <div class="search-wrap">
+    <div class="search-bar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="searchInput" placeholder="搜索商品名称..." oninput="render()">
+    </div>
+  </div>
+
+  <!-- 筛选 -->
+  <div class="filter-section">
+    <div class="filter-row">
+      <div class="filter-label">按状态</div>
+      <div class="filter-chips" id="statusChips"></div>
+    </div>
+    <div class="filter-row">
+      <div class="filter-label">按类型</div>
+      <div class="filter-chips" id="categoryChips"></div>
+    </div>
+    <div class="filter-row">
+      <div class="filter-label">按购物节</div>
+      <div class="filter-chips" id="festivalChips"></div>
+    </div>
+  </div>
+
+  <!-- 列表头部 -->
+  <div class="list-header">
+    <span class="list-count" id="listCount"></span>
+  </div>
+
+  <!-- 商品列表 -->
+  <div class="product-list" id="productList"></div>
+
+<!-- 底部导航 -->
+<nav class="bottom-nav">
+  <a class="nav-item" href="mobile-home.html">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    <span>首页</span>
+  </a>
+  <button class="nav-item active">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+    <span>想买清单</span>
+  </button>
+  <a class="nav-item" href="mobile-festival.html">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+    <span>购物节</span>
+  </a>
+</nav>
+</div>
+
+<!-- FAB -->
+<button class="fab" onclick="location.href='mobile-home.html'">＋</button>
+
+<script src="js/data.js"></script>
+<script>
+  let products = loadProducts();
+  let activeStatus = null;
+  let activeCategory = null;
+  let activeFestival = null;
+  let currentSort = 'newest';
+
+  // URL 参数预筛选
+  const params = new URLSearchParams(location.search);
+  if (params.get('status')) activeStatus = params.get('status');
+  if (params.get('category')) activeCategory = params.get('category');
+  if (params.get('festival')) activeFestival = params.get('festival');
+
+  function render() {
+    renderStatusChips();
+    renderCategoryChips();
+    renderFestivalChips();
+    renderList();
+  }
+
+  function renderStatusChips() {
+    const container = document.getElementById('statusChips');
+    container.innerHTML = [
+      `<button class="filter-chip ${!activeStatus ? 'active' : ''}" onclick="setFilter('status',null)">全部</button>`,
+      ...STATUSES.map(s => `<button class="filter-chip ${activeStatus === s.id ? 'active' : ''}" onclick="setFilter('status','${s.id}')">${s.name}</button>`)
+    ].join('');
+  }
+
+  function renderCategoryChips() {
+    const container = document.getElementById('categoryChips');
+    const main = CATEGORIES.slice(0, 8);
+    container.innerHTML = [
+      `<button class="filter-chip ${!activeCategory ? 'active' : ''}" onclick="setFilter('category',null)">全部</button>`,
+      ...main.map(c => `<button class="filter-chip ${activeCategory === c.id ? 'active' : ''}" onclick="setFilter('category','${c.id}')">${c.icon} ${c.name}</button>`)
+    ].join('');
+  }
+
+  function renderFestivalChips() {
+    const container = document.getElementById('festivalChips');
+    container.innerHTML = [
+      `<button class="filter-chip ${!activeFestival ? 'active' : ''}" onclick="setFilter('festival',null)">全部</button>`,
+      ...FESTIVALS.map(f => `<button class="filter-chip ${activeFestival === f.id ? 'active' : ''}" onclick="setFilter('festival','${f.id}')">${f.name}</button>`)
+    ].join('');
+  }
+
+  function setFilter(type, value) {
+    if (type === 'status') activeStatus = value;
+    if (type === 'category') activeCategory = value;
+    if (type === 'festival') activeFestival = value;
+    render();
+  }
+
+  function renderList() {
+    let filtered = [...products];
+    const search = document.getElementById('searchInput').value.trim().toLowerCase();
+    if (search) filtered = filtered.filter(p => p.name.toLowerCase().includes(search) || (p.note || '').toLowerCase().includes(search));
+    if (activeStatus) filtered = filtered.filter(p => p.status === activeStatus);
+    if (activeCategory) filtered = filtered.filter(p => p.category === activeCategory);
+    if (activeFestival) filtered = filtered.filter(p => p.festivalTags.includes(activeFestival));
+
+    filtered = sortProducts(filtered, currentSort);
+    document.getElementById('listCount').textContent = `共 ${filtered.length} 件商品`;
+
+    const list = document.getElementById('productList');
+    if (filtered.length === 0) {
+      list.innerHTML = '<div class="empty-state"><div class="empty-icon">📭</div><p>没有匹配的商品</p></div>';
+      return;
+    }
+
+    list.innerHTML = filtered.map(p => {
+      const cat = getCategoryById(p.category);
+      const st = getStatusById(p.status);
+      const date = new Date(p.createdAt);
+      const dateStr = `${date.getMonth()+1}/${date.getDate()}`;
+
+      let priceHtml = '';
+      if (p.currentPrice) {
+        priceHtml = `¥${p.currentPrice}`;
+        if (p.targetPrice) priceHtml += `<span class="arrow">→</span><span class="target">¥${p.targetPrice}</span>`;
+      }
+
+      const maxTags = 3;
+      const tagHtml = [...p.tags, ...p.festivalTags.map(fid => {
+        const f = getFestivalById(fid);
+        return f ? f.name : fid;
+      })].slice(0, maxTags).map(t => {
+        const isFestival = FESTIVALS.some(f => f.name === t);
+        return `<span class="tag ${isFestival ? 'festival' : ''}">${escHtml(t)}</span>`;
+      }).join('');
+
+      return `<a class="product-row" href="mobile-detail.html?id=${p.id}">
+        <div class="pr-icon">${cat.icon}</div>
+        <div class="pr-info">
+          <div class="pr-name">${escHtml(p.name)}</div>
+          <div class="pr-meta-row">
+            <span class="status-chip ${st.cssClass}">${st.name}</span>
+            ${priceHtml ? `<span class="pr-price">${priceHtml}</span>` : ''}
+          </div>
+          ${tagHtml ? `<div class="pr-tags">${tagHtml}</div>` : ''}
+        </div>
+        <div class="pr-right">
+          <span class="pr-date">${dateStr}</span>
+        </div>
+      </a>`;
+    }).join('');
+  }
+
+  function toggleSortMenu() {
+    document.getElementById('sortMenu').classList.toggle('visible');
+  }
+
+  function setSort(sort, el) {
+    currentSort = sort;
+    document.querySelectorAll('.sort-option').forEach(o => o.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('sortMenu').classList.remove('visible');
+    render();
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.sort-wrap')) {
+      document.getElementById('sortMenu').classList.remove('visible');
+    }
+  });
+
+  function escHtml(s) {
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  render();
+</script>
+</body>
+</html>

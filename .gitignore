@@ -1,0 +1,22 @@
+# Android
+*.iml
+.idea/
+.gradle/
+build/
+*/build/
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Node / Playwright
+node_modules/
+test-results/
+
+# Superpowers
+.superpowers/
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BuyLater — 买前决策系统</title>
+<link rel="stylesheet" href="css/tokens.css">
+<style>
+  body { background: var(--surface); align-items: center; padding: 0; }
+  .launcher {
+    width: 100%; max-width: 720px;
+    padding: 48px 24px 64px;
+    text-align: center;
+  }
+  .launcher-logo {
+    width: 72px; height: 72px;
+    background: var(--accent);
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 20px;
+    font-size: 36px;
+    color: var(--accent-on);
+    box-shadow: 0 8px 24px color-mix(in oklab, var(--accent), transparent 70%);
+  }
+  .launcher h1 {
+    font-family: var(--font-display);
+    font-size: 36px;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+    color: var(--fg);
+    margin-bottom: 6px;
+  }
+  .launcher .tagline {
+    font-size: var(--text-lg);
+    color: var(--muted);
+    margin-bottom: 36px;
+    line-height: 1.4;
+  }
+  .screen-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px;
+    text-align: left;
+  }
+  .screen-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 20px;
+    background: var(--bg);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-soft);
+    text-decoration: none;
+    color: inherit;
+    transition: all var(--motion-fast) var(--ease-standard);
+    cursor: pointer;
+  }
+  .screen-card:hover {
+    box-shadow: var(--elev-raised);
+    border-color: var(--accent);
+  }
+  .screen-card .screen-icon {
+    width: 40px; height: 40px;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+  }
+  .screen-card .screen-name {
+    font-weight: 600;
+    font-size: var(--text-base);
+    color: var(--fg);
+  }
+  .screen-card .screen-desc {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .launcher-footer {
+    margin-top: 40px;
+    font-size: 12px;
+    color: var(--meta);
+  }
+  @media (max-width: 500px) {
+    .launcher { padding: 32px 16px 48px; }
+    .screen-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .screen-card { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="launcher">
+  <div class="launcher-logo">⏳</div>
+  <h1>BuyLater</h1>
+  <p class="tagline">想到想买的东西，先放进 BuyLater<br>等购物节、降价或真正需要时，再决定买不买</p>
+  <div class="screen-grid">
+    <a class="screen-card" href="mobile-home.html">
+      <div class="screen-icon">🏠</div>
+      <div class="screen-name">首页</div>
+      <div class="screen-desc">状态统计、购物节倒计时、最近添加</div>
+    </a>
+    <a class="screen-card" href="mobile-wishlist.html">
+      <div class="screen-icon">📋</div>
+      <div class="screen-name">想买清单</div>
+      <div class="screen-desc">全部商品、筛选搜索、状态管理</div>
+    </a>
+    <a class="screen-card" href="mobile-festival.html">
+      <div class="screen-icon">🛒</div>
+      <div class="screen-name">购物节计划</div>
+      <div class="screen-desc">按节日分组、预算跟踪、商品统计</div>
+    </a>
+    <a class="screen-card" href="mobile-detail.html?id=p001">
+      <div class="screen-icon">📄</div>
+      <div class="screen-name">商品详情</div>
+      <div class="screen-desc">完整信息、状态流转、编辑操作</div>
+    </a>
+  </div>
+  <p class="launcher-footer">BuyLater v1.0 — 个人购物计划管理 · Apple 设计系统</p>
+</div>
+</body>
+</html>

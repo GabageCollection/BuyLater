@@ -1,0 +1,681 @@
+/* ───────────────────────────────────────────────────────────────────
+ * BuyLater — tokens.css
+ * Apple 设计系统令牌 + BuyLater Android App 扩展
+ * ─────────────────────────────────────────────────────────────────── */
+
+:root {
+  /* === Apple 设计系统 — 表面 === */
+  --bg: #ffffff;
+  --surface: #f5f5f7;
+  --surface-warm: #fbfbfd;
+
+  /* === Apple 设计系统 — 前景文字 === */
+  --fg: #1d1d1f;
+  --fg-2: #424245;
+  --muted: #6e6e73;
+  --meta: #86868b;
+
+  /* === Apple 设计系统 — 边框 === */
+  --border: #d2d2d7;
+  --border-soft: #e8e8ed;
+
+  /* === Apple 设计系统 — 强调色 === */
+  --accent: #0071e3;
+  --accent-on: #ffffff;
+  --accent-hover: #0077ed;
+  --accent-active: #0066cc;
+
+  /* === Apple 设计系统 — 语义色 === */
+  --success: #16a34a;
+  --warn: #eab308;
+  --danger: #dc2626;
+
+  /* === Apple 设计系统 — 字体 === */
+  --font-display: "SF Pro Display", "SF Pro Icons", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-body: "SF Pro Text", "SF Pro Icons", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+
+  /* === Apple 设计系统 — 字号 === */
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 17px;
+  --text-lg: 21px;
+  --text-xl: 28px;
+  --text-2xl: 40px;
+
+  /* === Apple 设计系统 — 行高 === */
+  --leading-body: 1.47;
+  --leading-tight: 1.05;
+
+  /* === Apple 设计系统 — 间距 === */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* === Apple 设计系统 — 圆角 === */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 980px;
+
+  /* === Apple 设计系统 — 阴影 === */
+  --elev-flat: none;
+  --elev-ring: 0 0 0 1px var(--border);
+  --elev-raised: 0 12px 32px rgba(0,0,0,0.08);
+  --focus-ring: 0 0 0 4px color-mix(in oklab, var(--accent), transparent 65%);
+
+  /* === Apple 设计系统 — 动效 === */
+  --motion-fast: 150ms;
+  --motion-base: 220ms;
+  --ease-standard: cubic-bezier(0.28, 0, 0.22, 1);
+
+  /* === Apple 设计系统 — 布局 === */
+  --container-max: 1024px;
+  --container-gutter-desktop: 22px;
+  --container-gutter-tablet: 18px;
+  --container-gutter-phone: 16px;
+
+  /* ─── BuyLater — 商品状态颜色 ─────────────────────────────────── */
+  --status-want: #0071e3;
+  --status-cooling: #8b5cf6;
+  --status-wait-price: #f59e0b;
+  --status-wait-festival: #ec4899;
+  --status-must-buy: #10b981;
+  --status-maybe: #6e6e73;
+  --status-purchased: #16a34a;
+  --status-abandoned: #9ca3af;
+
+  /* ─── BuyLater — 状态背景色（color-mix 派生） ─────────────────── */
+  --status-want-bg:          color-mix(in oklab, var(--status-want), transparent 88%);
+  --status-cooling-bg:       color-mix(in oklab, var(--status-cooling), transparent 88%);
+  --status-wait-price-bg:    color-mix(in oklab, var(--status-wait-price), transparent 88%);
+  --status-wait-festival-bg: color-mix(in oklab, var(--status-wait-festival), transparent 88%);
+  --status-must-buy-bg:      color-mix(in oklab, var(--status-must-buy), transparent 88%);
+  --status-maybe-bg:         color-mix(in oklab, var(--status-maybe), transparent 88%);
+  --status-purchased-bg:     color-mix(in oklab, var(--status-purchased), transparent 88%);
+  --status-abandoned-bg:     color-mix(in oklab, var(--status-abandoned), transparent 88%);
+
+  /* ─── BuyLater — 状态文字色（deepened for contrast on tint bg） ── */
+  --status-want-text:          var(--status-want);
+  --status-cooling-text:       var(--status-cooling);
+  --status-wait-price-text:    color-mix(in oklab, var(--status-wait-price), black 28%);
+  --status-wait-festival-text: color-mix(in oklab, var(--status-wait-festival), black 28%);
+  --status-must-buy-text:      color-mix(in oklab, var(--status-must-buy), black 22%);
+  --status-maybe-text:         var(--status-maybe);
+  --status-purchased-text:     var(--status-purchased);
+  --status-abandoned-text:     var(--status-abandoned);
+
+  /* ─── BuyLater — 危险色派生 ───────────────────────────────────── */
+  --danger-bg:   color-mix(in oklab, var(--danger), transparent 90%);
+  --danger-bg-2: color-mix(in oklab, var(--danger), transparent 85%);
+
+  /* ─── BuyLater — Android 布局常量 ──────────────────────────────── */
+  --app-chrome: #0f0f0f;
+  --android-status-bar: 28px;
+  --android-bottom-nav: 60px;
+  --android-safe-bottom: 8px;
+  --fab-size: 56px;
+  --fab-margin: 16px;
+  --app-max-width: 412px;
+  --app-header-height: 52px;
+}
+
+/* === 全局重置 === */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  color: var(--fg);
+  background: var(--app-chrome);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 100vh;
+  padding: 20px;
+}
+
+/* === Android 设备框架 === */
+.app-frame {
+  width: 100%;
+  max-width: var(--app-max-width);
+  min-height: 100vh;
+  background: var(--bg);
+  position: relative;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border-radius: 28px;
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--fg), transparent 20%), 0 20px 60px rgba(0,0,0,0.5);
+}
+
+/* === Android 状态栏 === */
+.status-bar {
+  height: var(--android-status-bar);
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.status-bar .time { font-family: var(--font-mono); }
+.status-bar .icons { display: flex; gap: 6px; align-items: center; }
+.status-bar .icons svg { width: 15px; height: 15px; }
+
+/* === 应用头部 === */
+.app-header {
+  height: var(--app-header-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-4);
+  position: sticky;
+  top: var(--android-status-bar);
+  background: var(--bg);
+  z-index: 99;
+  border-bottom: 1px solid transparent;
+}
+.app-header.scrolled { border-bottom-color: var(--border-soft); }
+.app-header h1 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  color: var(--fg);
+}
+.app-header .header-actions { display: flex; gap: var(--space-2); }
+
+/* === 图标按钮 === */
+.icon-btn {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard);
+}
+.icon-btn:hover, .icon-btn:active { background: var(--surface); }
+.icon-btn:focus-visible { box-shadow: var(--focus-ring); }
+.icon-btn svg { width: 20px; height: 20px; }
+
+/* === 底部导航 === */
+.bottom-nav {
+  position: sticky;
+  bottom: 0;
+  height: var(--android-bottom-nav);
+  background: var(--bg);
+  border-top: 1px solid var(--border-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding-bottom: var(--android-safe-bottom);
+  z-index: 99;
+}
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 6px 12px;
+  min-width: 64px;
+  min-height: 48px;
+  transition: color var(--motion-fast) var(--ease-standard);
+  font-family: var(--font-body);
+}
+.nav-item svg { width: 24px; height: 24px; }
+.nav-item span { font-size: 11px; font-weight: 500; line-height: 1; }
+.nav-item.active { color: var(--accent); }
+.nav-item:active { opacity: 0.7; }
+.nav-item:focus-visible { border-radius: var(--radius-sm); box-shadow: var(--focus-ring); }
+
+/* === FAB 浮动按钮 === */
+.fab {
+  position: fixed;
+  bottom: calc(var(--android-bottom-nav) + var(--fab-margin) + var(--android-safe-bottom));
+  right: calc(max(var(--fab-margin), 50% - var(--app-max-width) / 2 + var(--fab-margin)));
+  width: var(--fab-size); height: var(--fab-size);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-on);
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 80;
+  box-shadow: 0 4px 16px color-mix(in oklab, var(--accent), transparent 60%);
+  transition: transform var(--motion-fast) var(--ease-standard),
+              box-shadow var(--motion-fast) var(--ease-standard);
+}
+.fab svg { width: 24px; height: 24px; }
+.fab:active { transform: scale(0.92); box-shadow: 0 2px 8px color-mix(in oklab, var(--accent), transparent 70%); }
+.fab:focus-visible { box-shadow: var(--focus-ring); }
+
+/* === 遮罩层 === */
+.overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.4);
+  z-index: 90;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+.overlay.visible { opacity: 1; pointer-events: auto; }
+
+/* === BottomSheet === */
+.bottomsheet {
+  position: fixed;
+  bottom: 0; left: 50%;
+  transform: translate(-50%, 100%);
+  width: 100%;
+  max-width: var(--app-max-width);
+  background: var(--bg);
+  border-radius: 20px 20px 0 0;
+  z-index: 91;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-4) var(--space-6);
+  box-shadow: 0 -4px 24px rgba(0,0,0,0.15);
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+.bottomsheet.visible { transform: translate(-50%, 0); }
+.bottomsheet-handle {
+  width: 36px; height: 5px;
+  background: var(--border);
+  border-radius: 3px;
+  margin: 0 auto 16px;
+}
+.bottomsheet h2 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: var(--space-4);
+  color: var(--fg);
+}
+.bottomsheet .form-group {
+  margin-bottom: var(--space-4);
+}
+.bottomsheet .form-group label {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--fg-2);
+  margin-bottom: 6px;
+}
+.bottomsheet .form-group input,
+.bottomsheet .form-group textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  color: var(--fg);
+  background: var(--surface-warm);
+  transition: border-color var(--motion-fast);
+  outline: none;
+}
+.bottomsheet .form-group input:focus,
+.bottomsheet .form-group textarea:focus {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+/* === 状态标签 === */
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.status-chip.want { background: var(--status-want-bg); color: var(--status-want-text); }
+.status-chip.cooling { background: var(--status-cooling-bg); color: var(--status-cooling-text); }
+.status-chip.wait-price { background: var(--status-wait-price-bg); color: var(--status-wait-price-text); }
+.status-chip.wait-festival { background: var(--status-wait-festival-bg); color: var(--status-wait-festival-text); }
+.status-chip.must-buy { background: var(--status-must-buy-bg); color: var(--status-must-buy-text); }
+.status-chip.maybe { background: var(--status-maybe-bg); color: var(--status-maybe-text); }
+.status-chip.purchased { background: var(--status-purchased-bg); color: var(--status-purchased-text); }
+.status-chip.abandoned { background: var(--status-abandoned-bg); color: var(--status-abandoned-text); }
+
+/* === 标签 === */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--surface);
+  color: var(--fg-2);
+  white-space: nowrap;
+  min-height: 24px;
+}
+.tag.festival { background: var(--status-wait-festival-bg); color: var(--status-wait-festival-text); }
+.tag.platform { background: var(--status-want-bg); color: var(--accent); }
+
+/* === 按钮 === */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: all var(--motion-fast) var(--ease-standard);
+  min-height: 44px;
+}
+.btn-primary { background: var(--accent); color: var(--accent-on); }
+.btn-primary:active { background: var(--accent-active); }
+.btn-primary:focus-visible { box-shadow: var(--focus-ring); }
+.btn-secondary { background: var(--surface); color: var(--fg); }
+.btn-secondary:active { background: var(--border); }
+.btn-secondary:focus-visible { box-shadow: var(--focus-ring); }
+.btn-danger { background: var(--danger-bg); color: var(--danger); }
+.btn-danger:active { background: var(--danger-bg-2); }
+.btn-danger:focus-visible { box-shadow: 0 0 0 4px color-mix(in oklab, var(--danger), transparent 65%); }
+.btn-block { width: 100%; }
+.btn-sm { padding: 6px 12px; font-size: 12px; min-height: 32px; }
+
+/* === 卡片 === */
+.card {
+  background: var(--bg);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  border: 1px solid var(--border-soft);
+  transition: box-shadow var(--motion-fast) var(--ease-standard);
+}
+.card:active { box-shadow: var(--elev-raised); }
+.card-surface { background: var(--surface); }
+
+/* === 筛选标签 === */
+.filter-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 var(--space-4);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.filter-chips::-webkit-scrollbar { display: none; }
+.filter-chip {
+  flex-shrink: 0;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 500;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg-2);
+  cursor: pointer;
+  transition: all var(--motion-fast);
+  white-space: nowrap;
+  font-family: var(--font-body);
+}
+.filter-chip.active {
+  background: var(--accent);
+  color: var(--accent-on);
+  border-color: var(--accent);
+}
+.filter-chip:focus-visible { box-shadow: var(--focus-ring); }
+
+/* === 搜索栏 === */
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  transition: border-color var(--motion-fast), background var(--motion-fast);
+}
+.search-bar:focus-within {
+  border-color: var(--accent);
+  background: var(--bg);
+}
+.search-bar svg { width: 18px; height: 18px; color: var(--meta); flex-shrink: 0; }
+.search-bar input {
+  flex: 1; border: none; background: transparent;
+  font-family: var(--font-body); font-size: var(--text-base); color: var(--fg);
+  outline: none;
+}
+.search-bar input::placeholder { color: var(--meta); }
+
+/* === 内容区 === */
+.content { padding: var(--space-4); padding-bottom: calc(var(--android-bottom-nav) + var(--fab-size) + var(--space-8)); }
+.section-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  margin-bottom: var(--space-3);
+  color: var(--fg);
+}
+
+/* === 统计网格 === */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background var(--motion-fast);
+  border: none;
+  font-family: var(--font-body);
+  text-align: center;
+}
+.stat-item:active { background: var(--border-soft); }
+.stat-count {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
+}
+.stat-label {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.1;
+}
+
+/* === 商品卡片 === */
+.product-card {
+  display: flex;
+  gap: 12px;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border-soft);
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+.product-card:last-child { border-bottom: none; }
+.product-card:active { background: var(--surface); }
+.product-icon {
+  width: 44px; height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 22px;
+}
+.product-info { flex: 1; min-width: 0; }
+.product-name {
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: 1.3;
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg);
+}
+.product-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.product-price {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+.product-price .target {
+  color: var(--meta);
+}
+
+/* === 购物节卡片 === */
+.festival-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: var(--space-4);
+  background: var(--bg);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition: box-shadow var(--motion-fast);
+}
+.festival-card:active { box-shadow: var(--elev-raised); }
+.festival-icon {
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+.festival-info { flex: 1; }
+.festival-name {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--fg);
+}
+.festival-meta {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.festival-countdown {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  padding: 4px 10px;
+  background: var(--status-want-bg);
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+/* === 预算进度条 === */
+.budget-bar {
+  height: 6px;
+  background: var(--surface);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 8px;
+}
+.budget-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width var(--motion-base) var(--ease-standard);
+}
+.budget-bar-fill.safe { background: var(--success); }
+.budget-bar-fill.warn { background: var(--warn); }
+.budget-bar-fill.danger { background: var(--danger); }
+
+/* === 空状态 === */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--muted);
+}
+.empty-state .empty-icon { font-size: 48px; margin-bottom: 12px; }
+.empty-state p { font-size: var(--text-sm); line-height: 1.5; }
+
+/* === 动画 === */
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.anim-slide-up {
+  animation: slideUp var(--motion-base) var(--ease-standard) both;
+}
+
+/* === 工具类 === */
+.mt-2 { margin-top: var(--space-2); }
+.mt-3 { margin-top: var(--space-3); }
+.mt-4 { margin-top: var(--space-4); }
+.mb-2 { margin-bottom: var(--space-2); }
+.mb-3 { margin-bottom: var(--space-3); }
+.mb-4 { margin-bottom: var(--space-4); }
+.gap-2 { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.gap-3 { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+.flex-between { display: flex; align-items: center; justify-content: space-between; }
+.text-muted { color: var(--muted); font-size: var(--text-sm); }
+.text-meta { color: var(--meta); font-size: 12px; }
+
+/* === 滚动条 === */
+.app-frame::-webkit-scrollbar { width: 0; }
+
+/* === 响应式（小屏手机优化） === */
+@media (max-width: 380px) {
+  .stats-grid { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .stat-item { padding: 8px 4px; }
+  .stat-count { font-size: 18px; }
+  .stat-label { font-size: 10px; }
+}
