@@ -46,4 +46,10 @@ val BuyLaterTypography = Typography(
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
     ),
+    bodySmall = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+    ),
 )

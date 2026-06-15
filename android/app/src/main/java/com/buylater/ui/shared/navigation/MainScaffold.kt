@@ -1,20 +1,30 @@
 package com.buylater.ui.shared.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -31,20 +41,26 @@ import com.buylater.ui.festival.FestivalPlanScreen
 import com.buylater.ui.home.HomeScreen
 import com.buylater.ui.wishlist.WishlistScreen
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScaffold() {
     val navController = rememberNavController()
     var showAddSheet by remember { mutableStateOf(false) }
 
+    // 检测当前路由，详情页隐藏 FAB
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+    val showFab = currentRoute?.startsWith("detail") != true
+
     Scaffold(
         bottomBar = { BuyLaterBottomBar(navController) },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showAddSheet = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-            ) {
-                Text("+", style = MaterialTheme.typography.headlineMedium)
+            AnimatedVisibility(visible = showFab) {
+                FloatingActionButton(
+                    onClick = { showAddSheet = true },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                ) {
+                    Text("+", style = MaterialTheme.typography.headlineMedium)
+                }
             }
         },
     ) { innerPadding ->
@@ -53,7 +69,11 @@ fun MainScaffold() {
             startDestination = Screen.Home.route,
             modifier = Modifier.padding(innerPadding),
         ) {
-            composable(Screen.Home.route) {
+            composable(
+                Screen.Home.route,
+                enterTransition = { fadeIn(animationSpec = tween(250)) },
+                exitTransition = { fadeOut(animationSpec = tween(250)) },
+            ) {
                 HomeScreen(
                     onProductClick = { id ->
                         navController.navigate(Screen.ProductDetail.createRoute(id))
@@ -74,12 +94,20 @@ fun MainScaffold() {
                     },
                 )
             }
-            composable(Screen.Wishlist.route) {
+            composable(
+                Screen.Wishlist.route,
+                enterTransition = { fadeIn(animationSpec = tween(250)) },
+                exitTransition = { fadeOut(animationSpec = tween(250)) },
+            ) {
                 WishlistScreen(onProductClick = { id ->
                     navController.navigate(Screen.ProductDetail.createRoute(id))
                 })
             }
-            composable(Screen.FestivalPlan.route) { FestivalPlanScreen() }
+            composable(
+                Screen.FestivalPlan.route,
+                enterTransition = { fadeIn(animationSpec = tween(250)) },
+                exitTransition = { fadeOut(animationSpec = tween(250)) },
+            ) { FestivalPlanScreen() }
             composable(
                 route = Screen.ProductDetail.route,
                 arguments = listOf(navArgument("productId") { type = NavType.StringType }),
@@ -103,39 +131,71 @@ private fun BuyLaterBottomBar(navController: NavHostController) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
-    NavigationBar {
-        Screen.tabs.forEach { screen ->
-            val selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true
-            NavigationBarItem(
-                selected = selected,
-                onClick = {
-                    navController.navigate(screen.route) {
-                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-                icon = {
+    val tabs = Screen.tabs
+    val selectedIndex = tabs.indexOfFirst { screen ->
+        currentDestination?.hierarchy?.any { it.route == screen.route } == true
+    }.coerceAtLeast(0)
+
+    val animSpec = tween<Float>(durationMillis = 250)
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(72.dp)
+            .background(MaterialTheme.colorScheme.surface),
+    ) {
+        // Tab 按钮
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEachIndexed { index, screen ->
+                val isSelected = index == selectedIndex
+
+                val iconScale by animateFloatAsState(
+                    targetValue = if (isSelected) 1.15f else 1.0f,
+                    animationSpec = animSpec,
+                )
+                val tint by animateColorAsState(
+                    targetValue = if (isSelected) Color(0xFF0071E3) else Color(0xFF6E6E73),
+                    animationSpec = tween(250),
+                )
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            navController.navigate(screen.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     Image(
                         painter = painterResource(id = screen.selectedIcon),
                         contentDescription = screen.title,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(24.dp),
-                        colorFilter = if (selected) {
-                            ColorFilter.tint(Color(0xFF0071E3))
-                        } else {
-                            ColorFilter.tint(Color(0xFF6E6E73))
-                        }
+                        modifier = Modifier
+                            .size(24.dp)
+                            .scale(iconScale),
+                        colorFilter = ColorFilter.tint(tint),
                     )
-                },
-                label = {
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         screen.title,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) Color(0xFF0071E3) else Color(0xFF6E6E73),
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = tint,
                     )
-                },
-            )
+                }
+            }
         }
     }
 }

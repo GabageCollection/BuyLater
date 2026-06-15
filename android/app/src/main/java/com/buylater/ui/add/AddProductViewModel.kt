@@ -21,6 +21,8 @@ data class AddProductUiState(
     val name: String = "",
     val category: ProductCategory = ProductCategory.OTHER,
     val status: ProductStatus = ProductStatus.WANT_TO_BUY,
+    val customCategory: String = "",
+    val customStatus: String = "",
     val currentPrice: String = "",
     val targetPrice: String = "",
     val isSaving: Boolean = false,
@@ -36,8 +38,10 @@ class AddProductViewModel @Inject constructor(
     val uiState: StateFlow<AddProductUiState> = _uiState.asStateFlow()
 
     fun onNameChange(name: String) { _uiState.update { it.copy(name = name) } }
-    fun onCategoryChange(category: ProductCategory) { _uiState.update { it.copy(category = category) } }
-    fun onStatusChange(status: ProductStatus) { _uiState.update { it.copy(status = status) } }
+    fun onCategoryChange(category: ProductCategory) { _uiState.update { it.copy(category = category, customCategory = "") } }
+    fun onStatusChange(status: ProductStatus) { _uiState.update { it.copy(status = status, customStatus = "") } }
+    fun onCustomCategory(name: String) { _uiState.update { it.copy(customCategory = name) } }
+    fun onCustomStatus(name: String) { _uiState.update { it.copy(customStatus = name) } }
     fun onCurrentPriceChange(price: String) { _uiState.update { it.copy(currentPrice = price) } }
     fun onTargetPriceChange(price: String) { _uiState.update { it.copy(targetPrice = price) } }
 
@@ -48,6 +52,16 @@ class AddProductViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }
             val now = Instant.now()
+            val note = buildString {
+                if (state.customCategory.isNotBlank()) append("类型:${state.customCategory}")
+                if (state.customStatus.isNotBlank()) {
+                    if (isNotEmpty()) append(" | ")
+                    append("状态:${state.customStatus}")
+                }
+            }.trim().takeIf { it.isNotEmpty() }
+            val tags = buildList {
+                if (state.customCategory.isNotBlank()) add(state.customCategory)
+            }
             val product = Product(
                 id = UUID.randomUUID().toString(),
                 name = state.name.trim(),
@@ -55,14 +69,14 @@ class AddProductViewModel @Inject constructor(
                 status = state.status,
                 currentPrice = state.currentPrice.toDoubleOrNull(),
                 targetPrice = state.targetPrice.toDoubleOrNull(),
-                tags = emptyList(),
+                tags = tags,
                 festivalTags = emptyList(),
                 targetDate = null,
                 releaseDate = null,
                 coolingDays = null,
                 coolingStart = null,
                 series = null,
-                note = null,
+                note = note,
                 imagePath = null,
                 link = null,
                 priority = 3,

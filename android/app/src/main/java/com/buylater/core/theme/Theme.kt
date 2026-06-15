@@ -11,12 +11,13 @@ private val LightColorScheme = lightColorScheme(
     primary = BuyLaterAccent,
     onPrimary = BuyLaterAccentOn,
     background = BuyLaterBg,
-    surface = BuyLaterSurface,
+    surface = BuyLaterCard,
+    surfaceContainerLow = BuyLaterSurface,
     onBackground = BuyLaterFg,
     onSurface = BuyLaterFg,
-    onSurfaceVariant = BuyLaterFg2,
-    outline = Color(0xFFE8E8ED),
-    outlineVariant = Color(0xFFD2D2D7),
+    onSurfaceVariant = BuyLaterMuted,
+    outline = BuyLaterDivider,
+    outlineVariant = BuyLaterDivider,
 )
 
 private val DarkColorScheme = darkColorScheme(

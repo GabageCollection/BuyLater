@@ -7,7 +7,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.core.design.AppSearchBar
@@ -33,8 +38,16 @@ fun WishlistScreen(
         ) {
             Text("想买清单", style = MaterialTheme.typography.displayLarge)
             Box {
-                TextButton(onClick = { showSortMenu = true }) {
-                    Text("排序 ▾")
+                OutlinedButton(
+                    onClick = { showSortMenu = true },
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, Color(0xFFE5E5EA)),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = Color(0xFF1C1C1E),
+                    ),
+                ) {
+                    Text("排序 ▾", fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
                 DropdownMenu(
                     expanded = showSortMenu,
@@ -78,8 +91,8 @@ fun WishlistScreen(
         } else {
             Text(
                 "共 ${products.size} 件商品",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+                color = Color(0xFF8E8E93),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             LazyColumn(
@@ -87,7 +100,7 @@ fun WishlistScreen(
             ) {
                 items(products, key = { it.id }) { product ->
                     ProductRow(product = product, onClick = { onProductClick(product.id) })
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    HorizontalDivider(color = Color(0xFFE5E5EA))
                 }
             }
         }

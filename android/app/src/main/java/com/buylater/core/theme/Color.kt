@@ -3,27 +3,31 @@ package com.buylater.core.theme
 import androidx.compose.ui.graphics.Color
 
 // ---- 表面 ----
-val BuyLaterBg = Color(0xFFFFFFFF)
-val BuyLaterSurface = Color(0xFFF5F5F7)
-val BuyLaterSurfaceWarm = Color(0xFFFBFBFD)
+val BuyLaterBg = Color(0xFFF8F9FB)
+val BuyLaterSurface = Color(0xFFF5F6FA)
+val BuyLaterCard = Color(0xFFFFFFFF)
 
 // ---- 前景文字 ----
-val BuyLaterFg = Color(0xFF1D1D1F)
+val BuyLaterFg = Color(0xFF1C1C1E)
 val BuyLaterFg2 = Color(0xFF424245)
-val BuyLaterMuted = Color(0xFF6E6E73)
-val BuyLaterMeta = Color(0xFF86868B)
+val BuyLaterMuted = Color(0xFF8E8E93)
+val BuyLaterMeta = Color(0xFFA0A4AB)
 
-// ---- 强调色 ----
-val BuyLaterAccent = Color(0xFF0071E3)
+// ---- 强调色（iOS 风格柔蓝）----
+val BuyLaterAccent = Color(0xFF0A84FF)
+val BuyLaterAccentBg = Color(0xFFEAF4FF)
 val BuyLaterAccentOn = Color(0xFFFFFFFF)
 
+// ---- 分割线 ----
+val BuyLaterDivider = Color(0xFFE5E5EA)
+
 // ---- 8 状态色 ----
-val StatusWant = Color(0xFF0071E3)
+val StatusWant = Color(0xFF0A84FF)
 val StatusCooling = Color(0xFF8B5CF6)
 val StatusWaitPrice = Color(0xFFF59E0B)
 val StatusWaitFestival = Color(0xFFEC4899)
 val StatusMustBuy = Color(0xFF10B981)
-val StatusMaybe = Color(0xFF6E6E73)
+val StatusMaybe = Color(0xFF8E8E93)
 val StatusPurchased = Color(0xFF16A34A)
 val StatusAbandoned = Color(0xFF9CA3AF)
 

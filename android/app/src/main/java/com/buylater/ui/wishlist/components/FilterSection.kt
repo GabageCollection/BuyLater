@@ -24,19 +24,19 @@ fun FilterSection(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         FilterChipRow(
-            label = "按状态",
+            label = "状态",
             options = ProductStatus.entries.take(6).map { it.id to it.displayName },
             selectedId = activeStatus?.id,
             onSelected = { id -> onStatusSelected(id?.let { ProductStatus.fromId(it) }) },
         )
         FilterChipRow(
-            label = "按类型",
+            label = "类型",
             options = ProductCategory.entries.take(8).map { it.id to "${it.emoji} ${it.displayName}" },
             selectedId = activeCategory?.id,
             onSelected = { id -> onCategorySelected(id?.let { ProductCategory.fromId(it) }) },
         )
         FilterChipRow(
-            label = "按购物节",
+            label = "购物节",
             options = PRESET_FESTIVALS.map { it.id to it.name },
             selectedId = activeFestival,
             onSelected = onFestivalSelected,

@@ -1,13 +1,17 @@
 package com.buylater.ui.home.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,44 +47,50 @@ fun UpcomingFestivalSection(
                 )
             }
         }
-        festivals.forEach { summary ->
-            val daysText = if (summary.daysUntil == 0) "今天" else "还有 ${summary.daysUntil} 天"
-            val faded = summary.hasEnded
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onFestivalClick)
-                    .padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(summary.festival.emoji, fontSize = 24.sp)
-                Column(modifier = Modifier.weight(1f)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            festivals.forEach { summary ->
+                val daysText = if (summary.daysUntil == 0) "今天" else "还有 ${summary.daysUntil} 天"
+                val faded = summary.hasEnded
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFFFFFFFF), RoundedCornerShape(20.dp))
+                        .border(1.dp, Color(0xFFE5E5EA), RoundedCornerShape(20.dp))
+                        .clickable(onClick = onFestivalClick)
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(summary.festival.emoji, fontSize = 28.sp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            summary.festival.name,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            if (summary.productCount == 0) "暂无商品"
+                            else "${summary.productCount} 件商品 · ${formatPrice(summary.targetTotal)}",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Text(
-                        summary.festival.name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        "${summary.productCount} 件商品 · ${formatPrice(summary.targetTotal)}",
+                        daysText,
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (faded) MaterialTheme.colorScheme.onSurfaceVariant
+                                else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (faded) Color(0xFFF5F6FA)
+                                else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            )
+                            .padding(horizontal = 10.dp, vertical = 3.dp),
                     )
                 }
-                Text(
-                    daysText,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (faded) MaterialTheme.colorScheme.onSurfaceVariant
-                            else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .background(
-                            if (faded) MaterialTheme.colorScheme.surface
-                            else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                            MaterialTheme.shapes.extraLarge,
-                        )
-                        .padding(horizontal = 10.dp, vertical = 3.dp),
-                )
             }
         }
     }
