@@ -1,9 +1,10 @@
 package com.buylater.data.repository
 
 import com.buylater.data.local.entity.ProductEntity
+import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
-import com.buylater.domain.model.ProductCategory
 import com.buylater.domain.model.ProductStatus
+import com.buylater.domain.model.PurchaseStrategy
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.time.Instant
@@ -12,55 +13,67 @@ private val json = Json { ignoreUnknownKeys = true }
 
 fun ProductEntity.toDomain(): Product = Product(
     id = id,
-    name = name,
-    category = ProductCategory.fromId(category),
+    title = title,
+    categoryId = categoryId,
     status = ProductStatus.fromId(status),
+    priority = Priority.fromId(priority),
+    purchaseStrategy = parseStrategyList(purchaseStrategy),
+    tags = parseStringList(tags),
     currentPrice = currentPrice,
     targetPrice = targetPrice,
-    tags = parseStringList(tags),
-    festivalTags = parseStringList(festivalTags),
-    targetDate = targetDate?.let { Instant.ofEpochMilli(it) },
-    releaseDate = releaseDate?.let { Instant.ofEpochMilli(it) },
-    coolingDays = coolingDays,
-    coolingStart = coolingStart?.let { Instant.ofEpochMilli(it) },
-    series = series,
+    platform = platform,
+    url = url,
+    festivalId = festivalId,
+    reminderDate = reminderDate?.let { Instant.ofEpochMilli(it) },
+    coolingStartAt = coolingStartAt?.let { Instant.ofEpochMilli(it) },
+    coolingEndAt = coolingEndAt?.let { Instant.ofEpochMilli(it) },
+    seriesName = seriesName,
+    budgetGroupId = budgetGroupId,
     note = note,
-    imagePath = imagePath,
-    link = link,
-    priority = priority,
-    actualPrice = actualPrice,
-    purchasedAt = purchasedAt?.let { Instant.ofEpochMilli(it) },
     createdAt = Instant.ofEpochMilli(createdAt),
     updatedAt = Instant.ofEpochMilli(updatedAt),
+    purchasedAt = purchasedAt?.let { Instant.ofEpochMilli(it) },
+    purchasedPrice = purchasedPrice,
+    abandonedReason = abandonedReason,
 )
 
 fun Product.toEntity(): ProductEntity = ProductEntity(
     id = id,
-    name = name,
-    category = category.id,
+    title = title,
+    categoryId = categoryId,
     status = status.id,
+    priority = priority.id,
+    purchaseStrategy = json.encodeToString(purchaseStrategy.map { it.id }),
+    tags = json.encodeToString(tags),
     currentPrice = currentPrice,
     targetPrice = targetPrice,
-    tags = json.encodeToString(tags),
-    festivalTags = json.encodeToString(festivalTags),
-    targetDate = targetDate?.toEpochMilli(),
-    releaseDate = releaseDate?.toEpochMilli(),
-    coolingDays = coolingDays,
-    coolingStart = coolingStart?.toEpochMilli(),
-    series = series,
+    platform = platform,
+    url = url,
+    festivalId = festivalId,
+    reminderDate = reminderDate?.toEpochMilli(),
+    coolingStartAt = coolingStartAt?.toEpochMilli(),
+    coolingEndAt = coolingEndAt?.toEpochMilli(),
+    seriesName = seriesName,
+    budgetGroupId = budgetGroupId,
     note = note,
-    imagePath = imagePath,
-    link = link,
-    priority = priority,
-    actualPrice = actualPrice,
-    purchasedAt = purchasedAt?.toEpochMilli(),
     createdAt = createdAt.toEpochMilli(),
     updatedAt = updatedAt.toEpochMilli(),
+    purchasedAt = purchasedAt?.toEpochMilli(),
+    purchasedPrice = purchasedPrice,
+    abandonedReason = abandonedReason,
 )
 
 private fun parseStringList(raw: String?): List<String> = raw?.let {
     try {
         json.decodeFromString<List<String>>(it)
+    } catch (e: Exception) {
+        emptyList()
+    }
+} ?: emptyList()
+
+private fun parseStrategyList(raw: String?): List<PurchaseStrategy> = raw?.let {
+    try {
+        json.decodeFromString<List<String>>(it).mapNotNull { id -> PurchaseStrategy.fromId(id) }
     } catch (e: Exception) {
         emptyList()
     }

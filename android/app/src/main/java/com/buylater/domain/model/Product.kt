@@ -4,27 +4,42 @@ import java.time.Instant
 
 data class Product(
     val id: String,
-    val name: String,
-    val category: ProductCategory,
+    val title: String,
+    val categoryId: String,
     val status: ProductStatus,
+    val priority: Priority,
+    val purchaseStrategy: List<PurchaseStrategy>,
+    val tags: List<String>,
     val currentPrice: Double?,
     val targetPrice: Double?,
-    val tags: List<String>,
-    val festivalTags: List<String>,
-    val targetDate: Instant?,
-    val releaseDate: Instant?,
-    val coolingDays: Int?,
-    val coolingStart: Instant?,
-    val series: String?,
+    val platform: String?,
+    val url: String?,
+    val festivalId: String?,
+    val reminderDate: Instant?,
+    val coolingStartAt: Instant?,
+    val coolingEndAt: Instant?,
+    val seriesName: String?,
+    val budgetGroupId: String?,
     val note: String?,
-    val imagePath: String?,
-    val link: String?,
-    val priority: Int,
-    val actualPrice: Double?,
-    val purchasedAt: Instant?,
     val createdAt: Instant,
     val updatedAt: Instant,
+    val purchasedAt: Instant?,
+    val purchasedPrice: Double?,
+    val abandonedReason: String?,
 ) {
+    /** 是否已达到目标价 */
     val isPriceReached: Boolean
         get() = currentPrice != null && targetPrice != null && currentPrice <= targetPrice
+
+    /** 距离目标价还差多少 */
+    val priceGap: Double?
+        get() = if (currentPrice != null && targetPrice != null && currentPrice > targetPrice) {
+            currentPrice - targetPrice
+        } else null
+
+    /** 降价目标百分比 */
+    val priceDropPercent: Int?
+        get() = if (currentPrice != null && targetPrice != null && currentPrice > targetPrice) {
+            ((currentPrice - targetPrice) / currentPrice * 100).toInt()
+        } else null
 }

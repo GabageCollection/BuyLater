@@ -19,6 +19,7 @@ data class ProductDetailUiState(
     val errorMessage: String? = null,
     val editMode: Boolean = false,
     val showDeleteConfirm: Boolean = false,
+    val showAbandonDialog: Boolean = false,
 )
 
 @HiltViewModel
@@ -50,6 +51,25 @@ class ProductDetailViewModel @Inject constructor(
         _uiState.update { it.copy(showDeleteConfirm = !it.showDeleteConfirm) }
     }
 
+    fun toggleAbandonDialog() {
+        _uiState.update { it.copy(showAbandonDialog = !it.showAbandonDialog) }
+    }
+
+    /** 重新想买：将已购买/已放弃的商品恢复为想买状态 */
+    fun wantAgain() {
+        val product = _uiState.value.product ?: return
+        val updated = product.copy(
+            status = ProductStatus.WANT,
+            purchasedAt = null,
+            purchasedPrice = null,
+            abandonedReason = null,
+            updatedAt = Instant.now(),
+        )
+        viewModelScope.launch {
+            productRepository.updateProduct(updated.toEntity())
+        }
+    }
+
     fun updateProduct(product: Product) {
         viewModelScope.launch {
             productRepository.updateProduct(product.copy(updatedAt = Instant.now()).toEntity())
@@ -61,7 +81,7 @@ class ProductDetailViewModel @Inject constructor(
         val product = _uiState.value.product ?: return
         val updated = product.copy(
             status = ProductStatus.PURCHASED,
-            actualPrice = actualPrice ?: product.currentPrice,
+            purchasedPrice = actualPrice ?: product.currentPrice,
             purchasedAt = Instant.now(),
             updatedAt = Instant.now(),
         )
@@ -70,10 +90,50 @@ class ProductDetailViewModel @Inject constructor(
         }
     }
 
-    fun markAbandoned() {
+    fun markAbandoned(reason: String? = null) {
         val product = _uiState.value.product ?: return
         val updated = product.copy(
             status = ProductStatus.ABANDONED,
+            abandonedReason = reason,
+            updatedAt = Instant.now(),
+        )
+        viewModelScope.launch {
+            productRepository.updateProduct(updated.toEntity())
+        }
+    }
+
+    fun reCool(days: Int = 7) {
+        val product = _uiState.value.product ?: return
+        val now = Instant.now()
+        val updated = product.copy(
+            status = ProductStatus.COOLING,
+            coolingStartAt = now,
+            coolingEndAt = now.plusSeconds(days * 24L * 60L * 60L),
+            updatedAt = now,
+        )
+        viewModelScope.launch {
+            productRepository.updateProduct(updated.toEntity())
+        }
+    }
+
+    fun continueWaiting() {
+        val product = _uiState.value.product ?: return
+        val updated = product.copy(
+            status = ProductStatus.WANT,
+            coolingStartAt = null,
+            coolingEndAt = null,
+            updatedAt = Instant.now(),
+        )
+        viewModelScope.launch {
+            productRepository.updateProduct(updated.toEntity())
+        }
+    }
+
+    fun setTargetFestival(festivalId: String) {
+        val product = _uiState.value.product ?: return
+        val updated = product.copy(
+            festivalId = festivalId,
+            purchaseStrategy = product.purchaseStrategy + com.buylater.domain.model.PurchaseStrategy.WAIT_FESTIVAL,
             updatedAt = Instant.now(),
         )
         viewModelScope.launch {

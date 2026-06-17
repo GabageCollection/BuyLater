@@ -1,16 +1,16 @@
 package com.buylater.domain.model
 
+/**
+ * 商品状态
+ */
 enum class ProductStatus(val id: String, val displayName: String, val color: Long) {
-    WANT_TO_BUY("want", "想买", 0xFF0071E3),
+    WANT("want", "想买", 0xFF0071E3),
     COOLING("cooling", "冷静中", 0xFF8B5CF6),
-    WAIT_FOR_DEAL("wait-price", "等降价", 0xFFF59E0B),
-    WAIT_FESTIVAL("wait-festival", "等购物节", 0xFFEC4899),
-    MUST_BUY("must-buy", "必买", 0xFF10B981),
-    OPTIONAL("maybe", "可选", 0xFF8E8E93),
+    PENDING_DECISION("pending", "待决策", 0xFFF59E0B),
     PURCHASED("purchased", "已购买", 0xFF16A34A),
     ABANDONED("abandoned", "已放弃", 0xFF9CA3AF);
 
     companion object {
-        fun fromId(id: String) = entries.find { it.id == id } ?: WANT_TO_BUY
+        fun fromId(id: String) = entries.find { it.id == id } ?: WANT
     }
 }

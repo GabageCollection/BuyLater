@@ -1,14 +1,14 @@
 package com.buylater.ui.wishlist
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,6 +29,7 @@ fun WishlistScreen(
     var showSortMenu by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        // 头部：标题 + 排序
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -41,10 +42,10 @@ fun WishlistScreen(
                 OutlinedButton(
                     onClick = { showSortMenu = true },
                     shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, Color(0xFFE5E5EA)),
+                    border = BorderStroke(1.dp, Color(0xFFD2D2D7)),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = Color(0xFF1C1C1E),
+                        contentColor = Color(0xFF0A84FF),
                     ),
                 ) {
                     Text("排序 ▾", fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -55,7 +56,13 @@ fun WishlistScreen(
                 ) {
                     SortOption.entries.forEach { option ->
                         DropdownMenuItem(
-                            text = { Text(option.displayName) },
+                            text = {
+                                Text(
+                                    option.displayName,
+                                    fontWeight = if (uiState.sortOption == option) FontWeight.SemiBold
+                                        else FontWeight.Normal,
+                                )
+                            },
                             onClick = {
                                 viewModel.onSortChange(option)
                                 showSortMenu = false
@@ -66,41 +73,57 @@ fun WishlistScreen(
             }
         }
 
+        // 搜索栏
         AppSearchBar(
             query = uiState.searchQuery,
             onQueryChange = viewModel::onSearch,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
 
+        // 筛选栏
         FilterSection(
             activeStatus = uiState.activeStatusFilter,
             activeCategory = uiState.activeCategoryFilter,
             activeFestival = uiState.activeFestivalFilter,
+            activeSeries = uiState.activeSeriesFilter,
+            priceReachedOnly = uiState.priceReachedOnly,
             onStatusSelected = viewModel::onStatusFilter,
             onCategorySelected = viewModel::onCategoryFilter,
             onFestivalSelected = viewModel::onFestivalFilter,
+            onSeriesSelected = viewModel::onSeriesFilter,
+            onPriceReachedChanged = viewModel::onPriceReachedFilter,
+            modifier = Modifier.padding(top = 8.dp),
         )
 
+        // 列表头部计数
         val products = uiState.filteredProducts
+        if (products.isNotEmpty()) {
+            Text(
+                "共 ${products.size} 件商品",
+                fontSize = 12.sp,
+                color = Color(0xFF86868B),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            )
+        }
+
+        // 商品列表 / 空状态（使用 weight 避免测量异常）
         if (products.isEmpty()) {
             EmptyState(
                 icon = "📭",
                 message = if (uiState.allProducts.isEmpty()) "还没有添加商品\n点右下角 + 开始吧" else "没有匹配的商品",
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
             )
         } else {
-            Text(
-                "共 ${products.size} 件商品",
-                fontSize = 12.sp,
-                color = Color(0xFF8E8E93),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
             LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 16.dp),
             ) {
                 items(products, key = { it.id }) { product ->
                     ProductRow(product = product, onClick = { onProductClick(product.id) })
-                    HorizontalDivider(color = Color(0xFFE5E5EA))
                 }
             }
         }

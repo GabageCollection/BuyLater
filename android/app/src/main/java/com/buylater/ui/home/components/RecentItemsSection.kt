@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,7 +16,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.buylater.core.design.StatusChip
 import com.buylater.core.util.formatPrice
 import com.buylater.domain.model.Product
 
@@ -30,6 +27,7 @@ fun RecentItemsSection(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
+        // 标题行
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -51,20 +49,18 @@ fun RecentItemsSection(
                 )
             }
         }
+
         if (products.isEmpty()) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFFFF)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            // 空状态使用浅灰卡片背景
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFFFFFFFF))
+                    .padding(32.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("📭", fontSize = 48.sp)
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
@@ -75,65 +71,91 @@ fun RecentItemsSection(
                 }
             }
         } else {
-            products.forEachIndexed { index, product ->
-                Row(
+            // 无 Card 包裹，border-bottom 风格
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFFFFFFFF)),
+            ) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(onClick = { onProductClick(product.id) })
-                        .padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        .padding(horizontal = 16.dp),
                 ) {
-                    // 商品图标 — 40dp 浅灰圆角背景
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFFF5F6FA)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(product.category.emoji, fontSize = 20.sp)
-                    }
-                    // 信息区：名称 + 状态标签 / 辅助信息行
-                    Column(modifier = Modifier.weight(1f)) {
+                    products.forEachIndexed { index, product ->
                         Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = { onProductClick(product.id) })
+                                .padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
+                            // 图标
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFFF5F6FA)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(com.buylater.core.util.getCategoryEmoji(product.categoryId), fontSize = 18.sp)
+                            }
+                            // 信息
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = product.title,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = Color(0xFF1C1C1E),
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = buildPriceText(product),
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF86868B),
+                                    maxLines = 1,
+                                )
+                            }
+                            // 状态标签
                             Text(
-                                text = product.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
+                                text = product.status.displayName,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(product.status.color),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(product.status.color).copy(alpha = 0.12f))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
                             )
-                            StatusChip(status = product.status)
                         }
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = buildString {
-                                append(product.status.displayName)
-                                append(" · ")
-                                append(product.category.displayName)
-                                append(" · ")
-                                if (product.targetPrice != null) {
-                                    append("目标 ${formatPrice(product.targetPrice)}")
-                                } else {
-                                    append("目标价未设置")
-                                }
-                            },
-                            fontSize = 12.sp,
-                            color = Color(0xFF8E8E93),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (index < products.lastIndex) {
+                            HorizontalDivider(
+                                color = Color(0xFFF0F0F0),
+                                modifier = Modifier.padding(start = 50.dp),
+                            )
+                        }
                     }
-                }
-                if (index < products.lastIndex) {
-                    HorizontalDivider(color = Color(0xFFE5E5EA))
                 }
             }
         }
+    }
+}
+
+private fun buildPriceText(product: Product): String {
+    return when {
+        product.currentPrice != null -> {
+            val current = "¥${String.format("%.0f", product.currentPrice)}"
+            if (product.targetPrice != null) {
+                "$current → ¥${String.format("%.0f", product.targetPrice)}"
+            } else {
+                current
+            }
+        }
+        product.targetPrice != null -> "→ ¥${String.format("%.0f", product.targetPrice)}"
+        else -> ""
     }
 }

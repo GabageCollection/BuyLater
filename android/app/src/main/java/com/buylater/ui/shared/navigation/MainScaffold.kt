@@ -1,5 +1,6 @@
 package com.buylater.ui.shared.navigation
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -35,6 +36,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.buylater.R
 import com.buylater.ui.add.AddProductSheet
 import com.buylater.ui.detail.ProductDetailScreen
 import com.buylater.ui.festival.FestivalPlanScreen
@@ -46,10 +48,10 @@ fun MainScaffold() {
     val navController = rememberNavController()
     var showAddSheet by remember { mutableStateOf(false) }
 
-    // 检测当前路由，详情页隐藏 FAB
+    // 检测当前路由，详情页和信息汇总页隐藏 FAB
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    val showFab = currentRoute?.startsWith("detail") != true
+    val showFab = currentRoute?.startsWith("detail") != true && currentRoute != Screen.FestivalPlan.route
 
     Scaffold(
         bottomBar = { BuyLaterBottomBar(navController) },
@@ -131,9 +133,15 @@ private fun BuyLaterBottomBar(navController: NavHostController) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
-    val tabs = Screen.tabs
-    val selectedIndex = tabs.indexOfFirst { screen ->
-        currentDestination?.hierarchy?.any { it.route == screen.route } == true
+    // 硬编码底部导航项，避免 sealed class 初始化顺序问题
+    data class BottomTab(val route: String, val title: String, @DrawableRes val icon: Int)
+    val tabs = listOf(
+        BottomTab("home", "首页", R.drawable.ic_home),
+        BottomTab("wishlist", "想买清单", R.drawable.ic_wishlist),
+        BottomTab("festival", "信息汇总", R.drawable.ic_festival),
+    )
+    val selectedIndex = tabs.indexOfFirst { tab ->
+        currentDestination?.hierarchy?.any { it.route == tab.route } == true
     }.coerceAtLeast(0)
 
     val animSpec = tween<Float>(durationMillis = 250)
@@ -144,13 +152,12 @@ private fun BuyLaterBottomBar(navController: NavHostController) {
             .height(72.dp)
             .background(MaterialTheme.colorScheme.surface),
     ) {
-        // Tab 按钮
         Row(
             modifier = Modifier.fillMaxSize(),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            tabs.forEachIndexed { index, screen ->
+            tabs.forEachIndexed { index, tab ->
                 val isSelected = index == selectedIndex
 
                 val iconScale by animateFloatAsState(
@@ -158,7 +165,7 @@ private fun BuyLaterBottomBar(navController: NavHostController) {
                     animationSpec = animSpec,
                 )
                 val tint by animateColorAsState(
-                    targetValue = if (isSelected) Color(0xFF0071E3) else Color(0xFF6E6E73),
+                    targetValue = if (isSelected) Color(0xFF0A84FF) else Color(0xFF6E6E73),
                     animationSpec = tween(250),
                 )
 
@@ -169,7 +176,7 @@ private fun BuyLaterBottomBar(navController: NavHostController) {
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) {
-                            navController.navigate(screen.route) {
+                            navController.navigate(tab.route) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                 launchSingleTop = true
                                 restoreState = true
@@ -179,8 +186,8 @@ private fun BuyLaterBottomBar(navController: NavHostController) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Image(
-                        painter = painterResource(id = screen.selectedIcon),
-                        contentDescription = screen.title,
+                        painter = painterResource(id = tab.icon),
+                        contentDescription = tab.title,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .size(24.dp)
@@ -189,7 +196,7 @@ private fun BuyLaterBottomBar(navController: NavHostController) {
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        screen.title,
+                        tab.title,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         color = tint,

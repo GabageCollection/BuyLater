@@ -26,6 +26,8 @@ data class WishlistUiState(
     val activeStatusFilter: ProductStatus? = null,
     val activeCategoryFilter: ProductCategory? = null,
     val activeFestivalFilter: String? = null,
+    val activeSeriesFilter: String? = null,
+    val priceReachedOnly: Boolean = false,
     val sortOption: SortOption = SortOption.NEWEST,
 ) {
     val filteredProducts: List<Product>
@@ -34,18 +36,22 @@ data class WishlistUiState(
             if (searchQuery.isNotBlank()) {
                 val q = searchQuery.trim().lowercase()
                 result = result.filter { p ->
-                    p.name.lowercase().contains(q) || (p.note?.lowercase()?.contains(q) == true)
+                    p.title.lowercase().contains(q) || (p.note?.lowercase()?.contains(q) == true)
                 }
             }
             activeStatusFilter?.let { status -> result = result.filter { it.status == status } }
-            activeCategoryFilter?.let { cat -> result = result.filter { it.category == cat } }
-            activeFestivalFilter?.let { fid -> result = result.filter { fid in it.festivalTags } }
+            activeCategoryFilter?.let { cat -> result = result.filter { it.categoryId == cat.id } }
+            activeFestivalFilter?.let { fid -> result = result.filter { it.festivalId == fid } }
+            activeSeriesFilter?.let { series -> result = result.filter { it.seriesName == series } }
+            if (priceReachedOnly) {
+                result = result.filter { it.isPriceReached }
+            }
             return when (sortOption) {
                 SortOption.NEWEST -> result.sortedByDescending { it.createdAt }
                 SortOption.OLDEST -> result.sortedBy { it.createdAt }
                 SortOption.PRICE_HIGH -> result.sortedByDescending { it.currentPrice ?: 0.0 }
                 SortOption.PRICE_LOW -> result.sortedBy { it.currentPrice ?: 0.0 }
-                SortOption.PRIORITY -> result.sortedByDescending { it.priority }
+                SortOption.PRIORITY -> result.sortedByDescending { it.priority.stars }
             }
         }
 }
@@ -64,7 +70,6 @@ class WishlistViewModel @Inject constructor(
     val uiState: StateFlow<WishlistUiState> = _uiState.asStateFlow()
 
     init {
-        // 当 allProducts 变化时自动合并到 uiState
         viewModelScope.launch {
             allProducts.collect { products ->
                 _uiState.update { it.copy(allProducts = products) }
@@ -76,5 +81,7 @@ class WishlistViewModel @Inject constructor(
     fun onStatusFilter(status: ProductStatus?) { _uiState.update { it.copy(activeStatusFilter = status) } }
     fun onCategoryFilter(cat: ProductCategory?) { _uiState.update { it.copy(activeCategoryFilter = cat) } }
     fun onFestivalFilter(fid: String?) { _uiState.update { it.copy(activeFestivalFilter = fid) } }
+    fun onSeriesFilter(series: String?) { _uiState.update { it.copy(activeSeriesFilter = series) } }
+    fun onPriceReachedFilter(enabled: Boolean) { _uiState.update { it.copy(priceReachedOnly = enabled) } }
     fun onSortChange(sort: SortOption) { _uiState.update { it.copy(sortOption = sort) } }
 }

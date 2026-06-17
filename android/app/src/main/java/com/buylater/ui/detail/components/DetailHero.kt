@@ -26,11 +26,11 @@ fun DetailHero(product: Product, modifier: Modifier = Modifier) {
                 .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.large),
             contentAlignment = Alignment.Center,
         ) {
-            Text(product.category.emoji, fontSize = 36.sp)
+            Text(com.buylater.core.util.getCategoryEmoji(product.categoryId), fontSize = 36.sp)
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                product.name,
+                product.title,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.SemiBold,
                 lineHeight = 28.sp,

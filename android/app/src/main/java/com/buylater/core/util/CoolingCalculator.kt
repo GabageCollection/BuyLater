@@ -5,12 +5,11 @@ import java.time.temporal.ChronoUnit
 
 data class CoolingRemaining(val days: Long, val hours: Long, val expired: Boolean)
 
-fun calculateCooling(start: Instant?, days: Int?): CoolingRemaining? {
-    if (start == null || days == null || days <= 0) return null
-    val end = start.plus(days.toLong(), ChronoUnit.DAYS)
+fun calculateCooling(startAt: Instant?, endAt: Instant?): CoolingRemaining? {
+    if (startAt == null || endAt == null) return null
     val now = Instant.now()
-    if (now >= end) return CoolingRemaining(0, 0, expired = true)
-    val remaining = ChronoUnit.MILLIS.between(now, end)
+    if (now >= endAt) return CoolingRemaining(0, 0, expired = true)
+    val remaining = ChronoUnit.MILLIS.between(now, endAt)
     val remainingHours = remaining / (1000 * 60 * 60)
     return CoolingRemaining(
         days = remainingHours / 24,

@@ -3,6 +3,7 @@ package com.buylater.data.di
 import android.content.Context
 import androidx.room.Room
 import com.buylater.data.local.AppDatabase
+import com.buylater.data.local.FestivalDateStore
 import com.buylater.data.local.dao.BudgetDao
 import com.buylater.data.local.dao.ProductDao
 import com.buylater.data.repository.BudgetRepository
@@ -46,4 +47,10 @@ object DataModule {
     @Provides
     @Singleton
     fun provideBudgetRepository(impl: BudgetRepositoryImpl): BudgetRepository = impl
+
+    @Provides
+    @Singleton
+    fun provideFestivalDateStore(@ApplicationContext context: Context): FestivalDateStore {
+        return FestivalDateStore(context)
+    }
 }

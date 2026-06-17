@@ -16,14 +16,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.buylater.domain.model.ProductStatus
 
-// 自定义排序：第一行 想买、等降价、等购物节、冷静中，第二行 必买、可选、已购买、已放弃
+// 自定义排序：第一行 想买、冷静中、待决策，第二行 已购买、已放弃
 private val orderedStatuses = listOf(
-    ProductStatus.WANT_TO_BUY,
-    ProductStatus.WAIT_FOR_DEAL,
-    ProductStatus.WAIT_FESTIVAL,
+    ProductStatus.WANT,
     ProductStatus.COOLING,
-    ProductStatus.MUST_BUY,
-    ProductStatus.OPTIONAL,
+    ProductStatus.PENDING_DECISION,
     ProductStatus.PURCHASED,
     ProductStatus.ABANDONED,
 )
@@ -64,10 +61,10 @@ fun StatusSummaryGrid(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { onStatusClick(status) }
-                            .background(Color(0xFFF5F6FA), RoundedCornerShape(18.dp))
-                            .padding(horizontal = 6.dp, vertical = 10.dp),
+                            .background(Color(0xFFF5F6FA), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 4.dp, vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(

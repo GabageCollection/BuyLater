@@ -15,13 +15,13 @@ interface ProductDao {
     @Query("SELECT * FROM products WHERE status = :status ORDER BY createdAt DESC")
     fun getProductsByStatus(status: String): Flow<List<ProductEntity>>
 
-    @Query("SELECT * FROM products WHERE category = :category ORDER BY createdAt DESC")
-    fun getProductsByCategory(category: String): Flow<List<ProductEntity>>
+    @Query("SELECT * FROM products WHERE categoryId = :categoryId ORDER BY createdAt DESC")
+    fun getProductsByCategory(categoryId: String): Flow<List<ProductEntity>>
 
-    @Query("SELECT * FROM products WHERE name LIKE '%' || :query || '%' OR note LIKE '%' || :query || '%' ORDER BY createdAt DESC")
+    @Query("SELECT * FROM products WHERE title LIKE '%' || :query || '%' OR note LIKE '%' || :query || '%' ORDER BY createdAt DESC")
     fun searchProducts(query: String): Flow<List<ProductEntity>>
 
-    @Query("SELECT * FROM products WHERE festivalTags LIKE '%' || :festivalId || '%' ORDER BY createdAt DESC")
+    @Query("SELECT * FROM products WHERE festivalId = :festivalId ORDER BY createdAt DESC")
     fun getProductsByFestival(festivalId: String): Flow<List<ProductEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.buylater.data.repository.ProductRepository
 import com.buylater.data.repository.toEntity
+import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductCategory
 import com.buylater.domain.model.ProductStatus
+import com.buylater.domain.model.PurchaseStrategy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,11 +22,17 @@ import javax.inject.Inject
 data class AddProductUiState(
     val name: String = "",
     val category: ProductCategory = ProductCategory.OTHER,
-    val status: ProductStatus = ProductStatus.WANT_TO_BUY,
+    val status: ProductStatus = ProductStatus.WANT,
     val customCategory: String = "",
     val customStatus: String = "",
     val currentPrice: String = "",
     val targetPrice: String = "",
+    val coolingDays: Int? = null,
+    val targetFestivalId: String? = null,
+    val priority: Priority = Priority.OPTIONAL,
+    val tags: String = "",
+    val seriesName: String = "",
+    val reminderDate: String = "",
     val isSaving: Boolean = false,
     val saved: Boolean = false,
 )
@@ -44,6 +52,12 @@ class AddProductViewModel @Inject constructor(
     fun onCustomStatus(name: String) { _uiState.update { it.copy(customStatus = name) } }
     fun onCurrentPriceChange(price: String) { _uiState.update { it.copy(currentPrice = price) } }
     fun onTargetPriceChange(price: String) { _uiState.update { it.copy(targetPrice = price) } }
+    fun onCoolingDaysChange(days: Int?) { _uiState.update { it.copy(coolingDays = days) } }
+    fun onTargetFestivalChange(festivalId: String?) { _uiState.update { it.copy(targetFestivalId = festivalId) } }
+    fun onPriorityChange(priority: Priority) { _uiState.update { it.copy(priority = priority) } }
+    fun onTagsChange(tags: String) { _uiState.update { it.copy(tags = tags) } }
+    fun onSeriesNameChange(seriesName: String) { _uiState.update { it.copy(seriesName = seriesName) } }
+    fun onReminderDateChange(reminderDate: String) { _uiState.update { it.copy(reminderDate = reminderDate) } }
 
     fun save() {
         val state = _uiState.value
@@ -52,6 +66,19 @@ class AddProductViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }
             val now = Instant.now()
+
+            // 解析标签（逗号分隔）
+            val tagsList = state.tags.split(",").map { it.trim() }.filter { it.isNotBlank() }
+
+            // 解析提醒日期
+            val reminderDateInstant = state.reminderDate.takeIf { it.isNotBlank() }?.let {
+                try {
+                    java.time.LocalDate.parse(it).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant()
+                } catch (e: Exception) {
+                    null
+                }
+            }
+
             val note = buildString {
                 if (state.customCategory.isNotBlank()) append("类型:${state.customCategory}")
                 if (state.customStatus.isNotBlank()) {
@@ -59,31 +86,49 @@ class AddProductViewModel @Inject constructor(
                     append("状态:${state.customStatus}")
                 }
             }.trim().takeIf { it.isNotEmpty() }
-            val tags = buildList {
-                if (state.customCategory.isNotBlank()) add(state.customCategory)
+
+            val purchaseStrategy = buildList {
+                if (state.targetFestivalId != null) add(PurchaseStrategy.WAIT_FESTIVAL)
+                if (state.targetPrice.toDoubleOrNull() != null) add(PurchaseStrategy.WAIT_PRICE_DROP)
+                if (reminderDateInstant != null) add(PurchaseStrategy.REMINDER_DATE)
+                if (state.seriesName.isNotBlank()) add(PurchaseStrategy.SERIES_COMPLETE)
             }
+
+            val coolingStartAt = if (state.coolingDays != null && state.coolingDays > 0) now else null
+            val coolingEndAt = if (state.coolingDays != null && state.coolingDays > 0) {
+                now.plusSeconds(state.coolingDays * 24L * 60L * 60L)
+            } else null
+
+            val actualStatus = if (state.coolingDays != null && state.coolingDays > 0) {
+                ProductStatus.COOLING
+            } else {
+                state.status
+            }
+
             val product = Product(
                 id = UUID.randomUUID().toString(),
-                name = state.name.trim(),
-                category = state.category,
-                status = state.status,
+                title = state.name.trim(),
+                categoryId = state.category.id,
+                status = actualStatus,
+                priority = state.priority,
+                purchaseStrategy = purchaseStrategy,
+                tags = tagsList,
                 currentPrice = state.currentPrice.toDoubleOrNull(),
                 targetPrice = state.targetPrice.toDoubleOrNull(),
-                tags = tags,
-                festivalTags = emptyList(),
-                targetDate = null,
-                releaseDate = null,
-                coolingDays = null,
-                coolingStart = null,
-                series = null,
+                platform = null,
+                url = null,
+                festivalId = state.targetFestivalId,
+                reminderDate = reminderDateInstant,
+                coolingStartAt = coolingStartAt,
+                coolingEndAt = coolingEndAt,
+                seriesName = state.seriesName.takeIf { it.isNotBlank() },
+                budgetGroupId = null,
                 note = note,
-                imagePath = null,
-                link = null,
-                priority = 3,
-                actualPrice = null,
-                purchasedAt = null,
                 createdAt = now,
                 updatedAt = now,
+                purchasedAt = null,
+                purchasedPrice = null,
+                abandonedReason = null,
             )
             productRepository.insertProduct(product.toEntity())
             _uiState.update { it.copy(isSaving = false, saved = true) }
