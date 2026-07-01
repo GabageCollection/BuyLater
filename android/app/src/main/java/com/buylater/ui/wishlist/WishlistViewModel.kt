@@ -3,7 +3,6 @@ package com.buylater.ui.wishlist
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.buylater.data.repository.ProductRepository
-import com.buylater.data.repository.toDomain
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductCategory
 import com.buylater.domain.model.ProductStatus
@@ -63,7 +62,6 @@ class WishlistViewModel @Inject constructor(
 
     private val allProducts: StateFlow<List<Product>> = productRepository
         .getAllProducts()
-        .map { entities -> entities.map { it.toDomain() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _uiState = MutableStateFlow(WishlistUiState())

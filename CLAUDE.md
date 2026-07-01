@@ -97,11 +97,12 @@ data/ (Room Entity/DAO + Repo 实现 + Hilt DI)
 ## 数据模型
 
 核心实体在 `domain/model/`：
-- `Product` — 商品（name, price, category, status, coolingPeriodDays, targetFestivalId）
-- `ProductStatus` — 枚举：WANTING/COOLING/BOUGHT/GAVE_UP
+- `Product` — 商品（title, categoryId, status, priority, currentPrice, targetPrice, festivalId, coolingStartAt, coolingEndAt, seriesName, note, purchasedPrice, purchasedAt, abandonedReason）
+- `ProductStatus` — 枚举：WANT/COOLING/PENDING_DECISION/PURCHASED/ABANDONED
+- `Priority` — 枚举：MUST_BUY/OPTIONAL/CASUAL（对应 5/3/1 星）
 - `ShoppingFestival` — 购物节（name, date, isCustom）
 - `Budget` — 预算（month, amount, spent）
-- `ProductCategory` — 枚举：DIGITAL/CLOTHING/BEAUTY/HOME/FOOD/OTHER
+- `ProductCategory` — 枚举：GAME_CART/DIGITAL_GAME/DLC/GAME_CONSOLE/GAME_ACCESSORY/DIGITAL/PERIPHERAL/COLLECTIBLE/DAILY/FOOD/OTHER
 
 Room 实体在 `data/local/entity/`，通过 `ProductMapper.kt` 的扩展函数与 domain 模型互转。
 

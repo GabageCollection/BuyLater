@@ -2,10 +2,7 @@ package com.buylater.data.local
 
 import com.buylater.data.local.entity.BudgetEntity
 import com.buylater.data.local.entity.ProductEntity
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -164,8 +161,7 @@ val SAMPLE_BUDGETS = listOf(
     BudgetEntity(id = "b003", name = "6月月度预算", amount = 1500.0, type = "monthly", festivalTag = null, month = "2026-06"),
 )
 
-fun seedData(database: AppDatabase) {
-    CoroutineScope(Dispatchers.IO).launch {
+suspend fun seedData(database: AppDatabase) {
         val productDao = database.productDao()
         val budgetDao = database.budgetDao()
 
@@ -174,6 +170,5 @@ fun seedData(database: AppDatabase) {
         if (existing.isEmpty()) {
             SAMPLE_PRODUCTS.forEach { productDao.insertProduct(it) }
             SAMPLE_BUDGETS.forEach { budgetDao.insertBudget(it) }
-        }
     }
 }

@@ -16,6 +16,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.buylater.core.theme.BuyLaterCard
+import com.buylater.core.theme.BuyLaterDivider
+import com.buylater.core.theme.BuyLaterFg
+import com.buylater.core.theme.BuyLaterMuted
+import com.buylater.core.theme.BuyLaterSurface
 import com.buylater.core.util.formatPrice
 import com.buylater.domain.model.Product
 
@@ -56,7 +61,7 @@ fun RecentItemsSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFFFFFFFF))
+                    .background(BuyLaterCard)
                     .padding(32.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -76,7 +81,7 @@ fun RecentItemsSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFFFFFFFF)),
+                    .background(BuyLaterCard),
             ) {
                 Column(
                     modifier = Modifier
@@ -97,7 +102,7 @@ fun RecentItemsSection(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0xFFF5F6FA)),
+                                    .background(BuyLaterSurface),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(com.buylater.core.util.getCategoryEmoji(product.categoryId), fontSize = 18.sp)
@@ -110,13 +115,13 @@ fun RecentItemsSection(
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    color = Color(0xFF1C1C1E),
+                                    color = BuyLaterFg,
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = buildPriceText(product),
                                     fontSize = 12.sp,
-                                    color = Color(0xFF86868B),
+                                    color = BuyLaterMuted,
                                     maxLines = 1,
                                 )
                             }
@@ -134,7 +139,7 @@ fun RecentItemsSection(
                         }
                         if (index < products.lastIndex) {
                             HorizontalDivider(
-                                color = Color(0xFFF0F0F0),
+                                color = BuyLaterDivider,
                                 modifier = Modifier.padding(start = 50.dp),
                             )
                         }

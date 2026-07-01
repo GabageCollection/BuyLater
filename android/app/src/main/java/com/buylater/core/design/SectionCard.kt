@@ -11,6 +11,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.buylater.core.theme.BuyLaterCard
+import com.buylater.core.theme.BuyLaterFg
+import com.buylater.core.theme.BuyLaterMuted
 
 /**
  * 通用卡片组件 - 用于详情页信息区块
@@ -24,7 +27,7 @@ fun SectionCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color.White, RoundedCornerShape(20.dp))
+            .background(BuyLaterCard, RoundedCornerShape(20.dp))
             .padding(16.dp),
     ) {
         // 标题
@@ -32,7 +35,7 @@ fun SectionCard(
             title,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
-            color = Color(0xFF8E8E93),
+            color = BuyLaterMuted,
             letterSpacing = 0.5.sp,
             modifier = Modifier.padding(bottom = 12.dp),
         )
@@ -49,7 +52,7 @@ fun InfoRow(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    valueColor: Color = Color(0xFF1C1C1E),
+    valueColor: Color = BuyLaterFg,
 ) {
     Row(
         modifier = modifier
@@ -61,7 +64,7 @@ fun InfoRow(
         Text(
             label,
             fontSize = 14.sp,
-            color = Color(0xFF8E8E93),
+            color = BuyLaterMuted,
         )
         Text(
             value,

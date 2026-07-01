@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.buylater.core.design.animation.AnimatedCount
+import com.buylater.core.theme.BuyLaterSurface
 import com.buylater.domain.model.ProductStatus
 
 // 自定义排序：第一行 想买、冷静中、待决策，第二行 已购买、已放弃
@@ -63,15 +65,17 @@ fun StatusSummaryGrid(
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable { onStatusClick(status) }
-                            .background(Color(0xFFF5F6FA), RoundedCornerShape(12.dp))
+                            .background(BuyLaterSurface, RoundedCornerShape(12.dp))
                             .padding(horizontal = 4.dp, vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text(
-                            "$count",
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(status.color).copy(alpha = 0.85f),
+                        AnimatedCount(
+                            count = count,
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(status.color).copy(alpha = 0.85f),
+                            ),
                         )
                         Text(
                             status.displayName,

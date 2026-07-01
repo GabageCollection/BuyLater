@@ -12,9 +12,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.buylater.core.theme.*
 import com.buylater.core.util.formatPrice
+import com.buylater.core.util.getCategoryEmoji
 import com.buylater.domain.model.PRESET_FESTIVALS
 import com.buylater.domain.model.Product
 import java.time.ZoneId
@@ -32,6 +37,7 @@ fun ProductRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
+                .semantics { role = Role.Button }
                 .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -41,7 +47,7 @@ fun ProductRow(
                 modifier = Modifier
                     .size(44.dp)
                     .background(
-                        Color(0xFFF5F6FA),
+                        BuyLaterSurface,
                         RoundedCornerShape(12.dp),
                     ),
                 contentAlignment = Alignment.Center,
@@ -56,7 +62,7 @@ fun ProductRow(
                     text = product.title,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
-                    color = Color(0xFF1C1C1E),
+                    color = BuyLaterFg,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -75,25 +81,25 @@ fun ProductRow(
                     if (product.currentPrice != null) {
                         Text(
                             text = "¥${String.format("%.0f", product.currentPrice)}",
-                            color = Color(0xFF86868B),
+                            color = BuyLaterMuted,
                             fontSize = 12.sp,
                             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                         )
                     }
-                    // 目标价差额
+                    // 目标价差
                     if (product.targetPrice != null && product.currentPrice != null) {
                         val gap = product.currentPrice - product.targetPrice
                         if (gap > 0) {
                             Text(
                                 text = "差¥${String.format("%.0f", gap)}",
-                                color = Color(0xFFFF9500),
+                                color = BuyLaterOrange,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
                             )
                         } else if (gap <= 0) {
                             Text(
                                 text = "✓达目标",
-                                color = Color(0xFF34C759),
+                                color = BuyLaterGreen,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
                             )
@@ -113,9 +119,9 @@ fun ProductRow(
                             Text(
                                 text = festivalInfo,
                                 fontSize = 11.sp,
-                                color = Color(0xFF0A84FF),
+                                color = BuyLaterAccent,
                                 modifier = Modifier
-                                    .background(Color(0xFFEAF4FF), RoundedCornerShape(8.dp))
+                                    .background(BuyLaterAccentBg, RoundedCornerShape(8.dp))
                                     .padding(horizontal = 8.dp, vertical = 2.dp),
                                 maxLines = 1,
                             )
@@ -124,9 +130,9 @@ fun ProductRow(
                             Text(
                                 text = tag,
                                 fontSize = 11.sp,
-                                color = Color(0xFF424245),
+                                color = BuyLaterFg2,
                                 modifier = Modifier
-                                    .background(Color(0xFFF5F5F7), RoundedCornerShape(8.dp))
+                                    .background(BuyLaterSurface, RoundedCornerShape(8.dp))
                                     .padding(horizontal = 8.dp, vertical = 2.dp),
                                 maxLines = 1,
                             )
@@ -141,14 +147,14 @@ fun ProductRow(
                 Text(
                     dateStr,
                     fontSize = 10.sp,
-                    color = Color(0xFF86868B),
+                    color = BuyLaterMuted,
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
         }
 
         if (showDivider) {
-            HorizontalDivider(color = Color(0xFFE5E5EA))
+            HorizontalDivider(color = BuyLaterDivider)
         }
     }
 }
@@ -177,35 +183,4 @@ private fun formatListDate(instant: java.time.Instant?): String? {
     return instant.atZone(ZoneId.systemDefault())
         .toLocalDateTime()
         .format(DateTimeFormatter.ofPattern("M/d"))
-}
-
-private fun buildPriceText(product: Product): String {
-    return when {
-        product.currentPrice != null -> {
-            val current = "¥${String.format("%.0f", product.currentPrice)}"
-            if (product.targetPrice != null) {
-                "$current → ¥${String.format("%.0f", product.targetPrice)}"
-            } else {
-                current
-            }
-        }
-        product.targetPrice != null -> "→ ¥${String.format("%.0f", product.targetPrice)}"
-        else -> ""
-    }
-}
-
-private fun getCategoryEmoji(categoryId: String): String {
-    return when (categoryId) {
-        "game-cart" -> "🎮"
-        "digital-game" -> "💾"
-        "dlc" -> "📦"
-        "game-console" -> "🕹️"
-        "game-accessory" -> "🎧"
-        "digital" -> "📱"
-        "peripheral" -> "⌨️"
-        "collectible" -> "💎"
-        "daily" -> "🏠"
-        "food" -> "🛒"
-        else -> "📌"
-    }
 }

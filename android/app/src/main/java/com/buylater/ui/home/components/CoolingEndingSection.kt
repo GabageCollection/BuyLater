@@ -15,6 +15,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.buylater.core.theme.BuyLaterCard
+import com.buylater.core.theme.BuyLaterFg
+import com.buylater.core.theme.BuyLaterMuted
+import com.buylater.core.theme.BuyLaterOrange
 import com.buylater.domain.model.Product
 import java.time.Instant
 
@@ -81,7 +85,7 @@ private fun CoolingEndingCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.White)
+            .background(BuyLaterCard)
             .clickable(onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -100,7 +104,7 @@ private fun CoolingEndingCard(
                 text = product.title,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
-                color = Color(0xFF1C1C1E),
+                color = BuyLaterFg,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -108,7 +112,7 @@ private fun CoolingEndingCard(
             Text(
                 text = remainingText,
                 fontSize = 12.sp,
-                color = Color(0xFF8E8E93),
+                color = BuyLaterMuted,
             )
         }
 
@@ -117,10 +121,10 @@ private fun CoolingEndingCard(
             text = "待决策",
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = Color(0xFFFF9500),
+            color = BuyLaterOrange,
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFFFF9500).copy(alpha = 0.1f))
+                .background(BuyLaterOrange.copy(alpha = 0.1f))
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         )
     }

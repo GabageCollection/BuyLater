@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.buylater.core.theme.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -25,23 +26,23 @@ fun AppSearchBar(
             Text(
                 placeholder,
                 fontSize = 15.sp,
-                color = Color(0xFF86868B),
+                color = BuyLaterMuted,
             )
         },
         leadingIcon = {
             Icon(
                 Icons.Filled.Search,
                 contentDescription = "搜索",
-                tint = Color(0xFF6E6E73),
+                tint = BuyLaterMuted,
             )
         },
         singleLine = true,
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            unfocusedContainerColor = Color(0xFFF5F5F7),
-            focusedContainerColor = Color(0xFFF5F5F7),
+            unfocusedContainerColor = BuyLaterSurface,
+            focusedContainerColor = BuyLaterSurface,
             unfocusedBorderColor = Color.Transparent,
-            focusedBorderColor = Color(0xFF0071E3),
+            focusedBorderColor = BuyLaterAccent,
         ),
         textStyle = LocalTextStyle.current.copy(fontSize = 17.sp),
         modifier = modifier.fillMaxWidth(),
