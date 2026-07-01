@@ -15,6 +15,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.buylater.core.theme.BuyLaterCard
+import com.buylater.core.theme.BuyLaterFg
+import com.buylater.core.theme.BuyLaterGreen
+import com.buylater.core.theme.BuyLaterMuted
 import com.buylater.core.util.formatPrice
 import com.buylater.domain.model.Product
 
@@ -65,7 +69,7 @@ private fun PriceReachedCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.White)
+            .background(BuyLaterCard)
             .clickable(onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -84,7 +88,7 @@ private fun PriceReachedCard(
                 text = product.title,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
-                color = Color(0xFF1C1C1E),
+                color = BuyLaterFg,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -97,7 +101,7 @@ private fun PriceReachedCard(
                     Text(
                         text = "现价 ${formatPrice(product.currentPrice)}",
                         fontSize = 12.sp,
-                        color = Color(0xFF34C759),
+                        color = BuyLaterGreen,
                         fontWeight = FontWeight.Medium,
                     )
                 }
@@ -105,7 +109,7 @@ private fun PriceReachedCard(
                     Text(
                         text = "目标 ${formatPrice(product.targetPrice)}",
                         fontSize = 12.sp,
-                        color = Color(0xFF8E8E93),
+                        color = BuyLaterMuted,
                     )
                 }
             }
@@ -116,10 +120,10 @@ private fun PriceReachedCard(
             text = "可购买",
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
-            color = Color(0xFF34C759),
+            color = BuyLaterGreen,
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFF34C759).copy(alpha = 0.1f))
+                .background(BuyLaterGreen.copy(alpha = 0.1f))
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         )
     }

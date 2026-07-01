@@ -1,5 +1,6 @@
 package com.buylater.ui.wishlist
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,7 +10,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -18,8 +18,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.core.design.AppSearchBar
 import com.buylater.core.design.EmptyState
 import com.buylater.core.design.ProductRow
+import com.buylater.core.design.animation.AnimationTokens
+import com.buylater.core.theme.BuyLaterAccent
+import com.buylater.core.theme.BuyLaterInputBorder
+import com.buylater.core.theme.BuyLaterMuted
 import com.buylater.ui.wishlist.components.FilterSection
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun WishlistScreen(
     onProductClick: (String) -> Unit = {},
@@ -42,10 +47,10 @@ fun WishlistScreen(
                 OutlinedButton(
                     onClick = { showSortMenu = true },
                     shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, Color(0xFFD2D2D7)),
+                    border = BorderStroke(1.dp, BuyLaterInputBorder),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = Color(0xFF0A84FF),
+                        contentColor = BuyLaterAccent,
                     ),
                 ) {
                     Text("排序 ▾", fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -101,7 +106,7 @@ fun WishlistScreen(
             Text(
                 "共 ${products.size} 件商品",
                 fontSize = 12.sp,
-                color = Color(0xFF86868B),
+                color = BuyLaterMuted,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             )
         }
@@ -122,8 +127,17 @@ fun WishlistScreen(
                     .fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 16.dp),
             ) {
-                items(products, key = { it.id }) { product ->
-                    ProductRow(product = product, onClick = { onProductClick(product.id) })
+                items(
+                    items = products,
+                    key = { it.id },
+                ) { product ->
+                    ProductRow(
+                        product = product,
+                        onClick = { onProductClick(product.id) },
+                        modifier = Modifier.animateItemPlacement(
+                            animationSpec = AnimationTokens.tweenEmphasized(),
+                        ),
+                    )
                 }
             }
         }

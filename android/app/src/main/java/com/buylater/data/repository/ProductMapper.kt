@@ -1,10 +1,12 @@
 package com.buylater.data.repository
 
+import android.util.Log
 import com.buylater.data.local.entity.ProductEntity
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.PurchaseStrategy
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.time.Instant
@@ -66,7 +68,8 @@ fun Product.toEntity(): ProductEntity = ProductEntity(
 private fun parseStringList(raw: String?): List<String> = raw?.let {
     try {
         json.decodeFromString<List<String>>(it)
-    } catch (e: Exception) {
+    } catch (e: SerializationException) {
+        Log.w("ProductMapper", "标签 JSON 解析失败: $raw", e)
         emptyList()
     }
 } ?: emptyList()
@@ -74,7 +77,8 @@ private fun parseStringList(raw: String?): List<String> = raw?.let {
 private fun parseStrategyList(raw: String?): List<PurchaseStrategy> = raw?.let {
     try {
         json.decodeFromString<List<String>>(it).mapNotNull { id -> PurchaseStrategy.fromId(id) }
-    } catch (e: Exception) {
+    } catch (e: SerializationException) {
+        Log.w("ProductMapper", "购买策略 JSON 解析失败: $raw", e)
         emptyList()
     }
 } ?: emptyList()

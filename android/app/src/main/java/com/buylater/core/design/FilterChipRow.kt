@@ -1,5 +1,9 @@
 package com.buylater.core.design
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,13 +13,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.buylater.core.theme.*
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.buylater.core.design.animation.AnimationTokens
 
 @Composable
 fun FilterChipRow(
@@ -31,7 +39,7 @@ fun FilterChipRow(
             label,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
-            color = Color(0xFF86868B),
+            color = BuyLaterMuted,
             letterSpacing = 0.5.sp,
             modifier = Modifier.padding(bottom = 6.dp),
         )
@@ -62,15 +70,33 @@ private fun FilterChipPill(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val bg = if (selected) Color(0xFF0A84FF) else Color.White
-    val textColor = if (selected) Color.White else Color(0xFF424245)
-    val borderColor = if (selected) Color(0xFF0A84FF) else Color(0xFFD2D2D7)
+    val bg by animateColorAsState(
+        targetValue = if (selected) BuyLaterAccent else BuyLaterCard,
+        animationSpec = AnimationTokens.tweenFast(),
+        label = "chipBg",
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (selected) BuyLaterAccentOn else BuyLaterFg2,
+        animationSpec = AnimationTokens.tweenFast(),
+        label = "chipText",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) BuyLaterAccent else BuyLaterInputBorder,
+        animationSpec = AnimationTokens.tweenFast(),
+        label = "chipBorder",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1.03f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "chipScale",
+    )
 
     val pillShape = RoundedCornerShape(percent = 50)
 
     Box(
         modifier = Modifier
             .clip(pillShape)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .background(bg)
             .border(1.dp, borderColor, pillShape)
             .clickable(onClick = onClick)

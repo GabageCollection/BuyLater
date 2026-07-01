@@ -17,6 +17,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.buylater.core.design.StatusChip
+import com.buylater.core.design.animation.pressableScale
+import com.buylater.core.theme.BuyLaterAccent
+import com.buylater.core.theme.BuyLaterCard
+import com.buylater.core.theme.BuyLaterFg
+import com.buylater.core.theme.BuyLaterMuted
+import com.buylater.core.theme.BuyLaterSuccess
+import com.buylater.core.theme.StatusAbandoned
+import com.buylater.core.theme.StatusCooling
 import com.buylater.core.util.formatPrice
 import com.buylater.domain.model.ProductStatus
 import com.buylater.ui.home.TodayFocusItem
@@ -61,7 +69,7 @@ private fun TodayFocusCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White)
+            .background(BuyLaterCard)
             .clickable(onClick = onClick)
             .padding(12.dp),
     ) {
@@ -84,7 +92,7 @@ private fun TodayFocusCard(
                     text = item.product.title,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
-                    color = Color(0xFF1C1C1E),
+                    color = BuyLaterFg,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -97,13 +105,13 @@ private fun TodayFocusCard(
                     Text(
                         text = item.reason.label,
                         fontSize = 12.sp,
-                        color = Color(0xFF0A84FF),
+                        color = BuyLaterAccent,
                         fontWeight = FontWeight.Medium,
                     )
                     Text(
                         text = item.detail,
                         fontSize = 12.sp,
-                        color = Color(0xFF8E8E93),
+                        color = BuyLaterMuted,
                     )
                 }
             }
@@ -118,7 +126,7 @@ private fun TodayFocusCard(
                         text = formatPrice(item.product.currentPrice),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFF1C1C1E),
+                        color = BuyLaterFg,
                     )
                 }
 
@@ -129,14 +137,14 @@ private fun TodayFocusCard(
                             text = "✓ 已达目标价",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color(0xFF16A34A),
+                            color = BuyLaterSuccess,
                         )
                     } else {
                         val gap = item.product.targetPrice - item.product.currentPrice
                         Text(
                             text = "差 ¥${String.format("%.0f", gap)}",
                             fontSize = 11.sp,
-                            color = Color(0xFF8E8E93),
+                            color = BuyLaterMuted,
                         )
                     }
                 }
@@ -153,21 +161,21 @@ private fun TodayFocusCard(
                 // 已购买
                 DecisionButton(
                     text = "已购买",
-                    color = Color(0xFF16A34A),
+                    color = BuyLaterSuccess,
                     onClick = { onQuickDecision(ProductStatus.PURCHASED) },
                     modifier = Modifier.weight(1f),
                 )
                 // 已放弃
                 DecisionButton(
                     text = "已放弃",
-                    color = Color(0xFF9CA3AF),
+                    color = StatusAbandoned,
                     onClick = { onQuickDecision(ProductStatus.ABANDONED) },
                     modifier = Modifier.weight(1f),
                 )
                 // 再冷静7天
                 DecisionButton(
                     text = "再冷静",
-                    color = Color(0xFF8B5CF6),
+                    color = StatusCooling,
                     onClick = { onQuickDecision(ProductStatus.COOLING) },
                     modifier = Modifier.weight(1f),
                 )
@@ -191,7 +199,7 @@ private fun DecisionButton(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .border(1.dp, color.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
+            .pressableScale(onClick = onClick)
             .padding(vertical = 6.dp),
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
     )

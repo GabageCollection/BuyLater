@@ -3,9 +3,8 @@ package com.buylater.ui.festival
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.buylater.data.local.CustomFestivalEntry
-import com.buylater.data.local.FestivalDateStore
+import com.buylater.data.repository.FestivalRepository
 import com.buylater.data.repository.ProductRepository
-import com.buylater.data.repository.toDomain
 import com.buylater.domain.model.*
 import com.buylater.domain.usecase.FestivalStats
 import com.buylater.domain.usecase.FestivalStatsUseCase
@@ -55,14 +54,11 @@ data class StatusGroup(
 class FestivalPlanViewModel @Inject constructor(
     productRepository: ProductRepository,
     private val statsUseCase: FestivalStatsUseCase,
-    private val festivalDateStore: FestivalDateStore,
+    private val festivalRepository: FestivalRepository,
 ) : ViewModel() {
-
-    private val cachedProducts: List<Product> = emptyList()
 
     private val productsState = productRepository
         .getAllProducts()
-        .map { entities -> entities.map { it.toDomain() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _uiState = MutableStateFlow(FestivalPlanUiState())
@@ -92,7 +88,7 @@ class FestivalPlanViewModel @Inject constructor(
 
         _uiState.update {
             it.copy(
-                festivalGroups = loadPresetFestivals(festivalDateStore).map { f ->
+                festivalGroups = festivalRepository.loadPresetFestivals().map { f ->
                     val days = getDaysUntil(f.date)
                     val d = LocalDate.parse(f.date)
                     FestivalGroup(
@@ -120,9 +116,9 @@ class FestivalPlanViewModel @Inject constructor(
 
     fun addCustomFestival(name: String, date: String, emoji: String, color: Long) {
         val id = "custom_${System.currentTimeMillis()}"
-        festivalDateStore.addCustomFestival(
+        festivalRepository.addCustomFestival(
             CustomFestivalEntry(id, name, date, emoji, color)
         )
-        buildState(cachedProducts)
+        buildState(productsState.value)
     }
 }

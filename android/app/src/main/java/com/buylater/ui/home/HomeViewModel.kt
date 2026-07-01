@@ -2,10 +2,8 @@ package com.buylater.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.buylater.data.local.FestivalDateStore
+import com.buylater.data.repository.FestivalRepository
 import com.buylater.data.repository.ProductRepository
-import com.buylater.data.repository.toDomain
-import com.buylater.data.repository.toEntity
 import com.buylater.domain.model.*
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -60,19 +58,18 @@ enum class FocusReason(val emoji: String, val label: String) {
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val productRepository: ProductRepository,
-    festivalDateStore: FestivalDateStore,
+    festivalRepository: FestivalRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState> = productRepository
         .getAllProducts()
-        .map { entities ->
-            val products = entities.map { it.toDomain() }
+        .map { products ->
             val statusCounts = ProductStatus.entries.associateWith { status ->
                 products.count { it.status == status }
             }
 
             val now = LocalDate.now()
-            val festivals = loadPresetFestivals(festivalDateStore).map { f ->
+            val festivals = festivalRepository.loadPresetFestivals().map { f ->
                 val items = products.filter { it.festivalId == f.id }
                 val days = getDaysUntil(f.date)
                 val d = LocalDate.parse(f.date)
@@ -136,7 +133,7 @@ class HomeViewModel @Inject constructor(
      */
     fun quickDecision(productId: String, newStatus: ProductStatus) {
         viewModelScope.launch {
-            val product = productRepository.getProductById(productId).first()?.toDomain() ?: return@launch
+            val product = productRepository.getProductById(productId).first() ?: return@launch
             val now = Instant.now()
             val updated = when (newStatus) {
                 ProductStatus.PURCHASED -> product.copy(
@@ -157,95 +154,82 @@ class HomeViewModel @Inject constructor(
                 )
                 else -> product // 其他状态不处理
             }
-            productRepository.updateProduct(updated.toEntity())
+            productRepository.updateProduct(updated)
         }
     }
 
     /**
      * 构建今日关注列表
      */
-    private fun buildTodayFocus(
+        private fun buildTodayFocus(
         products: List<Product>,
         festivals: List<FestivalSummary>,
     ): List<TodayFocusItem> {
-        val items = mutableListOf<TodayFocusItem>()
         val today = LocalDate.now()
         val now = Instant.now()
+        val skipStatuses = listOf(ProductStatus.PURCHASED, ProductStatus.ABANDONED)
 
-        for (product in products) {
-            // 跳过已购买/已放弃的商品
-            if (product.status in listOf(ProductStatus.PURCHASED, ProductStatus.ABANDONED)) continue
+        return products.asSequence()
+            .filter { it.status !in skipStatuses }
+            .mapNotNull { product -> findFocusItem(product, festivals, today, now) }
+            .take(5)
+            .toList()
+    }
 
-            // 1. 购物节临近（7天内）
-            val festivalId = product.festivalId
-            if (festivalId != null) {
-                val festivalSummary = festivals.find { it.festival.id == festivalId }
-                if (festivalSummary != null && festivalSummary.daysUntil in 0..7 && festivalSummary.daysUntil > 0) {
-                    items.add(
-                        TodayFocusItem(
-                            product = product,
-                            reason = FocusReason.FESTIVAL_SOON,
-                            detail = "${festivalSummary.festival.name} 还有 ${festivalSummary.daysUntil} 天",
-                        )
-                    )
-                    continue
-                }
-            }
-
-            // 2. 冷静期即将结束（3天内）
-            val coolingEnd = product.coolingEndAt
-            if (coolingEnd != null) {
-                val remainingSeconds = coolingEnd.epochSecond - now.epochSecond
-                val remainingDays = remainingSeconds / (24 * 60 * 60)
-                val remainingHours = (remainingSeconds % (24 * 60 * 60)) / (60 * 60)
-
-                if (remainingSeconds > 0 && remainingDays <= 3) {
-                    val detail = if (remainingDays == 0L) {
-                        "今天结束"
-                    } else {
-                        "还剩${remainingDays}天${remainingHours}小时"
-                    }
-                    items.add(
-                        TodayFocusItem(
-                            product = product,
-                            reason = FocusReason.COOLING_ENDING,
-                            detail = detail,
-                        )
-                    )
-                    continue
-                }
-            }
-
-            // 3. 接近目标价（当前价 <= 目标价 * 1.2）
-            if (product.currentPrice != null && product.targetPrice != null && product.currentPrice <= product.targetPrice * 1.2 && product.currentPrice > product.targetPrice) {
-                val gap = product.currentPrice - product.targetPrice
-                val percent = ((gap / product.currentPrice) * 100).toInt()
-                items.add(
-                    TodayFocusItem(
-                        product = product,
-                        reason = FocusReason.PRICE_CLOSE,
-                        detail = "还差¥${String.format("%.0f", gap)}（${percent}%）",
-                    )
+    private fun findFocusItem(
+        product: Product,
+        festivals: List<FestivalSummary>,
+        today: LocalDate,
+        now: Instant,
+    ): TodayFocusItem? {
+        // 1. shopping festival within 7 days
+        val festivalId = product.festivalId
+        if (festivalId != null) {
+            val festivalSummary = festivals.find { it.festival.id == festivalId }
+            if (festivalSummary != null && festivalSummary.daysUntil in 1..7) {
+                return TodayFocusItem(
+                    product = product,
+                    reason = FocusReason.FESTIVAL_SOON,
+                    detail = "${festivalSummary.festival.name} 还有 ${festivalSummary.daysUntil} 天",
                 )
-                continue
             }
+        }
 
-            // 4. 提醒日期临近（7天内）
-            if (product.reminderDate != null) {
-                val reminderDate = product.reminderDate.atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                val daysUntil = ChronoUnit.DAYS.between(today, reminderDate)
-                if (daysUntil in 0..7) {
-                    items.add(
-                        TodayFocusItem(
-                            product = product,
-                            reason = FocusReason.NEED_DECISION,
-                            detail = if (daysUntil == 0L) "今天到期" else "还有${daysUntil}天",
-                        )
-                    )
+        // 2. cooling ending within 3 days
+        val coolingEnd = product.coolingEndAt
+        if (coolingEnd != null) {
+            val remainingSeconds = coolingEnd.epochSecond - now.epochSecond
+            if (remainingSeconds > 0) {
+                val remainingDays = remainingSeconds / (24 * 60 * 60)
+                if (remainingDays <= 3) {
+                    val remainingHours = (remainingSeconds % (24 * 60 * 60)) / (60 * 60)
+                    val detail = if (remainingDays == 0L) "今天结束" else "还剩${remainingDays}天${remainingHours}小时"
+                    return TodayFocusItem(product = product, reason = FocusReason.COOLING_ENDING, detail = detail)
                 }
             }
         }
 
-        return items.take(5)
+        // 3. price close (current <= target * 1.2)
+        if (product.currentPrice != null && product.targetPrice != null && product.currentPrice <= product.targetPrice * 1.2 && product.currentPrice > product.targetPrice) {
+            val gap = product.currentPrice - product.targetPrice
+            val percent = ((gap / product.currentPrice) * 100).toInt()
+            return TodayFocusItem(
+                product = product,
+                reason = FocusReason.PRICE_CLOSE,
+                detail = "还差¥${String.format("%.0f", gap)}（${percent}%）",
+            )
+        }
+
+        // 4. reminder date within 7 days
+        if (product.reminderDate != null) {
+            val reminderDate = product.reminderDate.atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            val daysUntil = ChronoUnit.DAYS.between(today, reminderDate)
+            if (daysUntil in 0..7) {
+                val detail = if (daysUntil == 0L) "今天到期" else "还有${daysUntil}天"
+                return TodayFocusItem(product = product, reason = FocusReason.NEED_DECISION, detail = detail)
+            }
+        }
+
+        return null
     }
 }

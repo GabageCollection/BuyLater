@@ -1,6 +1,5 @@
 package com.buylater.domain.model
 
-import com.buylater.data.local.FestivalDateStore
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -25,22 +24,6 @@ private val DEFAULT_FESTIVALS = listOf(
 
 /** 默认预设（用于显示名称列表等不需要日期的场景） */
 val PRESET_FESTIVALS = DEFAULT_FESTIVALS
-
-/**
- * 加载购物节列表：内置未被删除的 + 自定义的。
- * 如果用户为某购物节设置了自定义日期，使用自定义日期。
- */
-fun loadPresetFestivals(store: FestivalDateStore?): List<ShoppingFestival> {
-    if (store == null) return DEFAULT_FESTIVALS
-    val builtIn = DEFAULT_FESTIVALS
-        .map { f ->
-            store.getCustomDate(f.id)?.let { f.copy(date = it) } ?: f
-        }
-    val custom = store.getCustomFestivals().map { c ->
-        store.getCustomDate(c.id)?.let { c.copy(date = it) } ?: c
-    }
-    return builtIn + custom
-}
 
 /** 返回默认 emoji 和颜色列表用于创建自定义购物节 */
 val FESTIVAL_EMOJI_OPTIONS = listOf(

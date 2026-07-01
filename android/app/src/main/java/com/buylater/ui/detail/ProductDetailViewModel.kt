@@ -3,8 +3,6 @@ package com.buylater.ui.detail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.buylater.data.repository.ProductRepository
-import com.buylater.data.repository.toDomain
-import com.buylater.data.repository.toEntity
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,9 +31,9 @@ class ProductDetailViewModel @Inject constructor(
     fun loadProduct(productId: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
-            productRepository.getProductById(productId).collect { entity ->
-                if (entity != null) {
-                    _uiState.update { it.copy(product = entity.toDomain(), isLoading = false) }
+            productRepository.getProductById(productId).collect { product ->
+                if (product != null) {
+                    _uiState.update { it.copy(product = product, isLoading = false) }
                 } else {
                     _uiState.update { it.copy(isLoading = false, errorMessage = "找不到该商品") }
                 }
@@ -55,7 +53,7 @@ class ProductDetailViewModel @Inject constructor(
         _uiState.update { it.copy(showAbandonDialog = !it.showAbandonDialog) }
     }
 
-    /** 重新想买：将已购买/已放弃的商品恢复为想买状态 */
+    /** 重新想买：将已购�?已放弃的商品恢复为想买状�?*/
     fun wantAgain() {
         val product = _uiState.value.product ?: return
         val updated = product.copy(
@@ -66,13 +64,13 @@ class ProductDetailViewModel @Inject constructor(
             updatedAt = Instant.now(),
         )
         viewModelScope.launch {
-            productRepository.updateProduct(updated.toEntity())
+            productRepository.updateProduct(updated)
         }
     }
 
     fun updateProduct(product: Product) {
         viewModelScope.launch {
-            productRepository.updateProduct(product.copy(updatedAt = Instant.now()).toEntity())
+            productRepository.updateProduct(product.copy(updatedAt = Instant.now()))
             _uiState.update { it.copy(editMode = false) }
         }
     }
@@ -86,7 +84,7 @@ class ProductDetailViewModel @Inject constructor(
             updatedAt = Instant.now(),
         )
         viewModelScope.launch {
-            productRepository.updateProduct(updated.toEntity())
+            productRepository.updateProduct(updated)
         }
     }
 
@@ -98,7 +96,7 @@ class ProductDetailViewModel @Inject constructor(
             updatedAt = Instant.now(),
         )
         viewModelScope.launch {
-            productRepository.updateProduct(updated.toEntity())
+            productRepository.updateProduct(updated)
         }
     }
 
@@ -112,7 +110,7 @@ class ProductDetailViewModel @Inject constructor(
             updatedAt = now,
         )
         viewModelScope.launch {
-            productRepository.updateProduct(updated.toEntity())
+            productRepository.updateProduct(updated)
         }
     }
 
@@ -125,7 +123,7 @@ class ProductDetailViewModel @Inject constructor(
             updatedAt = Instant.now(),
         )
         viewModelScope.launch {
-            productRepository.updateProduct(updated.toEntity())
+            productRepository.updateProduct(updated)
         }
     }
 
@@ -137,15 +135,16 @@ class ProductDetailViewModel @Inject constructor(
             updatedAt = Instant.now(),
         )
         viewModelScope.launch {
-            productRepository.updateProduct(updated.toEntity())
+            productRepository.updateProduct(updated)
         }
     }
 
     fun deleteProduct() {
         val product = _uiState.value.product ?: return
         viewModelScope.launch {
-            productRepository.deleteProduct(product.toEntity())
+            productRepository.deleteProduct(product)
             _uiState.update { it.copy(showDeleteConfirm = false) }
         }
     }
 }
+

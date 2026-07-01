@@ -1,6 +1,7 @@
 package com.buylater.ui.detail
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,10 +14,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import com.buylater.core.theme.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -27,11 +29,13 @@ import com.buylater.core.design.EmptyState
 import com.buylater.core.design.InfoRow
 import com.buylater.core.design.SectionCard
 import com.buylater.core.design.StatusChip
+import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.util.*
 import com.buylater.domain.model.PRESET_FESTIVALS
 import com.buylater.domain.model.ProductCategory
 import com.buylater.domain.model.ProductStatus
 import com.buylater.ui.detail.components.CoolingBadge
+import com.buylater.ui.detail.components.ProductDetailSkeleton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,86 +46,90 @@ fun ProductDetailScreen(
 ) {
     LaunchedEffect(productId) { viewModel.loadProduct(productId) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showFestivalMenu by rememberSaveable { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+    val scrollProgress by remember {
+        derivedStateOf {
+            (scrollState.value / 20f).coerceIn(0f, 1f)
+        }
+    }
+    val topBarElevation by animateDpAsState(
+        targetValue = if (scrollProgress > 0f) 4.dp else 0.dp,
+        animationSpec = AnimationTokens.tweenFast(),
+        label = "topBarElevation",
+    )
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             // ===== 顶部固定栏：置于最顶部，标题居中 =====
-            Box(
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
-                    .background(Color.White)
-                    .padding(horizontal = 8.dp),
+                    .height(52.dp),
+                shadowElevation = topBarElevation,
+                color = MaterialTheme.colorScheme.surface,
             ) {
-                // 返回按钮（左侧）
                 Box(
                     modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center,
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "返回",
-                        modifier = Modifier.size(22.dp),
-                        tint = Color(0xFF0A84FF),
-                    )
-                }
-
-                // 标题（居中）
-                Text(
-                    "商品详情",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF1C1C1E),
-                    modifier = Modifier.align(Alignment.Center),
-                )
-
-                // 编辑按钮（右侧）
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .widthIn(min = 44.dp)
-                        .height(44.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    TextButton(
-                        onClick = viewModel::toggleEditMode,
-                        contentPadding = PaddingValues(horizontal = 4.dp),
+                    // 返回按钮（左侧）
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onBack),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            if (uiState.editMode) "完成" else "编辑",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFF0A84FF),
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "返回",
+                            modifier = Modifier.size(22.dp),
+                            tint = BuyLaterAccent,
                         )
+                    }
+
+                    // 标题（居中）
+                    Text(
+                        "商品详情",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = BuyLaterFg,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+
+                    // 编辑按钮（右侧）
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .widthIn(min = 44.dp)
+                            .height(44.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TextButton(
+                            onClick = viewModel::toggleEditMode,
+                            contentPadding = PaddingValues(horizontal = 4.dp),
+                        ) {
+                            Text(
+                                if (uiState.editMode) "完成" else "编辑",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = BuyLaterAccent,
+                            )
+                        }
                     }
                 }
             }
 
-            // 分割线
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(0.5.dp)
-                    .background(Color(0xFFE5E5EA))
-            )
-
             // ===== 可滚动内容 =====
             if (uiState.isLoading) {
-                Box(
+                ProductDetailSkeleton(
                     modifier = Modifier
                         .fillMaxSize()
                         .weight(1f),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(
-                        color = Color(0xFF0A84FF),
-                        strokeWidth = 2.dp,
-                    )
-                }
+                )
             } else if (uiState.errorMessage != null) {
                 EmptyState(
                     icon = "🔍",
@@ -136,7 +144,7 @@ fun ProductDetailScreen(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(scrollState),
                 ) {
                     Column(
                         modifier = Modifier
@@ -154,7 +162,7 @@ fun ProductDetailScreen(
                             Box(
                                 modifier = Modifier
                                     .size(72.dp)
-                                    .background(Color(0xFFF5F6FA), RoundedCornerShape(18.dp)),
+                                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(18.dp)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(getCategoryEmoji(product.categoryId), fontSize = 32.sp)
@@ -164,7 +172,7 @@ fun ProductDetailScreen(
                                 product.title,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF1C1C1E),
+                                color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
                                 lineHeight = 26.sp,
                                 modifier = Modifier.fillMaxWidth(),
@@ -178,7 +186,7 @@ fun ProductDetailScreen(
                                 Text(
                                     ProductCategory.fromId(product.categoryId).displayName,
                                     fontSize = 13.sp,
-                                    color = Color(0xFF8E8E93),
+                                    color = BuyLaterMuted,
                                 )
                                 val tagInfo = product.festivalId?.let { fid ->
                                     PRESET_FESTIVALS.find { it.id == fid }?.name
@@ -187,7 +195,7 @@ fun ProductDetailScreen(
                                     Text(
                                         "· $tagInfo",
                                         fontSize = 13.sp,
-                                        color = Color(0xFF8E8E93),
+                                        color = BuyLaterMuted,
                                     )
                                 }
                             }
@@ -227,7 +235,7 @@ fun ProductDetailScreen(
                                 InfoRow(
                                     "还差",
                                     "¥${String.format("%.2f", priceGap)}",
-                                    valueColor = Color(0xFF0A84FF)
+                                    valueColor = BuyLaterAccent
                                 )
                             }
                             val priceDropPercent = product.priceDropPercent
@@ -235,7 +243,7 @@ fun ProductDetailScreen(
                                 InfoRow(
                                     "降价目标",
                                     "${priceDropPercent}%",
-                                    valueColor = Color(0xFF0A84FF)
+                                    valueColor = BuyLaterAccent
                                 )
                             }
                             if (product.status == ProductStatus.PURCHASED && product.purchasedPrice != null) {
@@ -279,7 +287,7 @@ fun ProductDetailScreen(
                                 Text(
                                     product.note,
                                     fontSize = 14.sp,
-                                    color = Color(0xFF1C1C1E),
+                                    color = BuyLaterFg,
                                     lineHeight = 20.sp,
                                 )
                             }
@@ -299,7 +307,7 @@ fun ProductDetailScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shadowElevation = 8.dp,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.surface,
                 ) {
                     Column(
                         modifier = Modifier
@@ -325,14 +333,14 @@ fun ProductDetailScreen(
                                         .height(48.dp),
                                     shape = RoundedCornerShape(14.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFF0A84FF),
+                                        containerColor = BuyLaterAccent,
                                     ),
                                 ) {
                                     Text(
                                         "标记已购买",
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Color.White,
+                                        color = BuyLaterAccentOn,
                                     )
                                 }
                                 OutlinedButton(
@@ -342,14 +350,14 @@ fun ProductDetailScreen(
                                         .height(48.dp),
                                     shape = RoundedCornerShape(14.dp),
                                     border = androidx.compose.foundation.BorderStroke(
-                                        1.dp, Color(0xFF0A84FF),
+                                        1.dp, BuyLaterAccent,
                                     ),
                                 ) {
                                     Text(
                                         "标记已放弃",
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = Color(0xFF0A84FF),
+                                        color = BuyLaterAccent,
                                     )
                                 }
                             }
@@ -363,30 +371,29 @@ fun ProductDetailScreen(
                                     onClick = { viewModel.reCool(7) },
                                     modifier = Modifier.weight(1f).height(40.dp),
                                     shape = RoundedCornerShape(12.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8B5CF6)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, StatusCooling),
                                     contentPadding = PaddingValues(horizontal = 12.dp),
                                 ) {
-                                    Text("再冷静 7 天", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFF8B5CF6))
+                                    Text("再冷静 7 天", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = StatusCooling)
                                 }
                                 OutlinedButton(
                                     onClick = viewModel::continueWaiting,
                                     modifier = Modifier.weight(1f).height(40.dp),
                                     shape = RoundedCornerShape(12.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF59E0B)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, StatusWaitPrice),
                                     contentPadding = PaddingValues(horizontal = 12.dp),
                                 ) {
-                                    Text("继续等待", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFFF59E0B))
+                                    Text("继续等待", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = StatusWaitPrice)
                                 }
-                                var showFestivalMenu by remember { mutableStateOf(false) }
                                 Box(modifier = Modifier.weight(1f)) {
                                     OutlinedButton(
                                         onClick = { showFestivalMenu = true },
                                         modifier = Modifier.fillMaxWidth().height(40.dp),
                                         shape = RoundedCornerShape(12.dp),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEC4899)),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, StatusWaitFestival),
                                         contentPadding = PaddingValues(horizontal = 12.dp),
                                     ) {
-                                        Text("等购物节", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFFEC4899))
+                                        Text("等购物节", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = StatusWaitFestival)
                                     }
                                     DropdownMenu(expanded = showFestivalMenu, onDismissRequest = { showFestivalMenu = false }) {
                                         PRESET_FESTIVALS.take(6).forEach { festival ->
@@ -413,26 +420,26 @@ fun ProductDetailScreen(
                                     onClick = viewModel::wantAgain,
                                     modifier = Modifier.weight(1f).height(48.dp),
                                     shape = RoundedCornerShape(14.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF0071E3)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, BuyLaterAccent),
                                 ) {
                                     Text(
                                         "重新想买",
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFF0071E3),
+                                        color = BuyLaterAccent,
                                     )
                                 }
                                 OutlinedButton(
                                     onClick = viewModel::toggleDeleteConfirm,
                                     modifier = Modifier.weight(1f).height(48.dp),
                                     shape = RoundedCornerShape(14.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFF3B30)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, BuyLaterDestructive),
                                 ) {
                                     Text(
                                         "删除商品",
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = Color(0xFFFF3B30),
+                                        color = BuyLaterDestructive,
                                     )
                                 }
                             }
@@ -505,7 +512,7 @@ private fun PriceReachedBanner() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF0A84FF).copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+            .background(BuyLaterAccent.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
             .padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -516,12 +523,12 @@ private fun PriceReachedBanner() {
                 "已达到目标价！",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF0A84FF),
+                color = BuyLaterAccent,
             )
             Text(
                 "当前价格已低于目标价，可以考虑购买",
                 fontSize = 12.sp,
-                color = Color(0xFF0A84FF).copy(alpha = 0.7f),
+                color = BuyLaterAccent.copy(alpha = 0.7f),
             )
         }
     }
@@ -531,12 +538,12 @@ private fun PriceReachedBanner() {
 
 @Composable
 private fun DetailTagChip(text: String) {
-    Text(
-        text = text,
-        fontSize = 12.sp,
-        color = Color(0xFF1C1C1E),
-        modifier = Modifier
-            .background(Color(0xFFF2F2F7), RoundedCornerShape(18.dp))
-            .padding(horizontal = 12.dp, vertical = 5.dp),
-    )
+        Text(
+            text = text,
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(18.dp))
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+        )
 }

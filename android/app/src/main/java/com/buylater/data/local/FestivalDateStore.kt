@@ -1,7 +1,9 @@
 package com.buylater.data.local
 
 import android.content.Context
+import android.util.Log
 import com.buylater.domain.model.ShoppingFestival
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -28,7 +30,10 @@ class FestivalDateStore(context: Context) {
         val raw = prefs.getString(KEY_CUSTOM, null) ?: return emptyList()
         return try {
             json.decodeFromString<List<CustomFestivalEntry>>(raw).map { it.toFestival() }
-        } catch (_: Exception) { emptyList() }
+        } catch (e: SerializationException) {
+            Log.w("FestivalDateStore", "自定义购物节 JSON 解析失败: $raw", e)
+            emptyList()
+        }
     }
 
     fun addCustomFestival(entry: CustomFestivalEntry) {

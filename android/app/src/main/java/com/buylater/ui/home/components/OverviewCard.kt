@@ -13,6 +13,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.buylater.core.design.animation.AnimatedCount
+import com.buylater.core.theme.BuyLaterAccent
+import com.buylater.core.theme.BuyLaterCard
+import com.buylater.core.theme.BuyLaterDestructive
+import com.buylater.core.theme.BuyLaterGreen
+import com.buylater.core.theme.BuyLaterMuted
 import com.buylater.ui.home.OverviewStats
 
 @Composable
@@ -24,7 +30,7 @@ fun OverviewCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White)
+            .background(BuyLaterCard)
             .padding(16.dp),
     ) {
         Text(
@@ -40,28 +46,28 @@ fun OverviewCard(
             OverviewItem(
                 label = "想买",
                 value = stats.wantCount,
-                color = Color(0xFF0A84FF),
+                color = BuyLaterAccent,
                 modifier = Modifier.weight(1f),
             )
             Spacer(modifier = Modifier.width(8.dp))
             OverviewItem(
                 label = "必买",
                 value = stats.mustBuyCount,
-                color = Color(0xFFFF3B30),
+                color = BuyLaterDestructive,
                 modifier = Modifier.weight(1f),
             )
             Spacer(modifier = Modifier.width(8.dp))
             OverviewItem(
                 label = "冷静中",
                 value = stats.coolingCount,
-                color = Color(0xFF8E8E93),
+                color = BuyLaterMuted,
                 modifier = Modifier.weight(1f),
             )
             Spacer(modifier = Modifier.width(8.dp))
             OverviewItem(
                 label = "达目标价",
                 value = stats.priceReachedCount,
-                color = Color(0xFF34C759),
+                color = BuyLaterGreen,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -79,17 +85,19 @@ private fun OverviewItem(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = value.toString(),
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold,
-            color = color,
+        AnimatedCount(
+            count = value,
+            style = MaterialTheme.typography.displayLarge.copy(
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = color,
+            ),
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = label,
             fontSize = 12.sp,
-            color = Color(0xFF8E8E93),
+            color = BuyLaterMuted,
         )
     }
 }

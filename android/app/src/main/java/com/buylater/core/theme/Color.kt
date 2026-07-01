@@ -38,3 +38,11 @@ fun statusBgColor(statusColor: Color): Color = statusColor.copy(alpha = 0.12f)
 val BuyLaterSuccess = Color(0xFF16A34A)
 val BuyLaterWarn = Color(0xFFEAB308)
 val BuyLaterDanger = Color(0xFFDC2626)
+
+// ---- 组件语义色 ----
+val BuyLaterInputBorder = Color(0xFFD2D2D7)
+val BuyLaterInputBg = Color(0xFFFBFBFD)
+val BuyLaterCardBorder = Color(0xFFE8E8ED)
+val BuyLaterOrange = Color(0xFFFF9500)
+val BuyLaterGreen = Color(0xFF34C759)
+val BuyLaterDestructive = Color(0xFFFF3B30)

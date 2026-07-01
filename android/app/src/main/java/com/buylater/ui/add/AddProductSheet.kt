@@ -1,6 +1,10 @@
 package com.buylater.ui.add
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.buylater.core.theme.*
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -30,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.core.design.StatusChip
+import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.domain.model.PRESET_FESTIVALS
 import com.buylater.domain.model.ProductCategory
 import com.buylater.domain.model.ProductStatus
@@ -57,38 +63,28 @@ fun AddProductSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = {},
+        dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(top = 4.dp, bottom = 24.dp),
+                .padding(top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // 拖拽指示条
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .width(36.dp)
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(Color(0xFFD2D2D7)),
-            )
-
             // 标题区域
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = "想买什么？",
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1C1C1E),
+                    color = BuyLaterFg,
                 )
                 Text(
                     text = "先记下来，等合适的时候再决定。",
                     fontSize = 13.sp,
-                    color = Color(0xFF8E8E93),
+                    color = BuyLaterMuted,
                 )
             }
 
@@ -99,7 +95,7 @@ fun AddProductSheet(
                 placeholder = {
                     Text(
                         text = "想买的游戏、数码产品、收藏品...",
-                        color = Color(0xFF8E8E93),
+                        color = BuyLaterMuted,
                         fontSize = 15.sp,
                     )
                 },
@@ -109,10 +105,10 @@ fun AddProductSheet(
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF0A84FF),
-                    unfocusedBorderColor = Color(0xFFD2D2D7),
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color(0xFFFBFBFD),
+                    focusedBorderColor = BuyLaterAccent,
+                    unfocusedBorderColor = BuyLaterInputBorder,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                 ),
                 textStyle = LocalTextStyle.current.copy(fontSize = 16.sp),
             )
@@ -123,7 +119,7 @@ fun AddProductSheet(
                     text = "商品类型",
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
-                    color = Color(0xFF424245),
+                    color = BuyLaterFg2,
                 )
                 val mainCategories = ProductCategory.entries.take(8)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -134,20 +130,27 @@ fun AddProductSheet(
                         ) {
                             row.forEach { cat ->
                                 val selected = uiState.category == cat
+                                val animatedBg by animateColorAsState(
+                                    targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                    animationSpec = AnimationTokens.tweenFast(),
+                                    label = "categoryBg",
+                                )
+                                val animatedBorder by animateColorAsState(
+                                    targetValue = if (selected) BuyLaterAccent else Color.Transparent,
+                                    animationSpec = AnimationTokens.tweenFast(),
+                                    label = "categoryBorder",
+                                )
+                                val scale by animateFloatAsState(
+                                    targetValue = if (selected) 1.02f else 1f,
+                                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                    label = "categoryScale",
+                                )
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .border(
-                                            border = if (selected)
-                                                BorderStroke(1.dp, Color(0xFF0A84FF))
-                                            else
-                                                BorderStroke(0.dp, Color.Transparent),
-                                            shape = RoundedCornerShape(12.dp),
-                                        )
-                                        .background(
-                                            color = if (selected) Color(0xFFEAF4FF) else Color(0xFFF5F6FA),
-                                            shape = RoundedCornerShape(12.dp),
-                                        )
+                                        .graphicsLayer { scaleX = scale; scaleY = scale }
+                                        .border(BorderStroke(1.dp, animatedBorder), RoundedCornerShape(12.dp))
+                                        .background(animatedBg, RoundedCornerShape(12.dp))
                                         .clickable { viewModel.onCategoryChange(cat) }
                                         .padding(horizontal = 4.dp, vertical = 10.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -169,8 +172,8 @@ fun AddProductSheet(
                                         text = cat.displayName,
                                         fontSize = 10.sp,
                                         fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                                        color = if (selected) Color(0xFF0A84FF)
-                                        else Color(0xFF424245),
+                                        color = if (selected) BuyLaterAccent
+                                        else BuyLaterFg2,
                                     )
                                 }
                             }
@@ -182,7 +185,7 @@ fun AddProductSheet(
                     Text(
                         "+ 添加自定义类型",
                         fontSize = 13.sp,
-                        color = Color(0xFF0A84FF),
+                        color = BuyLaterAccent,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { showCustomCategory = true }
@@ -193,13 +196,13 @@ fun AddProductSheet(
                     OutlinedTextField(
                         value = uiState.customCategory,
                         onValueChange = viewModel::onCustomCategory,
-                        placeholder = { Text("自定义类型", fontSize = 14.sp, color = Color(0xFF8E8E93)) },
+                        placeholder = { Text("自定义类型", fontSize = 14.sp, color = BuyLaterMuted) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = Color(0xFFD2D2D7),
-                            unfocusedContainerColor = Color(0xFFFBFBFD),
+                            unfocusedBorderColor = BuyLaterInputBorder,
+                            unfocusedContainerColor = BuyLaterInputBg,
                         ),
                         textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
                     )
@@ -212,7 +215,7 @@ fun AddProductSheet(
                     text = "状态 (可选)",
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
-                    color = Color(0xFF424245),
+                    color = BuyLaterFg2,
                 )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -241,7 +244,7 @@ fun AddProductSheet(
                     Text(
                         "+ 添加自定义状态",
                         fontSize = 13.sp,
-                        color = Color(0xFF0A84FF),
+                        color = BuyLaterAccent,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { showCustomStatus = true }
@@ -252,13 +255,13 @@ fun AddProductSheet(
                     OutlinedTextField(
                         value = uiState.customStatus,
                         onValueChange = viewModel::onCustomStatus,
-                        placeholder = { Text("自定义状态", fontSize = 14.sp, color = Color(0xFF8E8E93)) },
+                        placeholder = { Text("自定义状态", fontSize = 14.sp, color = BuyLaterMuted) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = Color(0xFFD2D2D7),
-                            unfocusedContainerColor = Color(0xFFFBFBFD),
+                            unfocusedBorderColor = BuyLaterInputBorder,
+                            unfocusedContainerColor = BuyLaterInputBg,
                         ),
                         textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
                     )
@@ -271,7 +274,7 @@ fun AddProductSheet(
                     text = "价格计划 (可选)",
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
-                    color = Color(0xFF424245),
+                    color = BuyLaterFg2,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
@@ -284,8 +287,8 @@ fun AddProductSheet(
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = Color(0xFFD2D2D7),
-                            unfocusedContainerColor = Color(0xFFFBFBFD),
+                            unfocusedBorderColor = BuyLaterInputBorder,
+                            unfocusedContainerColor = BuyLaterInputBg,
                         ),
                         textStyle = LocalTextStyle.current.copy(fontSize = 15.sp),
                     )
@@ -299,8 +302,8 @@ fun AddProductSheet(
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = Color(0xFFD2D2D7),
-                            unfocusedContainerColor = Color(0xFFFBFBFD),
+                            unfocusedBorderColor = BuyLaterInputBorder,
+                            unfocusedContainerColor = BuyLaterInputBg,
                         ),
                         textStyle = LocalTextStyle.current.copy(fontSize = 15.sp),
                     )
@@ -308,7 +311,7 @@ fun AddProductSheet(
                 Text(
                     text = "达到目标价时提醒我",
                     fontSize = 11.sp,
-                    color = Color(0xFF8E8E93),
+                    color = BuyLaterMuted,
                 )
             }
 
@@ -318,12 +321,12 @@ fun AddProductSheet(
                     text = "冷静期 (可选)",
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
-                    color = Color(0xFF424245),
+                    color = BuyLaterFg2,
                 )
                 Text(
                     text = "设置后商品将进入冷静状态，帮你避免冲动消费",
                     fontSize = 11.sp,
-                    color = Color(0xFF8E8E93),
+                    color = BuyLaterMuted,
                 )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -334,19 +337,26 @@ fun AddProductSheet(
                     coolingOptions.forEach { days ->
                         val selected = uiState.coolingDays == days
                         val label = if (days == null) "不设置" else "${days}天"
+                        val animatedBg by animateColorAsState(
+                            targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            animationSpec = AnimationTokens.tweenFast(),
+                            label = "coolingBg",
+                        )
+                        val animatedBorder by animateColorAsState(
+                            targetValue = if (selected) BuyLaterAccent else Color.Transparent,
+                            animationSpec = AnimationTokens.tweenFast(),
+                            label = "coolingBorder",
+                        )
+                        val scale by animateFloatAsState(
+                            targetValue = if (selected) 1.02f else 1f,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                            label = "coolingScale",
+                        )
                         Box(
                             modifier = Modifier
-                                .border(
-                                    border = if (selected)
-                                        BorderStroke(1.dp, Color(0xFF0A84FF))
-                                    else
-                                        BorderStroke(0.dp, Color.Transparent),
-                                    shape = RoundedCornerShape(12.dp),
-                                )
-                                .background(
-                                    color = if (selected) Color(0xFFEAF4FF) else Color(0xFFF5F6FA),
-                                    shape = RoundedCornerShape(12.dp),
-                                )
+                                .graphicsLayer { scaleX = scale; scaleY = scale }
+                                .border(BorderStroke(1.dp, animatedBorder), RoundedCornerShape(12.dp))
+                                .background(animatedBg, RoundedCornerShape(12.dp))
                                 .clickable { viewModel.onCoolingDaysChange(days) }
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             contentAlignment = Alignment.Center,
@@ -355,7 +365,7 @@ fun AddProductSheet(
                                 text = label,
                                 fontSize = 13.sp,
                                 fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                                color = if (selected) Color(0xFF0A84FF) else Color(0xFF424245),
+                                color = if (selected) BuyLaterAccent else BuyLaterFg2,
                             )
                         }
                     }
@@ -368,12 +378,12 @@ fun AddProductSheet(
                     text = "目标购物节 (可选)",
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
-                    color = Color(0xFF424245),
+                    color = BuyLaterFg2,
                 )
                 Text(
                     text = "等到特定购物节时再决定",
                     fontSize = 11.sp,
-                    color = Color(0xFF8E8E93),
+                    color = BuyLaterMuted,
                 )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -382,19 +392,27 @@ fun AddProductSheet(
                 ) {
                     PRESET_FESTIVALS.take(6).forEach { festival ->
                         val selected = uiState.targetFestivalId == festival.id
+                        val festivalColor = Color(festival.color)
+                        val animatedBg by animateColorAsState(
+                            targetValue = if (selected) festivalColor.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surfaceVariant,
+                            animationSpec = AnimationTokens.tweenFast(),
+                            label = "festivalBg",
+                        )
+                        val animatedBorder by animateColorAsState(
+                            targetValue = if (selected) festivalColor else Color.Transparent,
+                            animationSpec = AnimationTokens.tweenFast(),
+                            label = "festivalBorder",
+                        )
+                        val scale by animateFloatAsState(
+                            targetValue = if (selected) 1.02f else 1f,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                            label = "festivalScale",
+                        )
                         Box(
                             modifier = Modifier
-                                .border(
-                                    border = if (selected)
-                                        BorderStroke(1.dp, Color(festival.color))
-                                    else
-                                        BorderStroke(0.dp, Color.Transparent),
-                                    shape = RoundedCornerShape(12.dp),
-                                )
-                                .background(
-                                    color = if (selected) Color(festival.color).copy(alpha = 0.1f) else Color(0xFFF5F6FA),
-                                    shape = RoundedCornerShape(12.dp),
-                                )
+                                .graphicsLayer { scaleX = scale; scaleY = scale }
+                                .border(BorderStroke(1.dp, animatedBorder), RoundedCornerShape(12.dp))
+                                .background(animatedBg, RoundedCornerShape(12.dp))
                                 .clickable {
                                     viewModel.onTargetFestivalChange(if (selected) null else festival.id)
                                 }
@@ -410,7 +428,7 @@ fun AddProductSheet(
                                     text = festival.name,
                                     fontSize = 12.sp,
                                     fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                                    color = if (selected) Color(festival.color) else Color(0xFF424245),
+                                    color = if (selected) festivalColor else BuyLaterFg2,
                                 )
                             }
                         }
@@ -424,7 +442,7 @@ fun AddProductSheet(
                     text = "优先级",
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
-                    color = Color(0xFF424245),
+                    color = BuyLaterFg2,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -432,20 +450,27 @@ fun AddProductSheet(
                 ) {
                     com.buylater.domain.model.Priority.entries.forEach { priority ->
                         val selected = uiState.priority == priority
+                        val animatedBg by animateColorAsState(
+                            targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            animationSpec = AnimationTokens.tweenFast(),
+                            label = "priorityBg",
+                        )
+                        val animatedBorder by animateColorAsState(
+                            targetValue = if (selected) BuyLaterAccent else Color.Transparent,
+                            animationSpec = AnimationTokens.tweenFast(),
+                            label = "priorityBorder",
+                        )
+                        val scale by animateFloatAsState(
+                            targetValue = if (selected) 1.02f else 1f,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                            label = "priorityScale",
+                        )
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .border(
-                                    border = if (selected)
-                                        BorderStroke(1.dp, Color(0xFF0A84FF))
-                                    else
-                                        BorderStroke(0.dp, Color.Transparent),
-                                    shape = RoundedCornerShape(12.dp),
-                                )
-                                .background(
-                                    color = if (selected) Color(0xFFEAF4FF) else Color(0xFFF5F6FA),
-                                    shape = RoundedCornerShape(12.dp),
-                                )
+                                .graphicsLayer { scaleX = scale; scaleY = scale }
+                                .border(BorderStroke(1.dp, animatedBorder), RoundedCornerShape(12.dp))
+                                .background(animatedBg, RoundedCornerShape(12.dp))
                                 .clickable { viewModel.onPriorityChange(priority) }
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center,
@@ -454,7 +479,7 @@ fun AddProductSheet(
                                 text = priority.displayName,
                                 fontSize = 13.sp,
                                 fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                                color = if (selected) Color(0xFF0A84FF) else Color(0xFF424245),
+                                color = if (selected) BuyLaterAccent else BuyLaterFg2,
                             )
                         }
                     }
@@ -467,18 +492,18 @@ fun AddProductSheet(
                     text = "标签 (可选)",
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
-                    color = Color(0xFF424245),
+                    color = BuyLaterFg2,
                 )
                 OutlinedTextField(
                     value = uiState.tags,
                     onValueChange = viewModel::onTagsChange,
-                    placeholder = { Text("用逗号分隔，如：游戏,Steam,限定版", fontSize = 13.sp, color = Color(0xFF8E8E93)) },
+                    placeholder = { Text("用逗号分隔，如：游戏,Steam,限定版", fontSize = 13.sp, color = BuyLaterMuted) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = Color(0xFFD2D2D7),
-                        unfocusedContainerColor = Color(0xFFFBFBFD),
+                        unfocusedBorderColor = BuyLaterInputBorder,
+                        unfocusedContainerColor = BuyLaterInputBg,
                     ),
                     textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
                 )
@@ -490,18 +515,18 @@ fun AddProductSheet(
                     text = "系列名称 (可选)",
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
-                    color = Color(0xFF424245),
+                    color = BuyLaterFg2,
                 )
                 OutlinedTextField(
                     value = uiState.seriesName,
                     onValueChange = viewModel::onSeriesNameChange,
-                    placeholder = { Text("如：塞尔达系列、Apple生态", fontSize = 13.sp, color = Color(0xFF8E8E93)) },
+                    placeholder = { Text("如：塞尔达系列、Apple生态", fontSize = 13.sp, color = BuyLaterMuted) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = Color(0xFFD2D2D7),
-                        unfocusedContainerColor = Color(0xFFFBFBFD),
+                        unfocusedBorderColor = BuyLaterInputBorder,
+                        unfocusedContainerColor = BuyLaterInputBg,
                     ),
                     textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
                 )
@@ -513,25 +538,25 @@ fun AddProductSheet(
                     text = "提醒日期 (可选)",
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
-                    color = Color(0xFF424245),
+                    color = BuyLaterFg2,
                 )
                 OutlinedTextField(
                     value = uiState.reminderDate,
                     onValueChange = viewModel::onReminderDateChange,
-                    placeholder = { Text("格式：2026-12-31", fontSize = 13.sp, color = Color(0xFF8E8E93)) },
+                    placeholder = { Text("格式：2026-12-31", fontSize = 13.sp, color = BuyLaterMuted) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = Color(0xFFD2D2D7),
-                        unfocusedContainerColor = Color(0xFFFBFBFD),
+                        unfocusedBorderColor = BuyLaterInputBorder,
+                        unfocusedContainerColor = BuyLaterInputBg,
                     ),
                     textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
                 )
                 Text(
                     text = "到日期时会提醒你重新决策",
                     fontSize = 11.sp,
-                    color = Color(0xFF8E8E93),
+                    color = BuyLaterMuted,
                 )
             }
 
@@ -544,10 +569,10 @@ fun AddProductSheet(
                 enabled = uiState.name.isNotBlank() && !uiState.isSaving,
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF0A84FF),
+                    containerColor = BuyLaterAccent,
                     contentColor = Color.White,
-                    disabledContainerColor = Color(0xFFE5E5EA),
-                    disabledContentColor = Color(0xFF8E8E93),
+                    disabledContainerColor = BuyLaterDivider,
+                    disabledContentColor = BuyLaterMuted,
                 ),
             ) {
                 Text(

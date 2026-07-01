@@ -1,9 +1,9 @@
 package com.buylater.ui.add
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.buylater.data.repository.ProductRepository
-import com.buylater.data.repository.toEntity
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductCategory
@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.format.DateTimeParseException
 import java.util.UUID
 import javax.inject.Inject
 
@@ -74,7 +75,8 @@ class AddProductViewModel @Inject constructor(
             val reminderDateInstant = state.reminderDate.takeIf { it.isNotBlank() }?.let {
                 try {
                     java.time.LocalDate.parse(it).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant()
-                } catch (e: Exception) {
+                } catch (e: DateTimeParseException) {
+                    Log.w("AddProductViewModel", "提醒日期解析失败: $it", e)
                     null
                 }
             }
@@ -130,7 +132,7 @@ class AddProductViewModel @Inject constructor(
                 purchasedPrice = null,
                 abandonedReason = null,
             )
-            productRepository.insertProduct(product.toEntity())
+            productRepository.insertProduct(product)
             _uiState.update { it.copy(isSaving = false, saved = true) }
         }
     }

@@ -10,14 +10,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.buylater.core.theme.BuyLaterMuted
+import com.buylater.core.theme.BuyLaterSurface
 import com.buylater.core.theme.StatusCooling
 import com.buylater.core.theme.statusBgColor
 import com.buylater.core.util.CoolingRemaining
 
 @Composable
 fun CoolingBadge(remaining: CoolingRemaining, modifier: Modifier = Modifier) {
-    val bg = if (remaining.expired) Color(0xFFF5F5F7) else statusBgColor(StatusCooling)
-    val textColor = if (remaining.expired) Color(0xFF86868B) else StatusCooling
+    val bg = if (remaining.expired) BuyLaterSurface else statusBgColor(StatusCooling)
+    val textColor = if (remaining.expired) BuyLaterMuted else StatusCooling
 
     Box(
         modifier = modifier
