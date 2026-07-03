@@ -1,8 +1,12 @@
 package com.buylater.ui.shared.navigation
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -15,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import com.buylater.core.theme.*
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -37,8 +41,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -50,31 +52,69 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.buylater.R
 import com.buylater.core.design.animation.AnimationTokens
+import com.buylater.core.theme.*
+import com.buylater.ui.about.AboutScreen
 import com.buylater.ui.add.AddProductSheet
 import com.buylater.ui.detail.ProductDetailScreen
 import com.buylater.ui.festival.FestivalPlanScreen
 import com.buylater.ui.home.HomeScreen
+import com.buylater.ui.settings.SettingsScreen
+import com.buylater.ui.wishlist.ListDetailScreen
 import com.buylater.ui.wishlist.WishlistScreen
+
+private fun fadeInTransition() = fadeIn(tween(AnimationTokens.DurationNormal))
+private fun fadeOutTransition() = fadeOut(tween(AnimationTokens.DurationNormal))
+
+private fun AnimatedContentTransitionScope<*>.slideInFromRight(): EnterTransition =
+    slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(AnimationTokens.DurationNormal))
+        .plus(fadeIn(tween(AnimationTokens.DurationNormal)))
+
+private fun AnimatedContentTransitionScope<*>.slideOutToLeft(): ExitTransition =
+    slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(AnimationTokens.DurationNormal))
+        .plus(fadeOut(tween(AnimationTokens.DurationNormal)))
+
+private fun AnimatedContentTransitionScope<*>.slideInFromLeft(): EnterTransition =
+    slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(AnimationTokens.DurationNormal))
+        .plus(fadeIn(tween(AnimationTokens.DurationNormal)))
+
+private fun AnimatedContentTransitionScope<*>.slideOutToRight(): ExitTransition =
+    slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(AnimationTokens.DurationNormal))
+        .plus(fadeOut(tween(AnimationTokens.DurationNormal)))
 
 @Composable
 fun MainScaffold() {
     val navController = rememberNavController()
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
 
-    // 检测当前路由，详情页和信息汇总页隐藏 FAB
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     val showFab = currentRoute != Screen.FestivalPlan.route && currentRoute != Screen.ProductDetail.route
 
     Scaffold(
-        bottomBar = { BuyLaterBottomBar(navController) },
+        bottomBar = { ClaudeBottomBar(navController) },
         floatingActionButton = {
             AnimatedVisibility(visible = showFab) {
                 FloatingActionButton(
                     onClick = { showAddSheet = true },
-                    containerColor = MaterialTheme.colorScheme.primary,
+                    shape = RoundedCornerShape(22.dp),
+                    containerColor = AppFg,
+                    contentColor = AppCardBg,
+                    elevation = FloatingActionButtonDefaults.elevation(
+                        defaultElevation = 2.dp,
+                        pressedElevation = 4.dp,
+                    ),
+                    modifier = Modifier.height(44.dp),
                 ) {
-                    Text("+", style = MaterialTheme.typography.headlineMedium)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "+ 记下一个想法",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                 }
             }
         },
@@ -86,21 +126,14 @@ fun MainScaffold() {
         ) {
             composable(
                 Screen.Home.route,
-                enterTransition = { fadeIn(tween(AnimationTokens.DurationNormal)) },
-                exitTransition = { fadeOut(tween(AnimationTokens.DurationNormal)) },
-                popEnterTransition = { fadeIn(tween(AnimationTokens.DurationNormal)) },
-                popExitTransition = { fadeOut(tween(AnimationTokens.DurationNormal)) },
+                enterTransition = { fadeInTransition() },
+                exitTransition = { fadeOutTransition() },
+                popEnterTransition = { fadeInTransition() },
+                popExitTransition = { fadeOutTransition() },
             ) {
                 HomeScreen(
                     onProductClick = { id ->
                         navController.navigate(Screen.ProductDetail.createRoute(id))
-                    },
-                    onViewAllFestivals = {
-                        navController.navigate(Screen.FestivalPlan.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
                     },
                     onViewAllRecent = {
                         navController.navigate(Screen.Wishlist.route) {
@@ -109,51 +142,83 @@ fun MainScaffold() {
                             restoreState = true
                         }
                     },
+                    onSettingsClick = { navController.navigate(Screen.Settings.route) },
                 )
             }
             composable(
                 Screen.Wishlist.route,
-                enterTransition = { fadeIn(tween(AnimationTokens.DurationNormal)) },
-                exitTransition = { fadeOut(tween(AnimationTokens.DurationNormal)) },
-                popEnterTransition = { fadeIn(tween(AnimationTokens.DurationNormal)) },
-                popExitTransition = { fadeOut(tween(AnimationTokens.DurationNormal)) },
+                enterTransition = { fadeInTransition() },
+                exitTransition = { fadeOutTransition() },
+                popEnterTransition = { fadeInTransition() },
+                popExitTransition = { fadeOutTransition() },
             ) {
-                WishlistScreen(onProductClick = { id ->
-                    navController.navigate(Screen.ProductDetail.createRoute(id))
-                })
+                WishlistScreen(
+                    onListClick = { id ->
+                        navController.navigate(Screen.ListDetail.createRoute(id))
+                    },
+                    onProductClick = { id ->
+                        navController.navigate(Screen.ProductDetail.createRoute(id))
+                    },
+                )
+            }
+            composable(
+                route = Screen.ListDetail.route,
+                arguments = listOf(navArgument("listId") { type = NavType.StringType }),
+                enterTransition = { slideInFromRight() },
+                exitTransition = { slideOutToLeft() },
+                popEnterTransition = { slideInFromLeft() },
+                popExitTransition = { slideOutToRight() },
+            ) { backStackEntry ->
+                val listId = backStackEntry.arguments?.getString("listId") ?: return@composable
+                ListDetailScreen(
+                    listId = listId,
+                    onBack = { navController.popBackStack() },
+                    onProductClick = { id ->
+                        navController.navigate(Screen.ProductDetail.createRoute(id))
+                    },
+                )
             }
             composable(
                 Screen.FestivalPlan.route,
-                enterTransition = { fadeIn(tween(AnimationTokens.DurationNormal)) },
-                exitTransition = { fadeOut(tween(AnimationTokens.DurationNormal)) },
-                popEnterTransition = { fadeIn(tween(AnimationTokens.DurationNormal)) },
-                popExitTransition = { fadeOut(tween(AnimationTokens.DurationNormal)) },
+                enterTransition = { fadeInTransition() },
+                exitTransition = { fadeOutTransition() },
+                popEnterTransition = { fadeInTransition() },
+                popExitTransition = { fadeOutTransition() },
             ) { FestivalPlanScreen() }
             composable(
                 route = Screen.ProductDetail.route,
                 arguments = listOf(navArgument("productId") { type = NavType.StringType }),
-                enterTransition = {
-                    slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(AnimationTokens.DurationNormal))
-                        .plus(fadeIn(tween(AnimationTokens.DurationNormal)))
-                },
-                exitTransition = {
-                    slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(AnimationTokens.DurationNormal))
-                        .plus(fadeOut(tween(AnimationTokens.DurationNormal)))
-                },
-                popEnterTransition = {
-                    slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(AnimationTokens.DurationNormal))
-                        .plus(fadeIn(tween(AnimationTokens.DurationNormal)))
-                },
-                popExitTransition = {
-                    slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(AnimationTokens.DurationNormal))
-                        .plus(fadeOut(tween(AnimationTokens.DurationNormal)))
-                },
+                enterTransition = { slideInFromRight() },
+                exitTransition = { slideOutToLeft() },
+                popEnterTransition = { slideInFromLeft() },
+                popExitTransition = { slideOutToRight() },
             ) { backStackEntry ->
                 val productId = backStackEntry.arguments?.getString("productId") ?: return@composable
                 ProductDetailScreen(
                     productId = productId,
                     onBack = { navController.popBackStack() },
                 )
+            }
+            composable(
+                Screen.Settings.route,
+                enterTransition = { slideInFromRight() },
+                exitTransition = { slideOutToLeft() },
+                popEnterTransition = { slideInFromLeft() },
+                popExitTransition = { slideOutToRight() },
+            ) {
+                SettingsScreen(
+                    onBack = { navController.popBackStack() },
+                    onAboutClick = { navController.navigate(Screen.About.route) },
+                )
+            }
+            composable(
+                Screen.About.route,
+                enterTransition = { slideInFromRight() },
+                exitTransition = { slideOutToLeft() },
+                popEnterTransition = { slideInFromLeft() },
+                popExitTransition = { slideOutToRight() },
+            ) {
+                AboutScreen(onBack = { navController.popBackStack() })
             }
         }
     }
@@ -164,12 +229,11 @@ fun MainScaffold() {
 }
 
 @Composable
-private fun BuyLaterBottomBar(navController: NavHostController) {
+private fun ClaudeBottomBar(navController: NavHostController) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val haptic = LocalHapticFeedback.current
 
-    // 硬编码底部导航项，避免 sealed class 初始化顺序问题
     data class BottomTab(val route: String, val title: String, @DrawableRes val icon: Int)
     val tabs = listOf(
         BottomTab("home", "首页", R.drawable.ic_home),
@@ -186,7 +250,7 @@ private fun BuyLaterBottomBar(navController: NavHostController) {
         modifier = Modifier
             .fillMaxWidth()
             .height(72.dp)
-            .background(MaterialTheme.colorScheme.surface),
+            .background(AppWarmBg),
     ) {
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -197,11 +261,11 @@ private fun BuyLaterBottomBar(navController: NavHostController) {
                 val isSelected = index == selectedIndex
 
                 val iconScale by animateFloatAsState(
-                    targetValue = if (isSelected) 1.15f else 1.0f,
+                    targetValue = if (isSelected) AnimationTokens.NavIconScale else 1.0f,
                     animationSpec = animSpec,
                 )
                 val tint by animateColorAsState(
-                    targetValue = if (isSelected) BuyLaterAccent else BuyLaterMuted,
+                    targetValue = if (isSelected) AppFg else AppFgTertiary,
                     animationSpec = tween(AnimationTokens.DurationNormal),
                     label = "navTint",
                 )
@@ -250,10 +314,10 @@ private fun BuyLaterBottomBar(navController: NavHostController) {
                     Box(
                         modifier = Modifier
                             .padding(top = 2.dp)
-                            .height(3.dp)
+                            .height(2.dp)
                             .width(indicatorWidth)
                             .clip(RoundedCornerShape(50))
-                            .background(if (isSelected) BuyLaterAccent else Color.Transparent),
+                            .background(if (isSelected) AppFg else Color.Transparent),
                     )
                 }
             }

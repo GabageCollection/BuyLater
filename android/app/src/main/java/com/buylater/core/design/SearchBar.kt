@@ -12,39 +12,51 @@ import com.buylater.core.theme.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/**
+ * 暖白卡片风格搜索栏：轻边框、圆角胶囊、柔和 placeholder。
+ */
 @Composable
 fun AppSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "搜索商品名称...",
+    placeholder: String = "搜索想买的商品...",
 ) {
-    OutlinedTextField(
+    TextField(
         value = query,
         onValueChange = onQueryChange,
         placeholder = {
             Text(
                 placeholder,
                 fontSize = 15.sp,
-                color = BuyLaterMuted,
+                color = AppFgMuted,
             )
         },
         leadingIcon = {
             Icon(
                 Icons.Filled.Search,
                 contentDescription = "搜索",
-                tint = BuyLaterMuted,
+                tint = AppFgMuted,
             )
         },
         singleLine = true,
-        shape = RoundedCornerShape(12.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            unfocusedContainerColor = BuyLaterSurface,
-            focusedContainerColor = BuyLaterSurface,
-            unfocusedBorderColor = Color.Transparent,
-            focusedBorderColor = BuyLaterAccent,
+        shape = RoundedCornerShape(PillCorner),
+        colors = TextFieldDefaults.colors(
+            unfocusedContainerColor = AppCardBg,
+            focusedContainerColor = AppCardBg,
+            unfocusedIndicatorColor = AppBorder,
+            focusedIndicatorColor = AppBorder,
+            disabledIndicatorColor = Color.Transparent,
+            errorIndicatorColor = Color.Transparent,
+            unfocusedLeadingIconColor = AppFgMuted,
+            focusedLeadingIconColor = AppFgMuted,
+            unfocusedPlaceholderColor = AppFgMuted,
+            focusedPlaceholderColor = AppFgMuted,
+            unfocusedTextColor = AppFg,
+            focusedTextColor = AppFg,
+            disabledContainerColor = AppCardBg,
         ),
-        textStyle = LocalTextStyle.current.copy(fontSize = 17.sp),
+        textStyle = LocalTextStyle.current.copy(fontSize = 16.sp),
         modifier = modifier.fillMaxWidth(),
     )
 }

@@ -14,13 +14,13 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
-enum class FestivalViewMode { FESTIVAL, CATEGORY, STATUS }
+private const val DAYS_IN_WEEK = 7
+
+enum class FestivalViewMode { FESTIVAL }
 
 data class FestivalPlanUiState(
     val viewMode: FestivalViewMode = FestivalViewMode.FESTIVAL,
     val festivalGroups: List<FestivalGroup> = emptyList(),
-    val categoryGroups: List<CategoryGroup> = emptyList(),
-    val statusGroups: List<StatusGroup> = emptyList(),
     val reviewStats: ReviewStats = ReviewStats(),
 )
 
@@ -40,19 +40,9 @@ data class FestivalGroup(
     val hasEnded: Boolean,
 )
 
-data class CategoryGroup(
-    val category: ProductCategory,
-    val stats: FestivalStats,
-)
-
-data class StatusGroup(
-    val status: ProductStatus,
-    val stats: FestivalStats,
-)
-
 @HiltViewModel
 class FestivalPlanViewModel @Inject constructor(
-    productRepository: ProductRepository,
+    private val productRepository: ProductRepository,
     private val statsUseCase: FestivalStatsUseCase,
     private val festivalRepository: FestivalRepository,
 ) : ViewModel() {
@@ -95,16 +85,10 @@ class FestivalPlanViewModel @Inject constructor(
                         festival = f,
                         stats = statsUseCase.byFestival(products, f),
                         daysUntil = days,
-                        hasEnded = d.plusDays(7) < now,
+                        hasEnded = d.plusDays(DAYS_IN_WEEK.toLong()) < now,
                     )
                 }.filter { it.stats.itemCount > 0 || !it.hasEnded }
                     .sortedBy { it.daysUntil },
-                categoryGroups = ProductCategory.entries
-                    .map { c -> CategoryGroup(c, statsUseCase.byCategory(products, c)) }
-                    .filter { it.stats.itemCount > 0 },
-                statusGroups = ProductStatus.entries
-                    .map { s -> StatusGroup(s, statsUseCase.byStatus(products, s)) }
-                    .filter { it.stats.itemCount > 0 },
                 reviewStats = reviewStats,
             )
         }

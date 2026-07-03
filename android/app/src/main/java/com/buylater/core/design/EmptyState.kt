@@ -20,32 +20,37 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.buylater.core.design.animation.AnimationTokens
+import com.buylater.core.theme.AppFgSecondary
 
+/**
+ * 温和的空状态：用引导性问题替代“暂无数据”。
+ */
 @Composable
 fun EmptyState(
     icon: String,
     message: String,
+    visible: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
-        visible = true,
+        visible = visible,
         modifier = modifier,
-        enter = fadeIn(AnimationTokens.tweenEmphasized()) + scaleIn(
-            initialScale = 0.95f,
-            animationSpec = AnimationTokens.tweenEmphasized(),
+        enter = fadeIn(AnimationTokens.fadeIn()) + scaleIn(
+            initialScale = 0.96f,
+            animationSpec = AnimationTokens.fadeIn(),
         ),
         exit = fadeOut(AnimationTokens.tweenStandard()),
     ) {
         val infiniteTransition = rememberInfiniteTransition()
         val offsetY by infiniteTransition.animateFloat(
             initialValue = 0f,
-            targetValue = -4f,
+            targetValue = -3f,
             animationSpec = infiniteRepeatable(
                 animation = keyframes {
-                    durationMillis = 2000
+                    durationMillis = 3200
                     0f at 0
-                    -4f at 1000
-                    0f at 2000
+                    -3f at 1600
+                    0f at 3200
                 },
             ),
         )
@@ -59,16 +64,16 @@ fun EmptyState(
             ) {
                 Text(
                     text = icon,
-                    fontSize = 48.sp,
+                    fontSize = 44.sp,
                     modifier = Modifier.graphicsLayer { translationY = offsetY },
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = AppFgSecondary,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 32.dp),
+                    modifier = Modifier.padding(horizontal = 40.dp),
                 )
             }
         }

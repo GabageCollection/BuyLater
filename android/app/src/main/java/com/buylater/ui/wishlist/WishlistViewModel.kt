@@ -2,84 +2,298 @@ package com.buylater.ui.wishlist
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.buylater.data.local.FilterPreferences
 import com.buylater.data.repository.ProductRepository
+import com.buylater.domain.model.ListSortRule
+import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
-import com.buylater.domain.model.ProductCategory
 import com.buylater.domain.model.ProductStatus
+import com.buylater.domain.model.ShoppingList
+import com.buylater.domain.model.UrgencyGroup
+import com.buylater.domain.model.getDaysUntil
+import com.buylater.domain.model.toUrgencyGroup
+import com.buylater.domain.model.urgencyScore
+import com.buylater.domain.usecase.CreateListUseCase
+import com.buylater.domain.usecase.DeleteListUseCase
+import com.buylater.domain.usecase.GetListsUseCase
+import com.buylater.domain.usecase.UpdateListUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
-enum class SortOption(val displayName: String) {
-    NEWEST("最新添加"),
-    OLDEST("最早添加"),
-    PRICE_HIGH("价格从高到低"),
-    PRICE_LOW("价格从低到高"),
-    PRIORITY("优先级"),
+private const val DEFAULT_LIST_ID = "default"
+private const val DAYS_IN_WEEK = 7
+
+enum class WishlistTab(val label: String) {
+    LISTS("清单"),
+    ALL_PRODUCTS("全部商品"),
+}
+
+enum class QuickTag(val label: String) {
+    ALL("全部"),
+    UNLISTED("未分类"),
+    RECENTLY_EDITED("最近编辑"),
+}
+
+enum class PriceRangeFilter(val label: String, val min: Double?, val max: Double?) {
+    ALL("全部", null, null),
+    UNDER_100("100元以下", null, 100.0),
+    BETWEEN_100_500("100-500元", 100.0, 500.0),
+    BETWEEN_500_1000("500-1000元", 500.0, 1000.0),
+    OVER_1000("1000元以上", 1000.0, null),
 }
 
 data class WishlistUiState(
+    // 基础数据
+    val lists: List<ShoppingList> = emptyList(),
     val allProducts: List<Product> = emptyList(),
+    val listProductCounts: Map<String, Int> = emptyMap(),
+    val isLoading: Boolean = true,
+
+    // 视图切换
+    val selectedTab: WishlistTab = WishlistTab.LISTS,
+
+    // 清单管理 sheet
+    val showAddSheet: Boolean = false,
+    val editingList: ShoppingList? = null,
+
+    // 搜索
     val searchQuery: String = "",
+
+    // 快速标签
+    val quickTag: QuickTag = QuickTag.ALL,
+
+    // 底部筛选面板
+    val showFilterPanel: Boolean = false,
+    val selectedListIds: List<String> = emptyList(),
     val activeStatusFilter: ProductStatus? = null,
-    val activeCategoryFilter: ProductCategory? = null,
+    val activePriorityFilter: Priority? = null,
+    val activePriceRange: PriceRangeFilter = PriceRangeFilter.ALL,
     val activeFestivalFilter: String? = null,
-    val activeSeriesFilter: String? = null,
-    val priceReachedOnly: Boolean = false,
-    val sortOption: SortOption = SortOption.NEWEST,
+
+    // 分组展开状态（默认只展开"本周需决策"）
+    val expandedGroups: Set<UrgencyGroup> = setOf(UrgencyGroup.THIS_WEEK),
 ) {
+    /** 是否应用了除搜索和快速标签外的筛选 */
+    val hasAdvancedFilters: Boolean
+        get() = selectedListIds.isNotEmpty() ||
+            activeStatusFilter != null ||
+            activePriorityFilter != null ||
+            activePriceRange != PriceRangeFilter.ALL ||
+            activeFestivalFilter != null
+
     val filteredProducts: List<Product>
         get() {
-            var result = allProducts
+            var result = allProducts.filter { it.status != ProductStatus.PURCHASED && it.status != ProductStatus.ABANDONED }
+
+            // 搜索
             if (searchQuery.isNotBlank()) {
                 val q = searchQuery.trim().lowercase()
                 result = result.filter { p ->
-                    p.title.lowercase().contains(q) || (p.note?.lowercase()?.contains(q) == true)
+                    p.title.lowercase().contains(q) || (p.note?.lowercase()?.contains(q) == true) || (p.reason?.lowercase()?.contains(q) == true)
                 }
             }
-            activeStatusFilter?.let { status -> result = result.filter { it.status == status } }
-            activeCategoryFilter?.let { cat -> result = result.filter { it.categoryId == cat.id } }
-            activeFestivalFilter?.let { fid -> result = result.filter { it.festivalId == fid } }
-            activeSeriesFilter?.let { series -> result = result.filter { it.seriesName == series } }
-            if (priceReachedOnly) {
-                result = result.filter { it.isPriceReached }
+
+            // 快速标签
+            result = when (quickTag) {
+                QuickTag.ALL -> result
+                QuickTag.UNLISTED -> result.filter { it.listIds.isEmpty() || it.listIds == listOf(DEFAULT_LIST_ID) }
+                QuickTag.RECENTLY_EDITED -> {
+                    val sevenDaysAgo = Instant.now().minus(7, ChronoUnit.DAYS)
+                    result.filter { it.updatedAt.isAfter(sevenDaysAgo) }
+                }
             }
-            return when (sortOption) {
-                SortOption.NEWEST -> result.sortedByDescending { it.createdAt }
-                SortOption.OLDEST -> result.sortedBy { it.createdAt }
-                SortOption.PRICE_HIGH -> result.sortedByDescending { it.currentPrice ?: 0.0 }
-                SortOption.PRICE_LOW -> result.sortedBy { it.currentPrice ?: 0.0 }
-                SortOption.PRIORITY -> result.sortedByDescending { it.priority.stars }
+
+            // 多清单筛选：有交集即匹配
+            if (selectedListIds.isNotEmpty()) {
+                result = result.filter { product -> product.listIds.any { it in selectedListIds } }
+            }
+
+            // 状态
+            activeStatusFilter?.let { status -> result = result.filter { it.status == status } }
+
+            // 优先级
+            activePriorityFilter?.let { priority -> result = result.filter { it.priority == priority } }
+
+            // 价格区间
+            if (activePriceRange != PriceRangeFilter.ALL) {
+                result = result.filter { product ->
+                    val price = product.currentPrice ?: return@filter false
+                    val minOk = activePriceRange.min?.let { price >= it } != false
+                    val maxOk = activePriceRange.max?.let { price <= it } != false
+                    minOk && maxOk
+                }
+            }
+
+            // 购物节
+            activeFestivalFilter?.let { fid -> result = result.filter { it.festivalId == fid } }
+
+            return result
+        }
+
+    /** 按决策紧迫度分组后的商品 */
+    val groupedProducts: Map<UrgencyGroup, List<Product>>
+        get() {
+            val groups = filteredProducts.groupBy { it.toUrgencyGroup() }
+            return UrgencyGroup.entries.associateWith { group ->
+                groups[group]?.sortedByDescending { it.urgencyScore() } ?: emptyList()
             }
         }
+
+    val activeFilterCount: Int
+        get() = selectedListIds.size +
+            (if (activeStatusFilter != null) 1 else 0) +
+            (if (activePriorityFilter != null) 1 else 0) +
+            (if (activePriceRange != PriceRangeFilter.ALL) 1 else 0) +
+            (if (activeFestivalFilter != null) 1 else 0)
 }
 
 @HiltViewModel
 class WishlistViewModel @Inject constructor(
+    getListsUseCase: GetListsUseCase,
     productRepository: ProductRepository,
+    private val filterPreferences: FilterPreferences,
+    private val createListUseCase: CreateListUseCase,
+    private val updateListUseCase: UpdateListUseCase,
+    private val deleteListUseCase: DeleteListUseCase,
 ) : ViewModel() {
 
-    private val allProducts: StateFlow<List<Product>> = productRepository
-        .getAllProducts()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    private val _uiState = MutableStateFlow(WishlistUiState())
-    val uiState: StateFlow<WishlistUiState> = _uiState.asStateFlow()
+    private val _uiState: MutableStateFlow<WishlistUiState>
+    val uiState: StateFlow<WishlistUiState>
 
     init {
+        // 从持久化中恢复筛选状态
+        val initialState = WishlistUiState(
+            selectedTab = WishlistTab.valueOf(filterPreferences.getSelectedTab()),
+            quickTag = QuickTag.valueOf(filterPreferences.getQuickTag()),
+            selectedListIds = filterPreferences.getSelectedListIds().toList(),
+            activeStatusFilter = filterPreferences.getActiveStatus()?.let { ProductStatus.valueOf(it) },
+            activePriorityFilter = filterPreferences.getActivePriority()?.let { Priority.valueOf(it) },
+            activePriceRange = PriceRangeFilter.valueOf(filterPreferences.getActivePriceRange()),
+            activeFestivalFilter = filterPreferences.getActiveFestival(),
+        )
+        _uiState = MutableStateFlow(initialState)
+        uiState = _uiState.asStateFlow()
+
         viewModelScope.launch {
-            allProducts.collect { products ->
-                _uiState.update { it.copy(allProducts = products) }
-            }
+            combine(
+                getListsUseCase(),
+                productRepository.getAllProducts(),
+            ) { lists, products ->
+                val counts = lists.associate { list ->
+                    list.id to products.count { list.id in it.listIds }
+                }
+                _uiState.value.copy(
+                    lists = lists,
+                    allProducts = products,
+                    listProductCounts = counts,
+                    isLoading = false,
+                )
+            }.collect { _uiState.value = it }
         }
     }
 
+    private fun updateState(transform: (WishlistUiState) -> WishlistUiState) {
+        val newState = transform(_uiState.value)
+        _uiState.value = newState
+        persistFilters(newState)
+    }
+
+    private fun persistFilters(state: WishlistUiState) {
+        filterPreferences.saveSelectedTab(state.selectedTab.name)
+        filterPreferences.saveQuickTag(state.quickTag.name)
+        filterPreferences.saveSelectedListIds(state.selectedListIds.toSet())
+        filterPreferences.saveActiveStatus(state.activeStatusFilter?.name)
+        filterPreferences.saveActivePriority(state.activePriorityFilter?.name)
+        filterPreferences.saveActivePriceRange(state.activePriceRange.name)
+        filterPreferences.saveActiveFestival(state.activeFestivalFilter)
+    }
+
+    // Tab 切换
+    fun onTabSelected(tab: WishlistTab) { updateState { it.copy(selectedTab = tab) } }
+
+    // 清单管理
+    fun showAddSheet() { updateState { it.copy(showAddSheet = true, editingList = null) } }
+    fun showEditSheet(list: ShoppingList) { updateState { it.copy(showAddSheet = true, editingList = list) } }
+    fun dismissSheet() { updateState { it.copy(showAddSheet = false, editingList = null) } }
+
+    fun createList(name: String, colorHex: String, budgetCap: Double?, sortRuleId: String, description: String?) {
+        viewModelScope.launch {
+            createListUseCase(
+                name = name,
+                colorHex = colorHex,
+                budgetCap = budgetCap,
+                sortRule = ListSortRule.fromId(sortRuleId),
+                description = description,
+            )
+            dismissSheet()
+        }
+    }
+
+    fun updateList(list: ShoppingList) {
+        viewModelScope.launch {
+            updateListUseCase(list)
+            dismissSheet()
+        }
+    }
+
+    fun deleteList(list: ShoppingList) {
+        viewModelScope.launch {
+            deleteListUseCase(list)
+        }
+    }
+
+    // 搜索（不持久化）
     fun onSearch(query: String) { _uiState.update { it.copy(searchQuery = query) } }
-    fun onStatusFilter(status: ProductStatus?) { _uiState.update { it.copy(activeStatusFilter = status) } }
-    fun onCategoryFilter(cat: ProductCategory?) { _uiState.update { it.copy(activeCategoryFilter = cat) } }
-    fun onFestivalFilter(fid: String?) { _uiState.update { it.copy(activeFestivalFilter = fid) } }
-    fun onSeriesFilter(series: String?) { _uiState.update { it.copy(activeSeriesFilter = series) } }
-    fun onPriceReachedFilter(enabled: Boolean) { _uiState.update { it.copy(priceReachedOnly = enabled) } }
-    fun onSortChange(sort: SortOption) { _uiState.update { it.copy(sortOption = sort) } }
+
+    // 快速标签
+    fun onQuickTagSelected(tag: QuickTag) { updateState { it.copy(quickTag = tag) } }
+
+    // 底部筛选面板
+    fun showFilterPanel() { _uiState.update { it.copy(showFilterPanel = true) } }
+    fun dismissFilterPanel() { _uiState.update { it.copy(showFilterPanel = false) } }
+
+    fun toggleListFilter(listId: String) {
+        updateState { state ->
+            val updated = if (listId in state.selectedListIds) {
+                state.selectedListIds - listId
+            } else {
+                state.selectedListIds + listId
+            }
+            state.copy(selectedListIds = updated)
+        }
+    }
+
+    fun onStatusFilter(status: ProductStatus?) { updateState { it.copy(activeStatusFilter = status) } }
+    fun onPriorityFilter(priority: Priority?) { updateState { it.copy(activePriorityFilter = priority) } }
+    fun onPriceRangeFilter(range: PriceRangeFilter) { updateState { it.copy(activePriceRange = range) } }
+    fun onFestivalFilter(festivalId: String?) { updateState { it.copy(activeFestivalFilter = festivalId) } }
+
+    fun clearAdvancedFilters() {
+        updateState {
+            it.copy(
+                selectedListIds = emptyList(),
+                activeStatusFilter = null,
+                activePriorityFilter = null,
+                activePriceRange = PriceRangeFilter.ALL,
+                activeFestivalFilter = null,
+            )
+        }
+    }
+
+    /** 切换分组展开/折叠 */
+    fun toggleGroupExpansion(group: UrgencyGroup) {
+        _uiState.update { state ->
+            val updated = if (group in state.expandedGroups) {
+                state.expandedGroups - group
+            } else {
+                state.expandedGroups + group
+            }
+            state.copy(expandedGroups = updated)
+        }
+    }
 }

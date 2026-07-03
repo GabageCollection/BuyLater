@@ -7,6 +7,7 @@ import androidx.room.PrimaryKey
 data class ProductEntity(
     @PrimaryKey val id: String,
     val title: String,
+    val reason: String?,                    // 新增：为什么想买
     val categoryId: String,
     val status: String,
     val priority: String,

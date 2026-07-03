@@ -1,121 +1,313 @@
+@file:OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+
 package com.buylater.ui.wishlist
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.core.design.AppSearchBar
+import com.buylater.core.design.BudgetBar
 import com.buylater.core.design.EmptyState
 import com.buylater.core.design.ProductRow
 import com.buylater.core.design.animation.AnimationTokens
-import com.buylater.core.theme.BuyLaterAccent
-import com.buylater.core.theme.BuyLaterInputBorder
-import com.buylater.core.theme.BuyLaterMuted
-import com.buylater.ui.wishlist.components.FilterSection
+import com.buylater.core.theme.*
+import com.buylater.domain.model.PRESET_FESTIVALS
+import com.buylater.domain.model.ShoppingList
+import com.buylater.domain.model.UrgencyGroup
 
-@OptIn(ExperimentalFoundationApi::class)
+private val TabCornerRadius = SmallPillCorner
+private val FilterChipCorner = 10.dp
+private val GroupCardCorner = CardCorner
+private val ListCardCorner = CardCorner
+
 @Composable
 fun WishlistScreen(
-    onProductClick: (String) -> Unit = {},
+    onListClick: (String) -> Unit,
+    onProductClick: (String) -> Unit,
     viewModel: WishlistViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var showSortMenu by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        // 头部：标题 + 排序
+    Column(modifier = Modifier.fillMaxSize().background(AppWarmBg)) {
+        // 顶部 Tab + 新建按钮
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("想买清单", style = MaterialTheme.typography.displayLarge)
-            Box {
-                OutlinedButton(
-                    onClick = { showSortMenu = true },
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, BuyLaterInputBorder),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = BuyLaterAccent,
-                    ),
-                ) {
-                    Text("排序 ▾", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            WishlistTabRow(
+                selectedTab = uiState.selectedTab,
+                onTabSelected = viewModel::onTabSelected,
+            )
+            IconButton(
+                onClick = viewModel::showAddSheet,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AppSubtleBg),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "新建清单",
+                    tint = AppFg,
+                )
+            }
+        }
+
+        when (uiState.selectedTab) {
+            WishlistTab.LISTS -> ListsView(
+                uiState = uiState,
+                onListClick = onListClick,
+                onEditList = viewModel::showEditSheet,
+            )
+            WishlistTab.ALL_PRODUCTS -> AllProductsView(
+                uiState = uiState,
+                onSearch = viewModel::onSearch,
+                onQuickTagSelected = viewModel::onQuickTagSelected,
+                onShowFilterPanel = viewModel::showFilterPanel,
+                onProductClick = onProductClick,
+                onToggleGroup = viewModel::toggleGroupExpansion,
+            )
+        }
+    }
+
+    if (uiState.showAddSheet) {
+        val editing = uiState.editingList
+        AddEditListSheet(
+            list = editing,
+            onDismiss = viewModel::dismissSheet,
+            onSave = { name, color, budget, sortRuleId, desc ->
+                if (editing != null) {
+                    viewModel.updateList(
+                        editing.copy(
+                            name = name,
+                            colorHex = color,
+                            budgetCap = budget,
+                            sortRule = com.buylater.domain.model.ListSortRule.fromId(sortRuleId),
+                            description = desc,
+                        )
+                    )
+                } else {
+                    viewModel.createList(name, color, budget, sortRuleId, desc)
                 }
-                DropdownMenu(
-                    expanded = showSortMenu,
-                    onDismissRequest = { showSortMenu = false },
+            },
+            onDelete = editing?.let { { viewModel.deleteList(it); viewModel.dismissSheet() } },
+        )
+    }
+
+    if (uiState.showFilterPanel) {
+        ProductFilterPanel(
+            lists = uiState.lists,
+            selectedListIds = uiState.selectedListIds,
+            activeStatus = uiState.activeStatusFilter,
+            activePriority = uiState.activePriorityFilter,
+            activePriceRange = uiState.activePriceRange,
+            activeFestival = uiState.activeFestivalFilter,
+            festivals = PRESET_FESTIVALS,
+            onDismiss = viewModel::dismissFilterPanel,
+            onListToggle = viewModel::toggleListFilter,
+            onStatusSelected = viewModel::onStatusFilter,
+            onPrioritySelected = viewModel::onPriorityFilter,
+            onPriceRangeSelected = viewModel::onPriceRangeFilter,
+            onFestivalSelected = viewModel::onFestivalFilter,
+            onClear = viewModel::clearAdvancedFilters,
+        )
+    }
+}
+
+@Composable
+private fun WishlistTabRow(
+    selectedTab: WishlistTab,
+    onTabSelected: (WishlistTab) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(TabCornerRadius))
+            .background(AppSubtleBg),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        WishlistTab.entries.forEach { tab ->
+            val selected = tab == selectedTab
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .border(
+                        1.dp,
+                        if (selected) AppBorder else Color.Transparent,
+                        RoundedCornerShape(8.dp),
+                    )
+                    .background(if (selected) AppCardBg else Color.Transparent)
+                    .clickable { onTabSelected(tab) }
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = tab.label,
+                    fontSize = 14.sp,
+                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                    color = if (selected) AppFg else AppFgMuted,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListsView(
+    uiState: WishlistUiState,
+    onListClick: (String) -> Unit,
+    onEditList: (ShoppingList) -> Unit,
+) {
+    if (uiState.isLoading) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(color = AppFg)
+        }
+    } else if (uiState.lists.isEmpty()) {
+        EmptyState(
+            icon = "📋",
+            message = "还没有创建清单\n点右上角 + 创建一个吧",
+            modifier = Modifier.fillMaxSize(),
+        )
+    } else {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(
+                items = uiState.lists,
+                key = { it.id },
+            ) { list ->
+                val count = uiState.listProductCounts[list.id] ?: 0
+                ListCard(
+                    list = list,
+                    productCount = count,
+                    onClick = { onListClick(list.id) },
+                    onEdit = { onEditList(list) },
+                    modifier = Modifier.animateItemPlacement(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AllProductsView(
+    uiState: WishlistUiState,
+    onSearch: (String) -> Unit,
+    onQuickTagSelected: (QuickTag) -> Unit,
+    onShowFilterPanel: () -> Unit,
+    onProductClick: (String) -> Unit,
+    onToggleGroup: (UrgencyGroup) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        // 搜索栏 + 筛选按钮
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppSearchBar(
+                query = uiState.searchQuery,
+                onQueryChange = onSearch,
+                modifier = Modifier.weight(1f),
+            )
+            Box {
+                IconButton(
+                    onClick = onShowFilterPanel,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (uiState.hasAdvancedFilters) AppSubtleBg else AppCardBg)
+                        .border(1.dp, AppBorder, RoundedCornerShape(12.dp)),
                 ) {
-                    SortOption.entries.forEach { option ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    option.displayName,
-                                    fontWeight = if (uiState.sortOption == option) FontWeight.SemiBold
-                                        else FontWeight.Normal,
-                                )
-                            },
-                            onClick = {
-                                viewModel.onSortChange(option)
-                                showSortMenu = false
-                            },
+                    Icon(
+                        imageVector = Icons.Default.FilterList,
+                        contentDescription = "筛选",
+                        tint = if (uiState.hasAdvancedFilters) AppFg else AppFgMuted,
+                    )
+                }
+                if (uiState.activeFilterCount > 0) {
+                    Badge(
+                        containerColor = AppAccent,
+                        modifier = Modifier.align(Alignment.TopEnd),
+                    ) {
+                        Text(
+                            uiState.activeFilterCount.toString(),
+                            fontSize = 10.sp,
+                            color = AppCardBg,
                         )
                     }
                 }
             }
         }
 
-        // 搜索栏
-        AppSearchBar(
-            query = uiState.searchQuery,
-            onQueryChange = viewModel::onSearch,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-        )
-
-        // 筛选栏
-        FilterSection(
-            activeStatus = uiState.activeStatusFilter,
-            activeCategory = uiState.activeCategoryFilter,
-            activeFestival = uiState.activeFestivalFilter,
-            activeSeries = uiState.activeSeriesFilter,
-            priceReachedOnly = uiState.priceReachedOnly,
-            onStatusSelected = viewModel::onStatusFilter,
-            onCategorySelected = viewModel::onCategoryFilter,
-            onFestivalSelected = viewModel::onFestivalFilter,
-            onSeriesSelected = viewModel::onSeriesFilter,
-            onPriceReachedChanged = viewModel::onPriceReachedFilter,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-
-        // 列表头部计数
-        val products = uiState.filteredProducts
-        if (products.isNotEmpty()) {
-            Text(
-                "共 ${products.size} 件商品",
-                fontSize = 12.sp,
-                color = BuyLaterMuted,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-            )
+        // 快速标签
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            QuickTag.entries.forEach { tag ->
+                val selected = uiState.quickTag == tag
+                FilterPill(
+                    label = tag.label,
+                    selected = selected,
+                    onClick = { onQuickTagSelected(tag) },
+                )
+            }
         }
 
-        // 商品列表 / 空状态（使用 weight 避免测量异常）
-        if (products.isEmpty()) {
+        // 分组商品列表
+        val grouped = uiState.groupedProducts
+        val hasProducts = grouped.values.any { it.isNotEmpty() }
+
+        if (!hasProducts) {
             EmptyState(
-                icon = "📭",
-                message = if (uiState.allProducts.isEmpty()) "还没有添加商品\n点右下角 + 开始吧" else "没有匹配的商品",
+                icon = "🔍",
+                message = if (uiState.allProducts.isEmpty()) "还没有添加想法" else "没有匹配的商品",
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
@@ -125,20 +317,204 @@ fun WishlistScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                items(
-                    items = products,
-                    key = { it.id },
-                ) { product ->
-                    ProductRow(
-                        product = product,
-                        onClick = { onProductClick(product.id) },
-                        modifier = Modifier.animateItemPlacement(
-                            animationSpec = AnimationTokens.tweenEmphasized(),
-                        ),
+                UrgencyGroup.entries.forEach { group ->
+                    val products = grouped[group] ?: emptyList()
+                    if (products.isEmpty()) return@forEach
+
+                    val expanded = group in uiState.expandedGroups
+
+                    item(key = "header_${group.name}") {
+                        GroupHeader(
+                            group = group,
+                            count = products.size,
+                            expanded = expanded,
+                            onToggle = { onToggleGroup(group) },
+                        )
+                    }
+
+                    if (expanded) {
+                        items(
+                            items = products,
+                            key = { it.id },
+                        ) { product ->
+                            ProductRow(
+                                product = product,
+                                onClick = { onProductClick(product.id) },
+                                showDivider = false,
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                        }
+                    }
+                }
+
+                item(key = "bottom_spacer") {
+                    Spacer(modifier = Modifier.height(80.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(FilterChipCorner))
+            .background(if (selected) AppFg else AppSubtleBg)
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            color = if (selected) AppCardBg else AppFgSecondary,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+        )
+    }
+}
+
+@Composable
+private fun GroupHeader(
+    group: UrgencyGroup,
+    count: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = AnimationTokens.tweenFast(),
+        label = "groupArrowRotation",
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(GroupCardCorner))
+            .background(AppCardBg)
+            .border(1.dp, AppBorder, RoundedCornerShape(GroupCardCorner))
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column {
+            Text(
+                text = group.title,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                color = AppFg,
+            )
+            Text(
+                text = "${count} 件 · ${group.description}",
+                fontSize = 12.sp,
+                color = AppFgMuted,
+            )
+        }
+        Icon(
+            imageVector = Icons.Default.KeyboardArrowDown,
+            contentDescription = if (expanded) "折叠" else "展开",
+            tint = AppFgMuted,
+            modifier = Modifier
+                .size(20.dp)
+                .rotate(rotation),
+        )
+    }
+
+    AnimatedVisibility(
+        visible = expanded,
+        enter = expandVertically(
+            animationSpec = AnimationTokens.tweenEmphasized(),
+        ) + fadeIn(AnimationTokens.fadeIn()),
+        exit = shrinkVertically(
+            animationSpec = AnimationTokens.tweenStandard(),
+        ) + fadeOut(AnimationTokens.tweenStandard()),
+    ) {
+        Spacer(modifier = Modifier.height(4.dp))
+    }
+}
+
+@Composable
+private fun ListCard(
+    list: ShoppingList,
+    productCount: Int,
+    onClick: () -> Unit,
+    onEdit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val listColor = parseColorHex(list.colorHex)
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(ListCardCorner),
+        colors = CardDefaults.cardColors(containerColor = AppCardBg),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, AppBorder),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(listColor.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("📝", fontSize = 22.sp)
+                }
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier.size(28.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "编辑清单",
+                        tint = AppFgMuted,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = list.name,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = AppFg,
+                    maxLines = 1,
+                )
+                Text(
+                    text = "$productCount 件商品",
+                    fontSize = 13.sp,
+                    color = AppFgMuted,
+                )
+            }
+
+            if (list.budgetCap != null) {
+                Text(
+                    text = "预算 ¥${String.format("%.0f", list.budgetCap)}",
+                    fontSize = 12.sp,
+                    color = listColor,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(listColor.copy(alpha = 0.1f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
             }
         }
     }
