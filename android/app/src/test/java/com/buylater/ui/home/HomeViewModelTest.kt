@@ -1,0 +1,264 @@
+package com.buylater.ui.home
+
+import app.cash.turbine.test
+import com.buylater.data.repository.FestivalRepository
+import com.buylater.data.repository.ProductRepository
+import com.buylater.domain.model.Priority
+import com.buylater.domain.model.Product
+import com.buylater.domain.model.ProductStatus
+import com.buylater.domain.model.ShoppingFestival
+import io.mockk.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.*
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HomeViewModelTest {
+
+    private val testDispatcher = StandardTestDispatcher()
+
+    private lateinit var productRepository: ProductRepository
+    private lateinit var festivalRepository: FestivalRepository
+
+    private val productsFlow = MutableStateFlow<List<Product>>(emptyList())
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(testDispatcher)
+
+        productRepository = mockk(relaxed = true)
+        festivalRepository = mockk()
+
+        every { productRepository.getAllProducts() } returns productsFlow
+        every { festivalRepository.loadPresetFestivals() } returns emptyList()
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `初始状态加载商品并计算复盘统计`() = runTest {
+        productsFlow.value = listOf(
+            createProduct("p1", "A", status = ProductStatus.PURCHASED, purchasedPrice = 100.0),
+            createProduct("p2", "B", status = ProductStatus.ABANDONED, currentPrice = 50.0),
+        )
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.totalCount)
+        assertEquals(1, viewModel.uiState.value.reviewStats.purchasedCount)
+        assertEquals(100.0, viewModel.uiState.value.reviewStats.purchasedTotal, 0.01)
+        assertEquals(1, viewModel.uiState.value.reviewStats.abandonedCount)
+        assertEquals(50.0, viewModel.uiState.value.reviewStats.abandonedTotalSaved, 0.01)
+    }
+
+    @Test
+    fun `本周需决策包含目标价已达成商品`() = runTest {
+        val product = createProduct(
+            id = "p1",
+            title = "降价商品",
+            currentPrice = 80.0,
+            targetPrice = 100.0,
+            status = ProductStatus.WANT,
+        )
+        productsFlow.value = listOf(product)
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.thisWeekDecisions.size)
+        assertEquals("p1", viewModel.uiState.value.thisWeekDecisions.first().id)
+    }
+
+    @Test
+    fun `本周需决策包含冷静期本周结束商品`() = runTest {
+        val now = Instant.now()
+        val product = createProduct(
+            id = "p1",
+            title = "冷静期将结束",
+            status = ProductStatus.COOLING,
+            coolingEndAt = now.plus(2, ChronoUnit.DAYS),
+        )
+        productsFlow.value = listOf(product)
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.thisWeekDecisions.size)
+    }
+
+    @Test
+    fun `本周需决策包含本周提醒商品`() = runTest {
+        val now = Instant.now()
+        val product = createProduct(
+            id = "p1",
+            title = "本周提醒",
+            status = ProductStatus.WANT,
+            reminderDate = now.plus(3, ChronoUnit.DAYS),
+        )
+        productsFlow.value = listOf(product)
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.thisWeekDecisions.size)
+    }
+
+    @Test
+    fun `已购买和已放弃商品不计入本周决策`() = runTest {
+        productsFlow.value = listOf(
+            createProduct("p1", "已购", status = ProductStatus.PURCHASED),
+            createProduct("p2", "已放弃", status = ProductStatus.ABANDONED),
+        )
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(0, viewModel.uiState.value.thisWeekDecisions.size)
+        assertEquals(0, viewModel.uiState.value.coolingProducts.size)
+    }
+
+    @Test
+    fun `冷静期商品按结束时间排序`() = runTest {
+        val now = Instant.now()
+        productsFlow.value = listOf(
+            createProduct("p1", "晚结束", status = ProductStatus.COOLING, coolingEndAt = now.plus(5, ChronoUnit.DAYS)),
+            createProduct("p2", "早结束", status = ProductStatus.COOLING, coolingEndAt = now.plus(1, ChronoUnit.DAYS)),
+        )
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        val cooling = viewModel.uiState.value.coolingProducts
+        assertEquals(2, cooling.size)
+        assertEquals("p2", cooling[0].id)
+        assertEquals("p1", cooling[1].id)
+    }
+
+    @Test
+    fun `即将到来的购物节只显示7天内有关联商品的购物节`() = runTest {
+        val festival = ShoppingFestival(
+            id = "double11",
+            name = "双11",
+            date = Instant.now().plus(5, ChronoUnit.DAYS).toString().substring(0, 10),
+            emoji = "🎉",
+            color = 0xFFF59E0B,
+        )
+        every { festivalRepository.loadPresetFestivals() } returns listOf(festival)
+
+        productsFlow.value = listOf(
+            createProduct("p1", "双11商品", status = ProductStatus.WANT, festivalId = "double11", currentPrice = 200.0),
+            createProduct("p2", "无节日商品", status = ProductStatus.WANT, currentPrice = 100.0),
+        )
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.upcomingFestivals.size)
+        assertEquals("double11", viewModel.uiState.value.upcomingFestivals.first().festival.id)
+        assertEquals(1, viewModel.uiState.value.upcomingFestivals.first().productCount)
+    }
+
+    @Test
+    fun `快速记录后清空输入框并标记已保存`() = runTest {
+        productsFlow.value = emptyList()
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.onQuickInputChange("想买的东西")
+        advanceUntilIdle()
+        assertEquals("想买的东西", viewModel.uiState.value.quickInput)
+
+        viewModel.quickRecord()
+        advanceUntilIdle()
+
+        assertEquals("", viewModel.uiState.value.quickInput)
+        assertTrue(viewModel.uiState.value.saved)
+        coVerify { productRepository.insertProduct(any()) }
+    }
+
+    @Test
+    fun `标记已购买更新商品状态`() = runTest {
+        val product = createProduct("p1", "商品", status = ProductStatus.WANT, currentPrice = 99.0)
+        productsFlow.value = listOf(product)
+        every { productRepository.getProductById("p1") } returns flowOf(product)
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.markPurchased("p1")
+        advanceUntilIdle()
+
+        coVerify { productRepository.updateProduct(match { it.status == ProductStatus.PURCHASED }) }
+    }
+
+    @Test
+    fun `标记已放弃更新商品状态`() = runTest {
+        val product = createProduct("p1", "商品", status = ProductStatus.WANT)
+        productsFlow.value = listOf(product)
+        every { productRepository.getProductById("p1") } returns flowOf(product)
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.markAbandoned("p1")
+        advanceUntilIdle()
+
+        coVerify { productRepository.updateProduct(match { it.status == ProductStatus.ABANDONED }) }
+    }
+
+    private fun createViewModel(): HomeViewModel {
+        return HomeViewModel(
+            productRepository = productRepository,
+            festivalRepository = festivalRepository,
+        )
+    }
+
+    private fun createProduct(
+        id: String,
+        title: String,
+        currentPrice: Double? = null,
+        targetPrice: Double? = null,
+        status: ProductStatus = ProductStatus.WANT,
+        coolingEndAt: Instant? = null,
+        reminderDate: Instant? = null,
+        festivalId: String? = null,
+        purchasedPrice: Double? = null,
+    ): Product = Product(
+        id = id,
+        title = title,
+        reason = null,
+        categoryId = "other",
+        status = status,
+        priority = Priority.OPTIONAL,
+        purchaseStrategy = emptyList(),
+        tags = emptyList(),
+        currentPrice = currentPrice,
+        targetPrice = targetPrice,
+        platform = null,
+        url = null,
+        festivalId = festivalId,
+        reminderDate = reminderDate,
+        coolingStartAt = if (coolingEndAt != null) Instant.now() else null,
+        coolingEndAt = coolingEndAt,
+        seriesName = null,
+        budgetGroupId = null,
+        listIds = listOf("default"),
+        note = null,
+        createdAt = Instant.now(),
+        updatedAt = Instant.now(),
+        purchasedAt = if (status == ProductStatus.PURCHASED) Instant.now() else null,
+        purchasedPrice = purchasedPrice,
+        abandonedReason = if (status == ProductStatus.ABANDONED) "太贵" else null,
+    )
+}

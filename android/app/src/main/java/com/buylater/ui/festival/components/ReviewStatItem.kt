@@ -8,10 +8,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.buylater.core.theme.BuyLaterAccent
-import com.buylater.core.theme.BuyLaterFg
-import com.buylater.core.theme.BuyLaterMuted
+import com.buylater.core.theme.AppAccent
+import com.buylater.core.theme.AppCardBg
+import com.buylater.core.theme.AppFg
+import com.buylater.core.theme.AppFgMuted
+import com.buylater.core.theme.AppFgSecondary
 
+/**
+ * 信息汇总页统计项：大数字 + 弱说明。
+ */
 @Composable
 fun ReviewStatItem(
     label: String,
@@ -20,10 +25,10 @@ fun ReviewStatItem(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = BuyLaterFg)
+        Text(value, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = AppFg)
         Spacer(Modifier.height(4.dp))
-        Text(label, fontSize = 12.sp, color = BuyLaterMuted)
+        Text(label, fontSize = 12.sp, color = AppFgMuted)
         Spacer(Modifier.height(2.dp))
-        Text(subtext, fontSize = 11.sp, color = BuyLaterAccent)
+        Text(subtext, fontSize = 11.sp, color = AppFgSecondary)
     }
 }

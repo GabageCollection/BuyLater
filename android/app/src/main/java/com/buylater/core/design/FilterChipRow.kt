@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -17,14 +16,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import com.buylater.core.theme.*
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.buylater.core.design.animation.AnimationTokens
+import com.buylater.core.theme.AppCardBg
+import com.buylater.core.theme.AppFg
+import com.buylater.core.theme.AppFgMuted
+import com.buylater.core.theme.AppFgSecondary
 
+/**
+ * 暖色调筛选标签行：浅灰 pill，选中深棕灰背景 + 米白字。
+ */
 @Composable
 fun FilterChipRow(
     label: String,
@@ -34,20 +38,18 @@ fun FilterChipRow(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        // iOS 风格筛选标签标题：小字号、大写感、字母间距
         Text(
             label,
             fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = BuyLaterMuted,
-            letterSpacing = 0.5.sp,
-            modifier = Modifier.padding(bottom = 6.dp),
+            fontWeight = FontWeight.Medium,
+            color = AppFgMuted,
+            letterSpacing = 0.3.sp,
+            modifier = Modifier.padding(bottom = 8.dp),
         )
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // "全部" 按钮
             FilterChipPill(
                 text = "全部",
                 selected = selectedId == null,
@@ -71,22 +73,17 @@ private fun FilterChipPill(
     onClick: () -> Unit,
 ) {
     val bg by animateColorAsState(
-        targetValue = if (selected) BuyLaterAccent else BuyLaterCard,
+        targetValue = if (selected) AppFg else AppCardBg,
         animationSpec = AnimationTokens.tweenFast(),
         label = "chipBg",
     )
     val textColor by animateColorAsState(
-        targetValue = if (selected) BuyLaterAccentOn else BuyLaterFg2,
+        targetValue = if (selected) AppCardBg else AppFgSecondary,
         animationSpec = AnimationTokens.tweenFast(),
         label = "chipText",
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) BuyLaterAccent else BuyLaterInputBorder,
-        animationSpec = AnimationTokens.tweenFast(),
-        label = "chipBorder",
-    )
     val scale by animateFloatAsState(
-        targetValue = if (selected) 1.03f else 1f,
+        targetValue = if (selected) 1.02f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "chipScale",
     )
@@ -98,15 +95,14 @@ private fun FilterChipPill(
             .clip(pillShape)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .background(bg)
-            .border(1.dp, borderColor, pillShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
             fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
             color = textColor,
         )
     }

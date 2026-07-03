@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.buylater.data.repository.ProductRepository
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductStatus
+import com.buylater.domain.model.ShoppingList
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -13,6 +14,7 @@ import javax.inject.Inject
 
 data class ProductDetailUiState(
     val product: Product? = null,
+    val availableLists: List<ShoppingList> = emptyList(),
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
     val editMode: Boolean = false,
@@ -27,6 +29,13 @@ class ProductDetailViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(ProductDetailUiState())
     val uiState: StateFlow<ProductDetailUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            productRepository.getAllLists()
+                .collect { lists -> _uiState.update { it.copy(availableLists = lists) } }
+        }
+    }
 
     fun loadProduct(productId: String) {
         viewModelScope.launch {
@@ -53,7 +62,7 @@ class ProductDetailViewModel @Inject constructor(
         _uiState.update { it.copy(showAbandonDialog = !it.showAbandonDialog) }
     }
 
-    /** 重新想买：将已购�?已放弃的商品恢复为想买状�?*/
+    /** 重新想买：将已购�?已放弃的商品恢复为想买状�?*/
     fun wantAgain() {
         val product = _uiState.value.product ?: return
         val updated = product.copy(

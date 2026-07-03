@@ -2,15 +2,19 @@ package com.buylater.data.local
 
 import com.buylater.data.local.entity.BudgetEntity
 import com.buylater.data.local.entity.ProductEntity
+import com.buylater.data.local.entity.ProductListCrossRef
+import com.buylater.data.local.entity.ShoppingListEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+
+private const val DEFAULT_LIST_ID = "default"
 
 private val json = Json { ignoreUnknownKeys = true }
 
 val SAMPLE_PRODUCTS = listOf(
     ProductEntity(
-        id = "p001", title = "塞尔达传说：王国之泪", categoryId = "game-cart", status = "want",
+        id = "p001", title = "塞尔达传说：王国之泪", reason = null, categoryId = "game-cart", status = "want",
         priority = "must", purchaseStrategy = json.encodeToString(listOf("wait_festival")),
         currentPrice = 320.0, targetPrice = 280.0,
         tags = json.encodeToString(listOf("实体卡带", "Switch")),
@@ -22,7 +26,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p002", title = "Steam Deck OLED 512GB", categoryId = "game-console", status = "want",
+        id = "p002", title = "Steam Deck OLED 512GB", reason = null, categoryId = "game-console", status = "want",
         priority = "must", purchaseStrategy = json.encodeToString(listOf("wait_price", "wait_festival")),
         currentPrice = 4200.0, targetPrice = 3800.0,
         tags = json.encodeToString(listOf("新品发售", "Steam")),
@@ -34,7 +38,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p003", title = "飞利浦空气炸锅 HD9650", categoryId = "daily", status = "cooling",
+        id = "p003", title = "飞利浦空气炸锅 HD9650", reason = null, categoryId = "daily", status = "cooling",
         priority = "optional", purchaseStrategy = json.encodeToString(emptyList<String>()),
         currentPrice = 299.0, targetPrice = null,
         tags = json.encodeToString(listOf("朋友推荐")),
@@ -46,7 +50,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p004", title = "AirPods Pro 第三代", categoryId = "digital", status = "want",
+        id = "p004", title = "AirPods Pro 第三代", reason = null, categoryId = "digital", status = "want",
         priority = "must", purchaseStrategy = json.encodeToString(listOf("wait_festival")),
         currentPrice = 1899.0, targetPrice = 1600.0,
         tags = json.encodeToString(listOf("新品发售")),
@@ -58,7 +62,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p005", title = "空洞骑士：丝之歌", categoryId = "digital-game", status = "want",
+        id = "p005", title = "空洞骑士：丝之歌", reason = null, categoryId = "digital-game", status = "want",
         priority = "optional", purchaseStrategy = json.encodeToString(listOf("wait_festival")),
         currentPrice = 168.0, targetPrice = 100.0,
         tags = json.encodeToString(listOf("数字版", "Steam")),
@@ -70,7 +74,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p006", title = "Keychron K8 Pro 机械键盘", categoryId = "peripheral", status = "want",
+        id = "p006", title = "Keychron K8 Pro 机械键盘", reason = null, categoryId = "peripheral", status = "want",
         priority = "must", purchaseStrategy = json.encodeToString(listOf("wait_festival")),
         currentPrice = 598.0, targetPrice = 550.0,
         tags = json.encodeToString(listOf("新品发售")),
@@ -82,7 +86,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p007", title = "宝可梦 朱", categoryId = "game-cart", status = "want",
+        id = "p007", title = "宝可梦 朱", reason = null, categoryId = "game-cart", status = "want",
         priority = "casual", purchaseStrategy = json.encodeToString(emptyList<String>()),
         currentPrice = 280.0, targetPrice = null,
         tags = json.encodeToString(listOf("实体卡带", "Switch")),
@@ -94,7 +98,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p008", title = "Nintendo Switch OLED", categoryId = "game-console", status = "purchased",
+        id = "p008", title = "Nintendo Switch OLED", reason = null, categoryId = "game-console", status = "purchased",
         priority = "must", purchaseStrategy = json.encodeToString(listOf("wait_festival")),
         currentPrice = 2100.0, targetPrice = 1900.0,
         tags = json.encodeToString(listOf("新品发售", "Switch")),
@@ -106,7 +110,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = 1718668800000L, purchasedPrice = 1899.0, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p009", title = "Dell 27寸 4K 显示器 U2723QE", categoryId = "peripheral", status = "abandoned",
+        id = "p009", title = "Dell 27寸 4K 显示器 U2723QE", reason = null, categoryId = "peripheral", status = "abandoned",
         priority = "optional", purchaseStrategy = json.encodeToString(emptyList<String>()),
         currentPrice = 1599.0, targetPrice = null,
         tags = json.encodeToString(emptyList<String>()),
@@ -118,7 +122,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = "桌面空间不足",
     ),
     ProductEntity(
-        id = "p010", title = "初音未来 十周年纪念手办", categoryId = "collectible", status = "want",
+        id = "p010", title = "初音未来 十周年纪念手办", reason = null, categoryId = "collectible", status = "want",
         priority = "optional", purchaseStrategy = json.encodeToString(listOf("wait_festival")),
         currentPrice = 899.0, targetPrice = 700.0,
         tags = json.encodeToString(listOf("限定版")),
@@ -130,7 +134,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p011", title = "花王洗衣液 替换装 3包装", categoryId = "daily", status = "want",
+        id = "p011", title = "花王洗衣液 替换装 3包装", reason = null, categoryId = "daily", status = "want",
         priority = "casual", purchaseStrategy = json.encodeToString(listOf("wait_festival")),
         currentPrice = 45.0, targetPrice = null,
         tags = json.encodeToString(listOf("囤货")),
@@ -142,7 +146,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p012", title = "进击的巨人 全套漫画", categoryId = "collectible", status = "want",
+        id = "p012", title = "进击的巨人 全套漫画", reason = null, categoryId = "collectible", status = "want",
         priority = "must", purchaseStrategy = json.encodeToString(listOf("wait_festival")),
         currentPrice = 680.0, targetPrice = 550.0,
         tags = json.encodeToString(listOf("新品发售")),
@@ -162,13 +166,35 @@ val SAMPLE_BUDGETS = listOf(
 )
 
 suspend fun seedData(database: AppDatabase) {
-        val productDao = database.productDao()
-        val budgetDao = database.budgetDao()
+    val productDao = database.productDao()
+    val budgetDao = database.budgetDao()
+    val listDao = database.shoppingListDao()
 
-        // 只在首次启动时插入（通过检查是否已有数据）
-        val existing = productDao.getAllProducts().first()
-        if (existing.isEmpty()) {
-            SAMPLE_PRODUCTS.forEach { productDao.insertProduct(it) }
-            SAMPLE_BUDGETS.forEach { budgetDao.insertBudget(it) }
+    // 只在首次启动时插入（通过检查是否已有数据）
+    val existing = productDao.getAllProducts().first()
+    if (existing.isEmpty()) {
+        // 确保默认清单存在
+        val lists = listDao.getAllLists().first()
+        if (lists.none { it.id == DEFAULT_LIST_ID }) {
+            listDao.insertList(
+                ShoppingListEntity(
+                    id = DEFAULT_LIST_ID,
+                    name = "默认清单",
+                    iconName = "list",
+                    colorHex = "0xFF0A84FF",
+                    budgetCap = null,
+                    sortRule = "created_desc",
+                    description = null,
+                )
+            )
+        }
+
+        SAMPLE_PRODUCTS.forEach { product ->
+            productDao.insertProduct(product)
+            listDao.insertCrossRef(
+                ProductListCrossRef(productId = product.id, listId = DEFAULT_LIST_ID)
+            )
+        }
+        SAMPLE_BUDGETS.forEach { budgetDao.insertBudget(it) }
     }
 }

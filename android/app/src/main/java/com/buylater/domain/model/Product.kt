@@ -5,6 +5,7 @@ import java.time.Instant
 data class Product(
     val id: String,
     val title: String,
+    val reason: String?,                    // 新增：为什么想买
     val categoryId: String,
     val status: ProductStatus,
     val priority: Priority,
@@ -20,6 +21,7 @@ data class Product(
     val coolingEndAt: Instant?,
     val seriesName: String?,
     val budgetGroupId: String?,
+    val listIds: List<String>,
     val note: String?,
     val createdAt: Instant,
     val updatedAt: Instant,

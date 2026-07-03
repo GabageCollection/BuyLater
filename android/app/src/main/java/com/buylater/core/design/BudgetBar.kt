@@ -8,30 +8,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import com.buylater.core.theme.BuyLaterDanger
-import com.buylater.core.theme.BuyLaterSuccess
-import com.buylater.core.theme.BuyLaterWarn
+import com.buylater.core.theme.AppBorder
+import com.buylater.core.theme.AppFg
 
+/**
+ * 预算进度条：4dp 细线，深棕灰填充，暖灰轨道。
+ */
 @Composable
 fun BudgetBar(percentage: Int, modifier: Modifier = Modifier) {
-    val color = when {
-        percentage > 100 -> BuyLaterDanger
-        percentage > 80 -> BuyLaterWarn
-        else -> BuyLaterSuccess
-    }
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(6.dp)
-            .clip(RoundedCornerShape(3.dp))
-            .background(MaterialTheme.colorScheme.surface),
+            .height(4.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(AppBorder),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth(fraction = minOf(percentage, 100) / 100f)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(3.dp))
-                .background(color),
+                .clip(RoundedCornerShape(2.dp))
+                .background(AppFg),
         )
     }
 }

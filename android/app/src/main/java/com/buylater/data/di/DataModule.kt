@@ -3,8 +3,11 @@ package com.buylater.data.di
 import android.content.Context
 import com.buylater.data.local.AppDatabase
 import com.buylater.data.local.FestivalDateStore
+import com.buylater.data.local.FilterPreferences
+import com.buylater.data.local.SettingsPreferences
 import com.buylater.data.local.dao.BudgetDao
 import com.buylater.data.local.dao.ProductDao
+import com.buylater.data.local.dao.ShoppingListDao
 import com.buylater.data.repository.BudgetRepository
 import com.buylater.data.repository.BudgetRepositoryImpl
 import com.buylater.data.repository.FestivalRepository
@@ -38,6 +41,10 @@ object DataModule {
 
     @Provides
     @Singleton
+    fun provideShoppingListDao(db: AppDatabase): ShoppingListDao = db.shoppingListDao()
+
+    @Provides
+    @Singleton
     fun provideProductRepository(impl: ProductRepositoryImpl): ProductRepository = impl
 
     @Provides
@@ -52,5 +59,17 @@ object DataModule {
     @Singleton
     fun provideFestivalDateStore(@ApplicationContext context: Context): FestivalDateStore {
         return FestivalDateStore(context)
+    }
+
+    @Provides
+    @Singleton
+    fun provideFilterPreferences(@ApplicationContext context: Context): FilterPreferences {
+        return FilterPreferences(context)
+    }
+
+    @Provides
+    @Singleton
+    fun provideSettingsPreferences(@ApplicationContext context: Context): SettingsPreferences {
+        return SettingsPreferences(context)
     }
 }

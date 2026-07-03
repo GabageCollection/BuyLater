@@ -1,20 +1,28 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+
 package com.buylater.ui.add
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,21 +34,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import com.buylater.core.theme.*
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.buylater.core.design.StatusChip
 import com.buylater.core.design.animation.AnimationTokens
+import com.buylater.core.theme.*
 import com.buylater.domain.model.PRESET_FESTIVALS
+import com.buylater.domain.model.Priority
 import com.buylater.domain.model.ProductCategory
-import com.buylater.domain.model.ProductStatus
+import com.buylater.domain.model.ShoppingList
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+private val SheetTopCorner = SheetCorner
+private val InputCorner = PillCorner
+private val ButtonCorner = 20.dp
+private val StepDotActive = AppFg
+private val StepDotInactive = AppBorderSubtle
+
 @Composable
 fun AddProductSheet(
     viewModel: AddProductViewModel = hiltViewModel(),
@@ -48,8 +62,6 @@ fun AddProductSheet(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showCustomCategory by remember { mutableStateOf(false) }
-    var showCustomStatus by remember { mutableStateOf(false) }
 
     if (uiState.saved) {
         LaunchedEffect(Unit) {
@@ -62,373 +74,611 @@ fun AddProductSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+        shape = RoundedCornerShape(topStart = SheetTopCorner, topEnd = SheetTopCorner),
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .width(40.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(StepDotInactive),
+            )
+        },
+        containerColor = AppCardBg,
+        contentColor = AppFg,
+        tonalElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(top = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .fillMaxHeight(0.9f)
+                .background(AppCardBg)
+                .padding(horizontal = 24.dp)
+                .padding(top = 8.dp, bottom = 32.dp),
         ) {
-            // 标题区域
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "想买什么？",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = BuyLaterFg,
-                )
-                Text(
-                    text = "先记下来，等合适的时候再决定。",
-                    fontSize = 13.sp,
-                    color = BuyLaterMuted,
-                )
-            }
-
-            // 商品名称输入框
-            OutlinedTextField(
-                value = uiState.name,
-                onValueChange = viewModel::onNameChange,
-                placeholder = {
-                    Text(
-                        text = "想买的游戏、数码产品、收藏品...",
-                        color = BuyLaterMuted,
-                        fontSize = 15.sp,
-                    )
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = BuyLaterAccent,
-                    unfocusedBorderColor = BuyLaterInputBorder,
-                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                ),
-                textStyle = LocalTextStyle.current.copy(fontSize = 16.sp),
+            StepHeader(
+                currentStep = uiState.currentStep,
+                onStepClick = { viewModel.jumpToStep(it) },
+                onBack = { viewModel.goBack() },
+                canGoBack = uiState.currentStep != AddProductStep.NAME,
             )
 
-            // 商品类型 — 4列网格
+            Spacer(modifier = Modifier.height(24.dp))
+
+            AnimatedContent(
+                targetState = uiState.currentStep,
+                transitionSpec = {
+                    val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                    (slideInHorizontally(
+                        animationSpec = tween(AnimationTokens.DurationNormal),
+                        initialOffsetX = { fullWidth -> fullWidth * direction },
+                    ) + fadeIn(tween(AnimationTokens.DurationNormal))).togetherWith(
+                        slideOutHorizontally(
+                            animationSpec = tween(AnimationTokens.DurationNormal),
+                            targetOffsetX = { fullWidth -> -fullWidth * direction },
+                        ) + fadeOut(tween(AnimationTokens.DurationNormal)),
+                    )
+                },
+                label = "stepContent",
+            ) { step ->
+                when (step) {
+                    AddProductStep.NAME -> StepName(
+                        name = uiState.name,
+                        onNameChange = viewModel::onNameChange,
+                        onNext = viewModel::goForward,
+                    )
+                    AddProductStep.REASON -> StepReason(
+                        reason = uiState.reason,
+                        onReasonChange = viewModel::onReasonChange,
+                        onNext = viewModel::goForward,
+                    )
+                    AddProductStep.CONDITION -> StepCondition(
+                        currentPrice = uiState.currentPrice,
+                        targetPrice = uiState.targetPrice,
+                        reminderDate = uiState.reminderDate,
+                        selectedFestivalId = uiState.targetFestivalId,
+                        onCurrentPriceChange = viewModel::onCurrentPriceChange,
+                        onTargetPriceChange = viewModel::onTargetPriceChange,
+                        onReminderDateChange = viewModel::onReminderDateChange,
+                        onFestivalChange = viewModel::onTargetFestivalChange,
+                        onNext = viewModel::goForward,
+                    )
+                    AddProductStep.OPTIONS -> StepOptions(
+                        state = uiState,
+                        onCategoryChange = viewModel::onCategoryChange,
+                        onCustomCategoryChange = viewModel::onCustomCategory,
+                        onPriorityChange = viewModel::onPriorityChange,
+                        onCoolingDaysChange = viewModel::onCoolingDaysChange,
+                        onTagsChange = viewModel::onTagsChange,
+                        onSeriesNameChange = viewModel::onSeriesNameChange,
+                        onToggleList = viewModel::toggleListSelection,
+                        onSave = viewModel::save,
+                        isSaving = uiState.isSaving,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepHeader(
+    currentStep: AddProductStep,
+    onStepClick: (AddProductStep) -> Unit,
+    onBack: () -> Unit,
+    canGoBack: Boolean,
+) {
+    val steps = AddProductStep.entries.toList()
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (canGoBack) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "返回上一步",
+                tint = AppFgSecondary,
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(RoundedCornerShape(50))
+                    .clickable(onClick = onBack)
+                    .padding(4.dp),
+            )
+        } else {
+            Spacer(modifier = Modifier.width(24.dp))
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            steps.forEach { step ->
+                val isCurrent = step == currentStep
+                val isPast = step.ordinal < currentStep.ordinal
+                val dotColor = when {
+                    isCurrent || isPast -> StepDotActive
+                    else -> StepDotInactive
+                }
+                Box(
+                    modifier = Modifier
+                        .size(if (isCurrent) 10.dp else 8.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(dotColor)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            enabled = true,
+                        ) { onStepClick(step) },
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.width(24.dp))
+    }
+}
+
+@Composable
+private fun StepTitle(title: String, subtitle: String? = null) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineMedium,
+            color = AppFg,
+        )
+        if (subtitle != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppFgMuted,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ClaudeTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else 6,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(InputCorner))
+            .background(AppCardBg)
+            .border(1.dp, AppBorder, RoundedCornerShape(InputCorner))
+            .padding(horizontal = 20.dp, vertical = 4.dp),
+    ) {
+        TextField(
+            value = value,
+            onValueChange = onValueChange,
+            placeholder = {
+                Text(
+                    placeholder,
+                    fontSize = 17.sp,
+                    color = AppFgMuted,
+                )
+            },
+            singleLine = singleLine,
+            minLines = minLines,
+            maxLines = maxLines,
+            keyboardOptions = keyboardOptions,
+            colors = TextFieldDefaults.colors(
+                unfocusedContainerColor = Color.Transparent,
+                focusedContainerColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                focusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
+                errorIndicatorColor = Color.Transparent,
+            ),
+            textStyle = LocalTextStyle.current.copy(
+                fontSize = 17.sp,
+                color = AppFg,
+                lineHeight = 26.sp,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun PrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) AnimationTokens.PressScale else 1f,
+        animationSpec = AnimationTokens.tweenFast(),
+        label = "primaryButtonScale",
+    )
+
+    val hasInput = enabled
+    val containerColor = if (hasInput) AppFg else AppDisabledBg
+    val contentColor = if (hasInput) AppCardBg else AppFgMuted
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(ButtonCorner))
+            .background(containerColor)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium,
+            color = contentColor,
+        )
+    }
+}
+
+@Composable
+private fun StepName(
+    name: String,
+    onNameChange: (String) -> Unit,
+    onNext: () -> Unit,
+) {
+    val canNext = name.isNotBlank()
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        StepTitle(
+            title = "记下一个想法",
+            subtitle = "先把它放在这里，不用现在决定。",
+        )
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        ClaudeTextField(
+            value = name,
+            onValueChange = onNameChange,
+            placeholder = "比如：游戏、数码产品、收藏品...",
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        )
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        PrimaryButton(
+            text = "继续",
+            onClick = onNext,
+            enabled = canNext,
+        )
+    }
+}
+
+@Composable
+private fun StepReason(
+    reason: String,
+    onReasonChange: (String) -> Unit,
+    onNext: () -> Unit,
+) {
+    val canNext = reason.isNotBlank()
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        StepTitle(
+            title = "是什么让你想它？",
+            subtitle = "这能帮你冷静后判断，是真的需要，还是一时冲动。",
+        )
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        ClaudeTextField(
+            value = reason,
+            onValueChange = onReasonChange,
+            placeholder = "比如：旧键盘坏了、被朋友种草、想等降价...",
+            singleLine = false,
+            minLines = 4,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        )
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        PrimaryButton(
+            text = "继续",
+            onClick = onNext,
+            enabled = canNext,
+        )
+    }
+}
+
+@Composable
+private fun StepCondition(
+    currentPrice: String,
+    targetPrice: String,
+    reminderDate: String,
+    selectedFestivalId: String?,
+    onCurrentPriceChange: (String) -> Unit,
+    onTargetPriceChange: (String) -> Unit,
+    onReminderDateChange: (String) -> Unit,
+    onFestivalChange: (String?) -> Unit,
+    onNext: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        StepTitle(
+            title = "达到什么条件时，它才值得买？",
+            subtitle = "目标价、购物节或提醒日期，任选一个或都不选。",
+        )
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "商品类型",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = BuyLaterFg2,
+                    text = "价格",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = AppFg,
                 )
-                val mainCategories = ProductCategory.entries.take(8)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    mainCategories.chunked(4).forEach { row ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ClaudeTextField(
+                        value = currentPrice,
+                        onValueChange = onCurrentPriceChange,
+                        placeholder = "当前价格",
+                        modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Next,
+                        ),
+                    )
+                    ClaudeTextField(
+                        value = targetPrice,
+                        onValueChange = onTargetPriceChange,
+                        placeholder = "目标价格",
+                        modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Next,
+                        ),
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "目标购物节",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = AppFg,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PRESET_FESTIVALS.take(6).forEach { festival ->
+                        val selected = selectedFestivalId == festival.id
+                        SelectablePill(
+                            selected = selected,
+                            onClick = { onFestivalChange(if (selected) null else festival.id) },
                         ) {
-                            row.forEach { cat ->
-                                val selected = uiState.category == cat
-                                val animatedBg by animateColorAsState(
-                                    targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                    animationSpec = AnimationTokens.tweenFast(),
-                                    label = "categoryBg",
-                                )
-                                val animatedBorder by animateColorAsState(
-                                    targetValue = if (selected) BuyLaterAccent else Color.Transparent,
-                                    animationSpec = AnimationTokens.tweenFast(),
-                                    label = "categoryBorder",
-                                )
-                                val scale by animateFloatAsState(
-                                    targetValue = if (selected) 1.02f else 1f,
-                                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                                    label = "categoryScale",
-                                )
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .graphicsLayer { scaleX = scale; scaleY = scale }
-                                        .border(BorderStroke(1.dp, animatedBorder), RoundedCornerShape(12.dp))
-                                        .background(animatedBg, RoundedCornerShape(12.dp))
-                                        .clickable { viewModel.onCategoryChange(cat) }
-                                        .padding(horizontal = 4.dp, vertical = 10.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    Text(
-                                        text = cat.emoji,
-                                        fontSize = 22.sp,
-                                        modifier = if (selected) {
-                                            Modifier.graphicsLayer {
-                                                scaleX = 1.15f
-                                                scaleY = 1.15f
-                                            }
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = cat.displayName,
-                                        fontSize = 10.sp,
-                                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                                        color = if (selected) BuyLaterAccent
-                                        else BuyLaterFg2,
-                                    )
-                                }
-                            }
+                            Text(festival.emoji, fontSize = 14.sp)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = festival.name,
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                                color = if (selected) AppCardBg else AppFg,
+                            )
                         }
                     }
                 }
-                // + 添加自定义类型
-                if (!showCustomCategory && uiState.customCategory.isBlank()) {
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "提醒日期",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = AppFg,
+                )
+                ClaudeTextField(
+                    value = reminderDate,
+                    onValueChange = onReminderDateChange,
+                    placeholder = "格式：2026-12-31",
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        PrimaryButton(
+            text = "继续",
+            onClick = onNext,
+        )
+    }
+}
+
+@Composable
+private fun StepOptions(
+    state: AddProductUiState,
+    onCategoryChange: (ProductCategory) -> Unit,
+    onCustomCategoryChange: (String) -> Unit,
+    onPriorityChange: (Priority) -> Unit,
+    onCoolingDaysChange: (Int?) -> Unit,
+    onTagsChange: (String) -> Unit,
+    onSeriesNameChange: (String) -> Unit,
+    onToggleList: (String) -> Unit,
+    onSave: () -> Unit,
+    isSaving: Boolean,
+) {
+    var showCustomCategory by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        StepTitle(
+            title = "还想补充什么？",
+            subtitle = "这些都是可选的，可以直接完成。",
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "商品类型",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = AppFg,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ProductCategory.entries.take(8).forEach { category ->
+                        val selected = state.category == category
+                        SelectablePill(
+                            selected = selected,
+                            onClick = { onCategoryChange(category) },
+                        ) {
+                            Text(category.emoji, fontSize = 14.sp)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = category.displayName,
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                                color = if (selected) AppCardBg else AppFg,
+                            )
+                        }
+                    }
+                }
+                if (!showCustomCategory && state.customCategory.isBlank()) {
                     Text(
-                        "+ 添加自定义类型",
+                        "+ 自定义类型",
                         fontSize = 13.sp,
-                        color = BuyLaterAccent,
+                        color = AppFgSecondary,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { showCustomCategory = true }
                             .padding(vertical = 4.dp),
                     )
                 }
-                AnimatedVisibility(visible = showCustomCategory || uiState.customCategory.isNotBlank()) {
-                    OutlinedTextField(
-                        value = uiState.customCategory,
-                        onValueChange = viewModel::onCustomCategory,
-                        placeholder = { Text("自定义类型", fontSize = 14.sp, color = BuyLaterMuted) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = BuyLaterInputBorder,
-                            unfocusedContainerColor = BuyLaterInputBg,
-                        ),
-                        textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
+                if (showCustomCategory || state.customCategory.isNotBlank()) {
+                    ClaudeTextField(
+                        value = state.customCategory,
+                        onValueChange = onCustomCategoryChange,
+                        placeholder = "自定义类型",
                     )
                 }
             }
 
-            // 状态快捷选择
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "状态 (可选)",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = BuyLaterFg2,
+                    text = "优先级",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = AppFg,
                 )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    ProductStatus.entries
-                        .filter { it !in listOf(ProductStatus.PURCHASED, ProductStatus.ABANDONED) }
-                        .forEach { st ->
-                            val selected = uiState.status == st
-                            StatusChip(
-                                status = st,
-                                modifier = Modifier
-                                    .clickable { viewModel.onStatusChange(st) }
-                                    .then(
-                                        if (selected) Modifier.border(
-                                            1.5.dp, Color(st.color).copy(alpha = 0.5f),
-                                            RoundedCornerShape(50),
-                                        ) else Modifier
-                                    ),
-                            )
-                        }
-                }
-                // + 添加自定义状态
-                if (!showCustomStatus && uiState.customStatus.isBlank()) {
-                    Text(
-                        "+ 添加自定义状态",
-                        fontSize = 13.sp,
-                        color = BuyLaterAccent,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { showCustomStatus = true }
-                            .padding(vertical = 4.dp),
-                    )
-                }
-                AnimatedVisibility(visible = showCustomStatus || uiState.customStatus.isNotBlank()) {
-                    OutlinedTextField(
-                        value = uiState.customStatus,
-                        onValueChange = viewModel::onCustomStatus,
-                        placeholder = { Text("自定义状态", fontSize = 14.sp, color = BuyLaterMuted) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = BuyLaterInputBorder,
-                            unfocusedContainerColor = BuyLaterInputBg,
-                        ),
-                        textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
-                    )
-                }
-            }
-
-            // 价格区域
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "价格计划 (可选)",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = BuyLaterFg2,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        value = uiState.currentPrice,
-                        onValueChange = viewModel::onCurrentPriceChange,
-                        label = { Text("当前价格", fontSize = 13.sp) },
-                        modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        prefix = { Text("¥", fontSize = 15.sp) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = BuyLaterInputBorder,
-                            unfocusedContainerColor = BuyLaterInputBg,
-                        ),
-                        textStyle = LocalTextStyle.current.copy(fontSize = 15.sp),
-                    )
-                    OutlinedTextField(
-                        value = uiState.targetPrice,
-                        onValueChange = viewModel::onTargetPriceChange,
-                        label = { Text("目标价格", fontSize = 13.sp) },
-                        modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        prefix = { Text("¥", fontSize = 15.sp) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = BuyLaterInputBorder,
-                            unfocusedContainerColor = BuyLaterInputBg,
-                        ),
-                        textStyle = LocalTextStyle.current.copy(fontSize = 15.sp),
-                    )
-                }
-                Text(
-                    text = "达到目标价时提醒我",
-                    fontSize = 11.sp,
-                    color = BuyLaterMuted,
-                )
-            }
-
-            // 冷静期设置
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "冷静期 (可选)",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = BuyLaterFg2,
-                )
-                Text(
-                    text = "设置后商品将进入冷静状态，帮你避免冲动消费",
-                    fontSize = 11.sp,
-                    color = BuyLaterMuted,
-                )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val coolingOptions = listOf(null, 3, 7, 14, 30)
-                    coolingOptions.forEach { days ->
-                        val selected = uiState.coolingDays == days
-                        val label = if (days == null) "不设置" else "${days}天"
-                        val animatedBg by animateColorAsState(
-                            targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            animationSpec = AnimationTokens.tweenFast(),
-                            label = "coolingBg",
-                        )
-                        val animatedBorder by animateColorAsState(
-                            targetValue = if (selected) BuyLaterAccent else Color.Transparent,
-                            animationSpec = AnimationTokens.tweenFast(),
-                            label = "coolingBorder",
-                        )
-                        val scale by animateFloatAsState(
-                            targetValue = if (selected) 1.02f else 1f,
-                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                            label = "coolingScale",
-                        )
-                        Box(
-                            modifier = Modifier
-                                .graphicsLayer { scaleX = scale; scaleY = scale }
-                                .border(BorderStroke(1.dp, animatedBorder), RoundedCornerShape(12.dp))
-                                .background(animatedBg, RoundedCornerShape(12.dp))
-                                .clickable { viewModel.onCoolingDaysChange(days) }
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Priority.entries.forEach { priority ->
+                        val selected = state.priority == priority
+                        SelectablePill(
+                            selected = selected,
+                            onClick = { onPriorityChange(priority) },
+                            modifier = Modifier.weight(1f),
                         ) {
                             Text(
-                                text = label,
+                                text = priority.displayName,
                                 fontSize = 13.sp,
                                 fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                                color = if (selected) BuyLaterAccent else BuyLaterFg2,
+                                color = if (selected) AppCardBg else AppFg,
                             )
                         }
                     }
                 }
             }
 
-            // 目标购物节
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "目标购物节 (可选)",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = BuyLaterFg2,
-                )
-                Text(
-                    text = "等到特定购物节时再决定",
-                    fontSize = 11.sp,
-                    color = BuyLaterMuted,
+                    text = "冷静期",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = AppFg,
                 )
                 FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    PRESET_FESTIVALS.take(6).forEach { festival ->
-                        val selected = uiState.targetFestivalId == festival.id
-                        val festivalColor = Color(festival.color)
-                        val animatedBg by animateColorAsState(
-                            targetValue = if (selected) festivalColor.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surfaceVariant,
-                            animationSpec = AnimationTokens.tweenFast(),
-                            label = "festivalBg",
-                        )
-                        val animatedBorder by animateColorAsState(
-                            targetValue = if (selected) festivalColor else Color.Transparent,
-                            animationSpec = AnimationTokens.tweenFast(),
-                            label = "festivalBorder",
-                        )
-                        val scale by animateFloatAsState(
-                            targetValue = if (selected) 1.02f else 1f,
-                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                            label = "festivalScale",
-                        )
-                        Box(
-                            modifier = Modifier
-                                .graphicsLayer { scaleX = scale; scaleY = scale }
-                                .border(BorderStroke(1.dp, animatedBorder), RoundedCornerShape(12.dp))
-                                .background(animatedBg, RoundedCornerShape(12.dp))
-                                .clickable {
-                                    viewModel.onTargetFestivalChange(if (selected) null else festival.id)
-                                }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center,
+                    val coolingOptions = listOf(null, 3, 7, 14, 30)
+                    coolingOptions.forEach { days ->
+                        val selected = state.coolingDays == days
+                        val label = if (days == null) "不设置" else "${days}天"
+                        SelectablePill(
+                            selected = selected,
+                            onClick = { onCoolingDaysChange(days) },
                         ) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                            Text(
+                                text = label,
+                                fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                                color = if (selected) AppCardBg else AppFg,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (state.availableLists.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "加入清单",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = AppFg,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        state.availableLists.forEach { list ->
+                            val selected = list.id in state.selectedListIds
+                            SelectablePill(
+                                selected = selected,
+                                onClick = { onToggleList(list.id) },
                             ) {
-                                Text(festival.emoji, fontSize = 14.sp)
+                                Text("📝", fontSize = 14.sp)
+                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = festival.name,
-                                    fontSize = 12.sp,
+                                    text = list.name,
+                                    fontSize = 13.sp,
                                     fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                                    color = if (selected) festivalColor else BuyLaterFg2,
+                                    color = if (selected) AppCardBg else AppFg,
                                 )
                             }
                         }
@@ -436,156 +686,74 @@ fun AddProductSheet(
                 }
             }
 
-            // 优先级
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "优先级",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = BuyLaterFg2,
+                    text = "标签",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = AppFg,
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    com.buylater.domain.model.Priority.entries.forEach { priority ->
-                        val selected = uiState.priority == priority
-                        val animatedBg by animateColorAsState(
-                            targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            animationSpec = AnimationTokens.tweenFast(),
-                            label = "priorityBg",
-                        )
-                        val animatedBorder by animateColorAsState(
-                            targetValue = if (selected) BuyLaterAccent else Color.Transparent,
-                            animationSpec = AnimationTokens.tweenFast(),
-                            label = "priorityBorder",
-                        )
-                        val scale by animateFloatAsState(
-                            targetValue = if (selected) 1.02f else 1f,
-                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                            label = "priorityScale",
-                        )
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .graphicsLayer { scaleX = scale; scaleY = scale }
-                                .border(BorderStroke(1.dp, animatedBorder), RoundedCornerShape(12.dp))
-                                .background(animatedBg, RoundedCornerShape(12.dp))
-                                .clickable { viewModel.onPriorityChange(priority) }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = priority.displayName,
-                                fontSize = 13.sp,
-                                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                                color = if (selected) BuyLaterAccent else BuyLaterFg2,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 标签（逗号分隔）
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "标签 (可选)",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = BuyLaterFg2,
-                )
-                OutlinedTextField(
-                    value = uiState.tags,
-                    onValueChange = viewModel::onTagsChange,
-                    placeholder = { Text("用逗号分隔，如：游戏,Steam,限定版", fontSize = 13.sp, color = BuyLaterMuted) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = BuyLaterInputBorder,
-                        unfocusedContainerColor = BuyLaterInputBg,
-                    ),
-                    textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
+                ClaudeTextField(
+                    value = state.tags,
+                    onValueChange = onTagsChange,
+                    placeholder = "用逗号分隔，如：游戏, Steam, 限定版",
                 )
             }
 
-            // 系列名称
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "系列名称 (可选)",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = BuyLaterFg2,
+                    text = "系列名称",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = AppFg,
                 )
-                OutlinedTextField(
-                    value = uiState.seriesName,
-                    onValueChange = viewModel::onSeriesNameChange,
-                    placeholder = { Text("如：塞尔达系列、Apple生态", fontSize = 13.sp, color = BuyLaterMuted) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = BuyLaterInputBorder,
-                        unfocusedContainerColor = BuyLaterInputBg,
-                    ),
-                    textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
+                ClaudeTextField(
+                    value = state.seriesName,
+                    onValueChange = onSeriesNameChange,
+                    placeholder = "如：塞尔达系列、Apple 生态",
                 )
             }
-
-            // 提醒日期
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "提醒日期 (可选)",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = BuyLaterFg2,
-                )
-                OutlinedTextField(
-                    value = uiState.reminderDate,
-                    onValueChange = viewModel::onReminderDateChange,
-                    placeholder = { Text("格式：2026-12-31", fontSize = 13.sp, color = BuyLaterMuted) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = BuyLaterInputBorder,
-                        unfocusedContainerColor = BuyLaterInputBg,
-                    ),
-                    textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
-                )
-                Text(
-                    text = "到日期时会提醒你重新决策",
-                    fontSize = 11.sp,
-                    color = BuyLaterMuted,
-                )
-            }
-
-            // 保存按钮（固定在底部，留出安全区）
-            Button(
-                onClick = viewModel::save,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                enabled = uiState.name.isNotBlank() && !uiState.isSaving,
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = BuyLaterAccent,
-                    contentColor = Color.White,
-                    disabledContainerColor = BuyLaterDivider,
-                    disabledContentColor = BuyLaterMuted,
-                ),
-            ) {
-                Text(
-                    text = "加入想买清单",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            Spacer(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .windowInsetsBottomHeight(WindowInsets.navigationBars)
-            )
         }
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        PrimaryButton(
+            text = if (isSaving) "保存中..." else "完成",
+            onClick = onSave,
+            enabled = !isSaving,
+        )
     }
+}
+
+@Composable
+private fun SelectablePill(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) AnimationTokens.PressScale else 1f,
+        animationSpec = AnimationTokens.tweenFast(),
+        label = "pillScale",
+    )
+
+    Row(
+        modifier = modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (selected) AppFg else AppCardBg)
+            .border(1.dp, if (selected) AppFg else AppBorder, RoundedCornerShape(16.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        content = content,
+    )
 }

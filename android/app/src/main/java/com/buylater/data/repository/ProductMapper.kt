@@ -2,10 +2,15 @@ package com.buylater.data.repository
 
 import android.util.Log
 import com.buylater.data.local.entity.ProductEntity
+import com.buylater.data.local.entity.ProductListCrossRef
+import com.buylater.data.local.entity.ProductWithLists
+import com.buylater.data.local.entity.ShoppingListEntity
+import com.buylater.domain.model.ListSortRule
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.PurchaseStrategy
+import com.buylater.domain.model.ShoppingList
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -13,9 +18,12 @@ import java.time.Instant
 
 private val json = Json { ignoreUnknownKeys = true }
 
-fun ProductEntity.toDomain(): Product = Product(
+fun ProductEntity.toDomain(): Product = toDomain(listIds = emptyList())
+
+fun ProductEntity.toDomain(listIds: List<String>): Product = Product(
     id = id,
     title = title,
+    reason = reason,
     categoryId = categoryId,
     status = ProductStatus.fromId(status),
     priority = Priority.fromId(priority),
@@ -31,6 +39,7 @@ fun ProductEntity.toDomain(): Product = Product(
     coolingEndAt = coolingEndAt?.let { Instant.ofEpochMilli(it) },
     seriesName = seriesName,
     budgetGroupId = budgetGroupId,
+    listIds = listIds,
     note = note,
     createdAt = Instant.ofEpochMilli(createdAt),
     updatedAt = Instant.ofEpochMilli(updatedAt),
@@ -39,9 +48,12 @@ fun ProductEntity.toDomain(): Product = Product(
     abandonedReason = abandonedReason,
 )
 
+fun ProductWithLists.toDomain(): Product = product.toDomain(listIds = lists.map { it.id })
+
 fun Product.toEntity(): ProductEntity = ProductEntity(
     id = id,
     title = title,
+    reason = reason,
     categoryId = categoryId,
     status = status.id,
     priority = priority.id,
@@ -63,6 +75,26 @@ fun Product.toEntity(): ProductEntity = ProductEntity(
     purchasedAt = purchasedAt?.toEpochMilli(),
     purchasedPrice = purchasedPrice,
     abandonedReason = abandonedReason,
+)
+
+fun ShoppingListEntity.toDomain(): ShoppingList = ShoppingList(
+    id = id,
+    name = name,
+    iconName = iconName,
+    colorHex = colorHex,
+    budgetCap = budgetCap,
+    sortRule = ListSortRule.fromId(sortRule),
+    description = description,
+)
+
+fun ShoppingList.toEntity(): ShoppingListEntity = ShoppingListEntity(
+    id = id,
+    name = name,
+    iconName = iconName,
+    colorHex = colorHex,
+    budgetCap = budgetCap,
+    sortRule = sortRule.id,
+    description = description,
 )
 
 private fun parseStringList(raw: String?): List<String> = raw?.let {

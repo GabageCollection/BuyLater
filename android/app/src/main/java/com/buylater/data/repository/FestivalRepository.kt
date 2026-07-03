@@ -29,16 +29,15 @@ class FestivalRepositoryImpl @Inject constructor(
 ) : FestivalRepository {
 
     override fun loadPresetFestivals(): List<ShoppingFestival> {
-        val builtIn = PRESET_FESTIVALS.map { f ->
-            festivalDateStore.getCustomDate(f.id)?.let { f.copy(date = it) } ?: f
-        }
-        val custom = festivalDateStore.getCustomFestivals().map { c ->
-            festivalDateStore.getCustomDate(c.id)?.let { c.copy(date = it) } ?: c
-        }
+        val builtIn = PRESET_FESTIVALS.map { it.withCustomDate() }
+        val custom = festivalDateStore.getCustomFestivals().map { it.withCustomDate() }
         return builtIn + custom
     }
 
     override fun addCustomFestival(entry: CustomFestivalEntry) {
         festivalDateStore.addCustomFestival(entry)
     }
+
+    private fun ShoppingFestival.withCustomDate(): ShoppingFestival =
+        festivalDateStore.getCustomDate(id)?.let { copy(date = it) } ?: this
 }

@@ -1,15 +1,18 @@
 package com.buylater.core.design
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
@@ -17,14 +20,28 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.theme.*
 import com.buylater.core.util.formatPrice
 import com.buylater.core.util.getCategoryEmoji
 import com.buylater.domain.model.PRESET_FESTIVALS
 import com.buylater.domain.model.Product
+import com.buylater.domain.model.ProductCategory
+import com.buylater.domain.model.ProductStatus
+import com.buylater.domain.model.getDaysUntil
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+private val ListDateFormatter = DateTimeFormatter.ofPattern("M/d")
+
+/** 卡片统一圆角与间距常量 */
+private val CardCornerRadius = CardCorner
+private val CardSpacing = 12.dp
+private val CardPadding = 16.dp
+
+/**
+ * 轻量商品卡片：暖白背景、1px 暖灰边框、18dp 圆角、标题突出、副文案合并为一行弱文字。
+ */
 @Composable
 fun ProductRow(
     product: Product,
@@ -32,155 +49,109 @@ fun ProductRow(
     showDivider: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier) {
+    Column(
+        modifier = modifier.animateContentSize(
+            animationSpec = AnimationTokens.tweenEmphasized(),
+        ),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(CardCornerRadius))
+                .border(1.dp, AppBorder, RoundedCornerShape(CardCornerRadius))
+                .background(AppCardBg)
+                .shadow(
+                    elevation = 1.dp,
+                    shape = RoundedCornerShape(CardCornerRadius),
+                    ambientColor = AppShadow,
+                    spotColor = AppShadow,
+                )
                 .clickable(onClick = onClick)
                 .semantics { role = Role.Button }
-                .padding(vertical = 12.dp),
+                .padding(CardPadding),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // 类型图标 - 浅灰圆角背景
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(
-                        BuyLaterSurface,
-                        RoundedCornerShape(12.dp),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(getCategoryEmoji(product.categoryId), fontSize = 22.sp)
-            }
+            StatusDotWithIcon(product.status, product.categoryId)
 
-            // 信息区
             Column(modifier = Modifier.weight(1f)) {
-                // 第一行：商品名称
                 Text(
                     text = product.title,
-                    fontSize = 15.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Medium,
-                    color = BuyLaterFg,
+                    color = AppFg,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                // 第二行：状态名 + 价格信息
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = product.status.displayName,
-                        color = Color(product.status.color),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    if (product.currentPrice != null) {
-                        Text(
-                            text = "¥${String.format("%.0f", product.currentPrice)}",
-                            color = BuyLaterMuted,
-                            fontSize = 12.sp,
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        )
-                    }
-                    // 目标价差
-                    if (product.targetPrice != null && product.currentPrice != null) {
-                        val gap = product.currentPrice - product.targetPrice
-                        if (gap > 0) {
-                            Text(
-                                text = "差¥${String.format("%.0f", gap)}",
-                                color = BuyLaterOrange,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        } else if (gap <= 0) {
-                            Text(
-                                text = "✓达目标",
-                                color = BuyLaterGreen,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                    }
-                }
-                // 第三行：标签 + 购物节信息
-                val tags = buildTagList(product)
-                val festivalInfo = buildFestivalInfo(product)
-                if (tags.isNotEmpty() || festivalInfo != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (festivalInfo != null) {
-                            Text(
-                                text = festivalInfo,
-                                fontSize = 11.sp,
-                                color = BuyLaterAccent,
-                                modifier = Modifier
-                                    .background(BuyLaterAccentBg, RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                                maxLines = 1,
-                            )
-                        }
-                        tags.take(2).forEach { tag ->
-                            Text(
-                                text = tag,
-                                fontSize = 11.sp,
-                                color = BuyLaterFg2,
-                                modifier = Modifier
-                                    .background(BuyLaterSurface, RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
+                Text(
+                    text = buildProductMeta(product),
+                    fontSize = 13.sp,
+                    color = AppFgMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
 
-            // 右侧：日期
             val dateStr = formatListDate(product.createdAt)
             if (dateStr != null) {
                 Text(
-                    dateStr,
-                    fontSize = 10.sp,
-                    color = BuyLaterMuted,
+                    text = dateStr,
+                    fontSize = 12.sp,
+                    color = AppFgMuted,
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
         }
 
         if (showDivider) {
-            HorizontalDivider(color = BuyLaterDivider)
+            Spacer(modifier = Modifier.height(CardSpacing))
         }
     }
 }
 
-private fun buildTagList(product: Product): List<String> {
-    val tags = mutableListOf<String>()
-    tags.addAll(product.tags)
-    product.festivalId?.let { fid ->
-        val f = PRESET_FESTIVALS.find { it.id == fid }
-        if (f != null && f.name !in tags) {
-            tags.add(f.name)
-        }
+private fun buildProductMeta(product: Product): String {
+    val parts = mutableListOf<String>()
+    parts.add(product.status.displayName)
+    product.currentPrice?.let { parts.add("¥${formatPrice(it)}") }
+    ProductCategory.fromId(product.categoryId).takeIf { it != ProductCategory.OTHER }?.let {
+        parts.add(it.displayName)
     }
-    return tags
+    return parts.joinToString(" · ")
 }
 
-private fun buildFestivalInfo(product: Product): String? {
-    val festivalId = product.festivalId ?: return null
-    val festival = PRESET_FESTIVALS.find { it.id == festivalId } ?: return null
-    val days = com.buylater.domain.model.getDaysUntil(festival.date)
-    return "${festival.name} 还有 ${days} 天"
+@Composable
+private fun StatusDotWithIcon(status: ProductStatus, categoryId: String) {
+    val dotColor = when (status) {
+        ProductStatus.PENDING_DECISION -> AppStatusAttention
+        else -> AppStatusDot
+    }
+
+    Box(
+        modifier = Modifier.size(40.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .background(AppSubtleBg, RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(getCategoryEmoji(categoryId), fontSize = 20.sp)
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 2.dp, end = 2.dp)
+                .size(7.dp)
+                .background(dotColor, RoundedCornerShape(50)),
+        )
+    }
 }
 
 private fun formatListDate(instant: java.time.Instant?): String? {
     if (instant == null) return null
     return instant.atZone(ZoneId.systemDefault())
         .toLocalDateTime()
-        .format(DateTimeFormatter.ofPattern("M/d"))
+        .format(ListDateFormatter)
 }

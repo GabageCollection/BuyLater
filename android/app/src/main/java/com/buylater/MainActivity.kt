@@ -4,7 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.buylater.core.theme.BuyLaterTheme
+import com.buylater.core.theme.AppTheme
 import com.buylater.ui.shared.navigation.MainScaffold
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -14,7 +14,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            BuyLaterTheme {
+            AppTheme {
                 MainScaffold()
             }
         }

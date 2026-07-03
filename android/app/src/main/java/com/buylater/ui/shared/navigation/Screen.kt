@@ -15,6 +15,16 @@ sealed class Screen(
     object ProductDetail : Screen("detail/{productId}", "商品详情", R.drawable.ic_home, R.drawable.ic_home) {
         fun createRoute(productId: String) = "detail/$productId"
     }
+    object ListDetail : Screen("listDetail/{listId}", "清单详情", R.drawable.ic_wishlist, R.drawable.ic_wishlist) {
+        fun createRoute(listId: String) = "listDetail/$listId"
+    }
+
+    object Settings : Screen("settings", "设置", R.drawable.ic_home, R.drawable.ic_home) {
+        fun createRoute() = "settings"
+    }
+    object About : Screen("about", "关于", R.drawable.ic_home, R.drawable.ic_home) {
+        fun createRoute() = "about"
+    }
 
     companion object {
         val tabs: List<Screen> = listOf(Home, Wishlist, FestivalPlan)

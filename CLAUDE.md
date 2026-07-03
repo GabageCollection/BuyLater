@@ -6,24 +6,47 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 BuyLater — 个人购物计划管理 Android App。帮助用户记录"想买但暂时不买"的商品，在购物节、降价时提醒决策。定位为"反购物车"：不是帮你买得更划算，而是帮你判断该不该买。
 
+## 环境要求
+
+- JDK 17（设置 `JAVA_HOME`）
+- Android SDK 通过 Android Studio 或命令行工具安装
+- Gradle wrapper 已内置，无需本地安装 Gradle
+
 ## 构建命令
 
+项目根目录为 `android/`。没有 *nix 的 `gradlew` 脚本，Windows 可用 `gradlew.bat`，或直接调用 wrapper jar：
+
 ```bash
-# 构建 Debug APK（项目无 gradlew，用 wrapper jar）
 cd android
+
+# 构建 Debug APK
 java -jar gradle/wrapper/gradle-wrapper.jar assembleDebug
+# Windows 也可
+gradlew.bat assembleDebug
 
 # 编译验证
 java -jar gradle/wrapper/gradle-wrapper.jar compileDebugKotlin
 
-# 安装到手机（adb 路径根据本机 SDK 调整）
-D:/androidsdk/platform-tools/adb.exe install -r app/build/outputs/apk/debug/app-debug.apk
+# Android Lint
+java -jar gradle/wrapper/gradle-wrapper.jar lintDebug
 
 # 构建 Release AAB
 java -jar gradle/wrapper/gradle-wrapper.jar bundleRelease
 
-# 运行单元测试（Android Studio 中可以 ✓，CI 不可用）
+# 运行所有单元测试
 java -jar gradle/wrapper/gradle-wrapper.jar testDebugUnitTest
+
+# 运行单个测试类
+java -jar gradle/wrapper/gradle-wrapper.jar testDebugUnitTest --tests "com.buylater.ui.wishlist.WishlistViewModelTest"
+
+# 运行单个测试方法
+java -jar gradle/wrapper/gradle-wrapper.jar testDebugUnitTest --tests "com.buylater.ui.wishlist.WishlistViewModelTest.initialState_isLoading"
+```
+
+安装到手机（adb 路径根据本机 SDK 调整）：
+
+```bash
+D:/androidsdk/platform-tools/adb.exe install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 ## 架构分层
@@ -39,10 +62,12 @@ data/ (Room Entity/DAO + Repo 实现 + Hilt DI)
 依赖方向: `ui → domain ← data`（domain 层不依赖任何其他层）
 
 **关键约定**:
-- ViewModel 通过 `@HiltViewModel @Inject constructor(Repository)` 注入
+- ViewModel 通过 `@HiltViewModel @Inject constructor(...)` 注入
 - `StateFlow.stateIn(viewModelScope, WhileSubscribed(5000), initialValue)` 用于将 Flow 转为热流
-- 第一个 awaitItem() 拿到的是 initialValue，测试需跳过
+- 第一个 `awaitItem()` 拿到的是 initialValue，测试需跳过
 - `ProductMapper.kt` 中 `ProductEntity.toDomain()` 和 `Product.toEntity()` 做映射
+- 复杂标签/列表筛选在 Kotlin 层通过 `Flow.map {}` 二次过滤，不在 SQL 做 JSON 解析
+- Hilt 模块分两处：`data/di/DataModule.kt` 提供 Repository 与数据库依赖；顶层 `di/` 下的模块提供 ViewModel/UseCase 绑定
 
 ## 主题与 CSS 令牌映射
 
@@ -81,7 +106,7 @@ data/ (Room Entity/DAO + Repo 实现 + Hilt DI)
 
 `MainScaffold.kt` 是根组件，包含：
 - `BottomBar`：三 Tab（首页 → 想买清单 → 信息汇总）
-- `NavHost`：四个路由（`home`/`wishlist`/`festival`/`detail/{productId}`）
+- `NavHost`：五个路由（`home`/`wishlist`/`festival`/`detail/{productId}`/`listDetail/{listId}`）
 - FAB：全局 `+` 按钮，弹出 `AddProductSheet`（详情页自动隐藏）
 
 页面切换使用 Crossfade 动画（250ms），Tab 切换时图标缩放 1.15x + 颜色过渡。
@@ -97,28 +122,49 @@ data/ (Room Entity/DAO + Repo 实现 + Hilt DI)
 ## 数据模型
 
 核心实体在 `domain/model/`：
-- `Product` — 商品（title, categoryId, status, priority, currentPrice, targetPrice, festivalId, coolingStartAt, coolingEndAt, seriesName, note, purchasedPrice, purchasedAt, abandonedReason）
+- `Product` — 商品（title, categoryId, status, priority, purchaseStrategy, tags, currentPrice, targetPrice, platform, url, festivalId, reminderDate, coolingStartAt, coolingEndAt, seriesName, budgetGroupId, listIds, note, createdAt, updatedAt, purchasedAt, purchasedPrice, abandonedReason）
 - `ProductStatus` — 枚举：WANT/COOLING/PENDING_DECISION/PURCHASED/ABANDONED
 - `Priority` — 枚举：MUST_BUY/OPTIONAL/CASUAL（对应 5/3/1 星）
+- `ProductCategory` — 枚举：GAME_CART/DIGITAL_GAME/DLC/GAME_CONSOLE/GAME_ACCESSORY/DIGITAL/PERIPHERAL/COLLECTIBLE/DAILY/FOOD/OTHER
 - `ShoppingFestival` — 购物节（name, date, isCustom）
 - `Budget` — 预算（month, amount, spent）
-- `ProductCategory` — 枚举：GAME_CART/DIGITAL_GAME/DLC/GAME_CONSOLE/GAME_ACCESSORY/DIGITAL/PERIPHERAL/COLLECTIBLE/DAILY/FOOD/OTHER
+- `ShoppingList` — 购物清单（id, name, iconName, colorHex, budgetCap, sortRule, description）
+- `ListSortRule` — 清单内排序规则：CREATED_DESC/CREATED_ASC/UPDATED_DESC/PRICE_ASC/PRICE_DESC/PRIORITY_DESC/TITLE_ASC
 
 Room 实体在 `data/local/entity/`，通过 `ProductMapper.kt` 的扩展函数与 domain 模型互转。
 
-数据库版本迁移：当前 version=1，如需升级在 `AppDatabase.kt` 中添加 migration 并更新 version。
+### 商品与清单关系
+
+- 一个商品可以属于多个清单，多对多关系通过 `ProductListCrossRef` 关联表维护
+- `ProductEntity` 本身不存储 `listIds`，`ProductWithLists.toDomain()` 将关联清单 ID 注入 domain 模型
+- 默认清单 ID 为 `"default"`
+
+## 数据库迁移
+
+当前数据库版本为 **4**。`MIGRATION_3_4` 做了：
+- 创建 `shopping_lists` 表
+- 创建 `product_list_cross_ref` 关联表
+- 插入默认清单
+- 将现有商品全部关联到默认清单
+
+**重要教训**：如果 `@Entity` 声明了 `indices`，migration 中的 `CREATE TABLE` 必须同时创建同名索引。Room 会在打开数据库时严格校验 schema，索引缺失会抛出 `IllegalStateException: Migration didn't properly handle ...`。`fallbackToDestructiveMigration()` 只在缺少 migration 时触发，不会覆盖写错的 migration。
+
+## 想买清单筛选状态持久化
+
+`WishlistViewModel` 初始化时从 `FilterPreferences`（SharedPreferences）读取筛选状态，并用 `valueOf()` 还原枚举：
+- `WishlistTab`（LISTS / ALL_PRODUCTS）
+- `QuickTag`（ALL / UNLISTED / RECENTLY_EDITED）
+- `PriceRangeFilter`（ALL / UNDER_100 / ...）
+- `ProductStatus`、`Priority`
+
+如果 SharedPreferences 中保存了当前枚举不存在的旧值，`valueOf()` 会抛出 `IllegalArgumentException`。新增枚举或重命名时，需要同步处理默认值或迁移偏好设置键。
 
 ## 测试
 
 单元测试在 `app/src/test/`，使用：
 - JUnit 4 + Coroutines Test
-- MockK（mock Repository）
+- MockK（mock Repository / UseCase）
 - Turbine（测试 Flow）
-
-运行单个测试类：
-```bash
-java -jar gradle/wrapper/gradle-wrapper.jar testDebugUnitTest --tests "com.buylater.ui.wishlist.WishlistViewModelTest"
-```
 
 ViewModel 测试模式：mock Repository → 创建 ViewModel → 用 Turbine 的 `test {}` 收集 StateFlow → 验证发射的值。
 
