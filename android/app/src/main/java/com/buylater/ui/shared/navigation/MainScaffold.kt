@@ -246,7 +246,7 @@ private fun ClaudeBottomBar(navController: NavHostController) {
 
     val animSpec = tween<Float>(AnimationTokens.DurationNormal)
 
-    BoxWithConstraints(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(72.dp)

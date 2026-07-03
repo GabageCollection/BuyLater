@@ -63,7 +63,7 @@ fun ProductDetailScreen(
         label = "topBarElevation",
     )
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             // ===== 顶部栏 =====
             Surface(
