@@ -81,6 +81,9 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
             END
             """.trimIndent()
         )
+
+        // 已有数据 lastActionAt 默认填充为 updatedAt
+        db.execSQL("UPDATE products SET lastActionAt = updatedAt WHERE lastActionAt IS NULL")
     }
 }
 
