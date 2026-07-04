@@ -66,5 +66,8 @@ fun Product.isReadyConditionMet(now: Instant = Instant.now(), festivals: List<Sh
         }
     }
 
+    // COOLING 到期
+    if (status == ProductStatus.COOLING && coolingEndAt != null && !coolingEndAt.isAfter(now)) return true
+
     return false
 }

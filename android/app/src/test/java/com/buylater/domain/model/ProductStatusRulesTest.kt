@@ -257,5 +257,15 @@ class ProductStatusRulesTest {
         assertFalse(createProduct().isReadyConditionMet(now))
     }
 
+    @Test
+    fun `isReadyConditionMet COOLING not expired returns false`() {
+        assertFalse(createProduct(status = ProductStatus.COOLING, coolingEndAt = tomorrow).isReadyConditionMet(now))
+    }
+
+    @Test
+    fun `isReadyConditionMet COOLING expired returns true`() {
+        assertTrue(createProduct(status = ProductStatus.COOLING, coolingEndAt = yesterday).isReadyConditionMet(now))
+    }
+
     // endregion
 }
