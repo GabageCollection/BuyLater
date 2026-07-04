@@ -38,7 +38,7 @@ class HomeViewModelTest {
         festivalRepository = mockk()
 
         every { productRepository.getAllProducts() } returns productsFlow
-        every { festivalRepository.loadPresetFestivals() } returns emptyList()
+        every { festivalRepository.loadPresetFestivalsFlow() } returns flowOf(emptyList())
     }
 
     @After
@@ -49,7 +49,7 @@ class HomeViewModelTest {
     @Test
     fun `初始状态加载商品并计算复盘统计`() = runTest {
         productsFlow.value = listOf(
-            createProduct("p1", "A", status = ProductStatus.PURCHASED, purchasedPrice = 100.0),
+            createProduct("p1", "A", status = ProductStatus.BOUGHT, purchasedPrice = 100.0),
             createProduct("p2", "B", status = ProductStatus.ABANDONED, currentPrice = 50.0),
         )
 
@@ -70,15 +70,15 @@ class HomeViewModelTest {
             title = "降价商品",
             currentPrice = 80.0,
             targetPrice = 100.0,
-            status = ProductStatus.WANT,
+            status = ProductStatus.CAPTURED,
         )
         productsFlow.value = listOf(product)
 
         val viewModel = createViewModel()
         advanceUntilIdle()
 
-        assertEquals(1, viewModel.uiState.value.thisWeekDecisions.size)
-        assertEquals("p1", viewModel.uiState.value.thisWeekDecisions.first().id)
+        assertEquals(1, viewModel.uiState.value.thisWeekDecision.size)
+        assertEquals("p1", viewModel.uiState.value.thisWeekDecision.first().id)
     }
 
     @Test
@@ -95,7 +95,24 @@ class HomeViewModelTest {
         val viewModel = createViewModel()
         advanceUntilIdle()
 
-        assertEquals(1, viewModel.uiState.value.thisWeekDecisions.size)
+        assertEquals(1, viewModel.uiState.value.thisWeekDecision.size)
+    }
+
+    @Test
+    fun `本周待复盘包含冷静期快结束商品`() = runTest {
+        val now = Instant.now()
+        val product = createProduct(
+            id = "p1",
+            title = "冷静期快结束",
+            status = ProductStatus.COOLING,
+            coolingEndAt = now.plus(2, ChronoUnit.DAYS),
+        )
+        productsFlow.value = listOf(product)
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.thisWeekReview.size)
     }
 
     @Test
@@ -104,7 +121,7 @@ class HomeViewModelTest {
         val product = createProduct(
             id = "p1",
             title = "本周提醒",
-            status = ProductStatus.WANT,
+            status = ProductStatus.CAPTURED,
             reminderDate = now.plus(3, ChronoUnit.DAYS),
         )
         productsFlow.value = listOf(product)
@@ -112,38 +129,36 @@ class HomeViewModelTest {
         val viewModel = createViewModel()
         advanceUntilIdle()
 
-        assertEquals(1, viewModel.uiState.value.thisWeekDecisions.size)
+        assertEquals(1, viewModel.uiState.value.thisWeekDecision.size)
     }
 
     @Test
-    fun `已购买和已放弃商品不计入本周决策`() = runTest {
+    fun `已购买和已放弃商品不计入决策和冷静期`() = runTest {
         productsFlow.value = listOf(
-            createProduct("p1", "已购", status = ProductStatus.PURCHASED),
+            createProduct("p1", "已购", status = ProductStatus.BOUGHT),
             createProduct("p2", "已放弃", status = ProductStatus.ABANDONED),
         )
 
         val viewModel = createViewModel()
         advanceUntilIdle()
 
-        assertEquals(0, viewModel.uiState.value.thisWeekDecisions.size)
-        assertEquals(0, viewModel.uiState.value.coolingProducts.size)
+        assertEquals(0, viewModel.uiState.value.thisWeekDecision.size)
+        assertEquals(0, viewModel.uiState.value.thisWeekReview.size)
+        assertEquals(0, viewModel.uiState.value.inCooling.size)
     }
 
     @Test
-    fun `冷静期商品按结束时间排序`() = runTest {
+    fun `冷静期商品出现在冷静期区块`() = runTest {
         val now = Instant.now()
         productsFlow.value = listOf(
-            createProduct("p1", "晚结束", status = ProductStatus.COOLING, coolingEndAt = now.plus(5, ChronoUnit.DAYS)),
-            createProduct("p2", "早结束", status = ProductStatus.COOLING, coolingEndAt = now.plus(1, ChronoUnit.DAYS)),
+            createProduct("p1", "冷静中", status = ProductStatus.COOLING, coolingEndAt = now.plus(5, ChronoUnit.DAYS)),
         )
 
         val viewModel = createViewModel()
         advanceUntilIdle()
 
-        val cooling = viewModel.uiState.value.coolingProducts
-        assertEquals(2, cooling.size)
-        assertEquals("p2", cooling[0].id)
-        assertEquals("p1", cooling[1].id)
+        assertEquals(1, viewModel.uiState.value.inCooling.size)
+        assertEquals("p1", viewModel.uiState.value.inCooling.first().id)
     }
 
     @Test
@@ -155,11 +170,11 @@ class HomeViewModelTest {
             emoji = "🎉",
             color = 0xFFF59E0B,
         )
-        every { festivalRepository.loadPresetFestivals() } returns listOf(festival)
+        every { festivalRepository.loadPresetFestivalsFlow() } returns flowOf(listOf(festival))
 
         productsFlow.value = listOf(
-            createProduct("p1", "双11商品", status = ProductStatus.WANT, festivalId = "double11", currentPrice = 200.0),
-            createProduct("p2", "无节日商品", status = ProductStatus.WANT, currentPrice = 100.0),
+            createProduct("p1", "双11商品", status = ProductStatus.CAPTURED, festivalId = "double11", currentPrice = 200.0),
+            createProduct("p2", "无节日商品", status = ProductStatus.CAPTURED, currentPrice = 100.0),
         )
 
         val viewModel = createViewModel()
@@ -167,7 +182,7 @@ class HomeViewModelTest {
 
         assertEquals(1, viewModel.uiState.value.upcomingFestivals.size)
         assertEquals("double11", viewModel.uiState.value.upcomingFestivals.first().festival.id)
-        assertEquals(1, viewModel.uiState.value.upcomingFestivals.first().productCount)
+        assertEquals(1, viewModel.uiState.value.upcomingFestivals.first().totalCount)
     }
 
     @Test
@@ -191,21 +206,21 @@ class HomeViewModelTest {
 
     @Test
     fun `标记已购买更新商品状态`() = runTest {
-        val product = createProduct("p1", "商品", status = ProductStatus.WANT, currentPrice = 99.0)
+        val product = createProduct("p1", "商品", status = ProductStatus.CAPTURED, currentPrice = 99.0)
         productsFlow.value = listOf(product)
         every { productRepository.getProductById("p1") } returns flowOf(product)
 
         val viewModel = createViewModel()
         advanceUntilIdle()
-        viewModel.markPurchased("p1")
+        viewModel.markAsBought("p1")
         advanceUntilIdle()
 
-        coVerify { productRepository.updateProduct(match { it.status == ProductStatus.PURCHASED }) }
+        coVerify { productRepository.updateProduct(match { it.status == ProductStatus.BOUGHT }) }
     }
 
     @Test
     fun `标记已放弃更新商品状态`() = runTest {
-        val product = createProduct("p1", "商品", status = ProductStatus.WANT)
+        val product = createProduct("p1", "商品", status = ProductStatus.CAPTURED)
         productsFlow.value = listOf(product)
         every { productRepository.getProductById("p1") } returns flowOf(product)
 
@@ -229,7 +244,7 @@ class HomeViewModelTest {
         title: String,
         currentPrice: Double? = null,
         targetPrice: Double? = null,
-        status: ProductStatus = ProductStatus.WANT,
+        status: ProductStatus = ProductStatus.CAPTURED,
         coolingEndAt: Instant? = null,
         reminderDate: Instant? = null,
         festivalId: String? = null,
@@ -257,7 +272,7 @@ class HomeViewModelTest {
         note = null,
         createdAt = Instant.now(),
         updatedAt = Instant.now(),
-        purchasedAt = if (status == ProductStatus.PURCHASED) Instant.now() else null,
+        purchasedAt = if (status == ProductStatus.BOUGHT) Instant.now() else null,
         purchasedPrice = purchasedPrice,
         abandonedReason = if (status == ProductStatus.ABANDONED) "太贵" else null,
     )

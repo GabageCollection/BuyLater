@@ -1,10 +1,5 @@
 package com.buylater.ui.home
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,15 +28,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.core.design.EmptyState
 import com.buylater.core.design.ProductRow
-import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.theme.*
 import com.buylater.core.util.formatPrice
+import com.buylater.domain.model.FestivalSummary
 import com.buylater.domain.model.Product
-import com.buylater.domain.model.UpcomingFestival
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 
 private const val DAYS_IN_WEEK = 7
 
@@ -52,7 +45,7 @@ private val CardCornerRadius = CardCorner
 /**
  * 首页：决策仪表盘
  *
- * 一眼告诉用户“本周需要我做什么决定”，同时保留快速记录入口。
+ * 一眼告诉用户"本周需要我做什么决定"，同时保留快速记录入口。
  */
 @Composable
 fun HomeScreen(
@@ -83,17 +76,34 @@ fun HomeScreen(
             )
         }
 
-        item(key = "this_week") {
-            ThisWeekSection(
-                products = uiState.thisWeekDecisions,
+        item(key = "this_week_decision") {
+            DecisionSection(
+                title = "本周需决策",
+                subtitle = if (uiState.thisWeekDecision.isEmpty()) "没有需要本周决定的事情" else "${uiState.thisWeekDecision.size} 件东西需要你做出决定",
+                accent = if (uiState.thisWeekDecision.isEmpty()) AppStatusDot else AppStatusAttention,
+                products = uiState.thisWeekDecision,
+                onProductClick = onProductClick,
+                onViewAll = onViewAllRecent,
+            )
+        }
+
+        item(key = "this_week_review") {
+            DecisionSection(
+                title = "本周待复盘",
+                subtitle = if (uiState.thisWeekReview.isEmpty()) "没有需要本周复盘的事情" else "${uiState.thisWeekReview.size} 件东西值得再想想",
+                accent = AppStatusDot,
+                products = uiState.thisWeekReview,
                 onProductClick = onProductClick,
                 onViewAll = onViewAllRecent,
             )
         }
 
         item(key = "cooling") {
-            CoolingSection(
-                products = uiState.coolingProducts,
+            DecisionSection(
+                title = "冷静期中",
+                subtitle = if (uiState.inCooling.isEmpty()) "没有东西在冷静期" else "${uiState.inCooling.size} 件东西在冷静，暂不急于决定",
+                accent = AppStatusDot,
+                products = uiState.inCooling,
                 onProductClick = onProductClick,
                 onViewAll = onViewAllRecent,
             )
@@ -110,8 +120,8 @@ fun HomeScreen(
         }
 
         item(key = "recent") {
-            RecentUndecidedSection(
-                products = uiState.recentUndecidedProducts,
+            RecentSection(
+                products = uiState.recent,
                 onProductClick = onProductClick,
                 onViewAll = onViewAllRecent,
             )
@@ -125,7 +135,6 @@ private fun HeroSection(
     onSettingsClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val summary = buildSummary(uiState)
     Box(modifier = modifier.fillMaxWidth()) {
         Text(
             text = "BuyLater",
@@ -145,27 +154,13 @@ private fun HeroSection(
             )
         }
         Text(
-            text = summary,
+            text = uiState.headerTitle,
             style = MaterialTheme.typography.headlineMedium,
             color = AppFg,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = 28.dp),
         )
-    }
-}
-
-private fun buildSummary(uiState: HomeUiState): String {
-    val decisionCount = uiState.thisWeekDecisions.size
-    val coolingCount = uiState.coolingProducts.size
-    val upcomingCount = uiState.upcomingFestivals.size
-
-    return when {
-        decisionCount > 0 -> "本周有 ${decisionCount} 件东西值得再想想"
-        coolingCount > 0 -> "有 ${coolingCount} 件东西正在冷静中"
-        upcomingCount > 0 -> "${upcomingCount} 个购物节快到了"
-        uiState.totalCount > 0 -> "暂时没有紧迫的决策，保持关注就好"
-        else -> "有什么想买但暂时没买的东西？"
     }
 }
 
@@ -283,42 +278,6 @@ private fun QuickRecordButton(
 }
 
 @Composable
-private fun ThisWeekSection(
-    products: List<Product>,
-    onProductClick: (String) -> Unit,
-    onViewAll: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    DecisionSection(
-        modifier = modifier,
-        title = "本周需决策",
-        subtitle = if (products.isEmpty()) "没有需要本周决定的事情" else "${products.size} 件东西需要你关注",
-        accent = if (products.isEmpty()) AppStatusDot else AppStatusAttention,
-        products = products,
-        onProductClick = onProductClick,
-        onViewAll = onViewAll,
-    )
-}
-
-@Composable
-private fun CoolingSection(
-    products: List<Product>,
-    onProductClick: (String) -> Unit,
-    onViewAll: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    DecisionSection(
-        modifier = modifier,
-        title = "冷静期中",
-        subtitle = if (products.isEmpty()) "没有东西在冷静期" else "${products.size} 件东西在冷静，暂不急于决定",
-        accent = AppStatusDot,
-        products = products,
-        onProductClick = onProductClick,
-        onViewAll = onViewAll,
-    )
-}
-
-@Composable
 private fun DecisionSection(
     title: String,
     subtitle: String,
@@ -399,7 +358,7 @@ private fun ViewAllChip(onClick: () -> Unit) {
 
 @Composable
 private fun UpcomingFestivalsSection(
-    festivals: List<UpcomingFestival>,
+    festivals: List<FestivalSummary>,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -427,11 +386,12 @@ private fun UpcomingFestivalsSection(
 }
 
 @Composable
-private fun FestivalCard(festival: UpcomingFestival, modifier: Modifier = Modifier) {
-    val daysLabel = when (festival.daysUntil) {
+private fun FestivalCard(festival: FestivalSummary, modifier: Modifier = Modifier) {
+    val daysUntil = com.buylater.domain.model.getDaysUntil(festival.festival.date)
+    val daysLabel = when (daysUntil) {
         0 -> "今天"
         1 -> "明天"
-        else -> "还有 ${festival.daysUntil} 天"
+        else -> "还有 ${daysUntil} 天"
     }
 
     Row(
@@ -460,7 +420,7 @@ private fun FestivalCard(festival: UpcomingFestival, modifier: Modifier = Modifi
                 color = AppFg,
             )
             Text(
-                text = "${festival.productCount} 件商品 · 目标 ¥${formatPrice(festival.targetTotal)}",
+                text = "${festival.totalCount} 件商品 · 目标 ¥${formatPrice(festival.products.sumOf { it.targetPrice ?: it.currentPrice ?: 0.0 })}",
                 fontSize = 12.sp,
                 color = AppFgMuted,
             )
@@ -520,7 +480,7 @@ private fun ReviewStat(label: String, value: String, subtext: String, modifier: 
 }
 
 @Composable
-private fun RecentUndecidedSection(
+private fun RecentSection(
     products: List<Product>,
     onProductClick: (String) -> Unit,
     onViewAll: () -> Unit,
@@ -535,7 +495,7 @@ private fun RecentUndecidedSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "最近犹豫的",
+                text = "最近记录的",
                 style = MaterialTheme.typography.titleMedium,
                 color = AppFg,
             )
@@ -547,7 +507,7 @@ private fun RecentUndecidedSection(
         if (products.isEmpty()) {
             EmptyState(
                 icon = "🤔",
-                message = "最近有犹豫要不要买的东西吗？\n先在这里记下来，等合适的时候再决定。",
+                message = "最近有想买的东西吗？\n先在这里记下来，等合适的时候再决定。",
             )
         } else {
             Column {

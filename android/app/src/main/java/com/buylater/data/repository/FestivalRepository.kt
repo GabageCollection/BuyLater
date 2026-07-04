@@ -7,6 +7,9 @@ import com.buylater.domain.model.ShoppingFestival
 import javax.inject.Inject
 import javax.inject.Singleton
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+
 /**
  * 购物节数据仓库：负责从 SharedPreferences 加载内置 + 自定义购物节列表。
  */
@@ -16,6 +19,11 @@ interface FestivalRepository {
      * 如果用户为某购物节设置了自定义日期，使用自定义日期。
      */
     fun loadPresetFestivals(): List<ShoppingFestival>
+
+    /**
+     * 以 Flow 形式加载购物节列表，便于在 ViewModel 中组合。
+     */
+    fun loadPresetFestivalsFlow(): Flow<List<ShoppingFestival>>
 
     /**
      * 添加自定义购物节。
@@ -32,6 +40,10 @@ class FestivalRepositoryImpl @Inject constructor(
         val builtIn = PRESET_FESTIVALS.map { it.withCustomDate() }
         val custom = festivalDateStore.getCustomFestivals().map { it.withCustomDate() }
         return builtIn + custom
+    }
+
+    override fun loadPresetFestivalsFlow(): Flow<List<ShoppingFestival>> = flow {
+        emit(loadPresetFestivals())
     }
 
     override fun addCustomFestival(entry: CustomFestivalEntry) {

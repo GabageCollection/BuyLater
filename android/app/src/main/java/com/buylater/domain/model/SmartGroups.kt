@@ -21,7 +21,11 @@ enum class SmartGroup(val title: String, val description: String) {
  * 根据商品当前状态返回其所属的智能分组集合。
  * 一个商品可能同时属于多个分组。
  */
-fun getSmartGroups(product: Product, now: Instant = Instant.now()): Set<SmartGroup> {
+fun getSmartGroups(
+    product: Product,
+    now: Instant = Instant.now(),
+    festivals: List<ShoppingFestival> = PRESET_FESTIVALS
+): Set<SmartGroup> {
     val groups = mutableSetOf<SmartGroup>()
     val effectiveStatus = getProductStatus(product, now)
 
@@ -30,16 +34,29 @@ fun getSmartGroups(product: Product, now: Instant = Instant.now()): Set<SmartGro
         groups.add(SmartGroup.IN_COOLING)
     }
 
-    // 2. THIS_WEEK_REVIEW: REVIEW_DUE 或 COOLING 且 coolingEndAt 在未来7天内
+    // 3. THIS_WEEK_DECISION: 本周需要做出决定：
+    //    - 有效状态为 REVIEW_DUE 或 READY_TO_BUY
+    //    - COOLING 且冷静期在7天内结束
+    //    - 提醒日期在7天内
+    //    - 目标价已达成
+    //    - 关联购物节在7天内
+    if (effectiveStatus == ProductStatus.REVIEW_DUE ||
+        effectiveStatus == ProductStatus.READY_TO_BUY ||
+        (product.status == ProductStatus.COOLING && product.coolingEndAt != null && isWithinDays(product.coolingEndAt, now, 7)) ||
+        (product.reminderDate != null && isWithinDays(product.reminderDate, now, 7)) ||
+        product.isPriceReached ||
+        (product.festivalId != null && festivals.any { festival -> festival.id == product.festivalId && getDaysUntil(festival.date) in 0..7 })
+    ) {
+        groups.add(SmartGroup.THIS_WEEK_DECISION)
+    }
+
+    // 4. THIS_WEEK_REVIEW: 本周值得再想想：
+    //    - REVIEW_DUE 状态
+    //    - COOLING 且冷静期在7天内结束
     if (effectiveStatus == ProductStatus.REVIEW_DUE ||
         (product.status == ProductStatus.COOLING && product.coolingEndAt != null && isWithinDays(product.coolingEndAt, now, 7))
     ) {
         groups.add(SmartGroup.THIS_WEEK_REVIEW)
-    }
-
-    // 3. THIS_WEEK_DECISION: REVIEW_DUE 或 READY_TO_BUY
-    if (effectiveStatus == ProductStatus.REVIEW_DUE || effectiveStatus == ProductStatus.READY_TO_BUY) {
-        groups.add(SmartGroup.THIS_WEEK_DECISION)
     }
 
     // 4. RECENT: 非终态且 updatedAt 在最近7天内（含今天）
