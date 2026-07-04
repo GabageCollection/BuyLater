@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.buylater.data.repository.ProductRepository
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
+import com.buylater.domain.model.ProductAction
 import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.ShoppingList
 import io.mockk.*
@@ -85,25 +86,25 @@ class ProductDetailViewModelTest {
 
     @Test
     fun `标记已购买更新状态`() = runTest {
-        val product = createProduct("p1", "测试商品", status = ProductStatus.WANT, currentPrice = 99.0)
+        val product = createProduct("p1", "测试商品", status = ProductStatus.CAPTURED, currentPrice = 99.0)
         productFlow.value = product
 
         val viewModel = createViewModel()
         viewModel.loadProduct("p1")
         advanceUntilIdle()
-        viewModel.markPurchased(null)
+        viewModel.markAsBought(null)
         advanceUntilIdle()
 
         coVerify {
             productRepository.updateProduct(match {
-                it.status == ProductStatus.PURCHASED && it.purchasedPrice == 99.0
+                it.status == ProductStatus.BOUGHT && it.purchasedPrice == 99.0
             })
         }
     }
 
     @Test
     fun `标记已放弃并记录原因`() = runTest {
-        val product = createProduct("p1", "测试商品", status = ProductStatus.WANT)
+        val product = createProduct("p1", "测试商品", status = ProductStatus.CAPTURED)
         productFlow.value = product
 
         val viewModel = createViewModel()
@@ -120,19 +121,22 @@ class ProductDetailViewModelTest {
     }
 
     @Test
-    fun `重新想买恢复为想买状态`() = runTest {
-        val product = createProduct("p1", "测试商品", status = ProductStatus.PURCHASED)
+    fun `重新想买恢复为已记录状态`() = runTest {
+        val product = createProduct("p1", "测试商品", status = ProductStatus.BOUGHT)
         productFlow.value = product
 
         val viewModel = createViewModel()
         viewModel.loadProduct("p1")
         advanceUntilIdle()
-        viewModel.wantAgain()
+        viewModel.reCapture()
         advanceUntilIdle()
 
         coVerify {
             productRepository.updateProduct(match {
-                it.status == ProductStatus.WANT && it.purchasedAt == null && it.purchasedPrice == null
+                it.status == ProductStatus.CAPTURED &&
+                    it.purchasedAt == null &&
+                    it.purchasedPrice == null &&
+                    it.abandonedReason == null
             })
         }
     }
@@ -157,13 +161,13 @@ class ProductDetailViewModelTest {
 
     @Test
     fun `再冷静7天设置冷静期`() = runTest {
-        val product = createProduct("p1", "测试商品", status = ProductStatus.WANT)
+        val product = createProduct("p1", "测试商品", status = ProductStatus.CAPTURED)
         productFlow.value = product
 
         val viewModel = createViewModel()
         viewModel.loadProduct("p1")
         advanceUntilIdle()
-        viewModel.reCool(7)
+        viewModel.coolAgain(7)
         advanceUntilIdle()
 
         coVerify {
@@ -174,7 +178,7 @@ class ProductDetailViewModelTest {
     }
 
     @Test
-    fun `继续等待清除冷静期`() = runTest {
+    fun `继续等待回到已记录并清空条件`() = runTest {
         val now = Instant.now()
         val product = createProduct(
             "p1", "测试商品",
@@ -192,13 +196,73 @@ class ProductDetailViewModelTest {
 
         coVerify {
             productRepository.updateProduct(match {
-                it.status == ProductStatus.WANT && it.coolingStartAt == null && it.coolingEndAt == null
+                it.status == ProductStatus.CAPTURED &&
+                    it.coolingStartAt == null &&
+                    it.coolingEndAt == null
             })
         }
     }
 
     @Test
-    fun `设置目标购物节`() = runTest {
+    fun `跳过冷静期进入待复盘`() = runTest {
+        val now = Instant.now()
+        val product = createProduct(
+            "p1", "测试商品",
+            status = ProductStatus.COOLING,
+            coolingStartAt = now,
+            coolingEndAt = now.plusSeconds(7 * 24 * 60 * 60L),
+        )
+        productFlow.value = product
+
+        val viewModel = createViewModel()
+        viewModel.loadProduct("p1")
+        advanceUntilIdle()
+        viewModel.skipCooling()
+        advanceUntilIdle()
+
+        coVerify {
+            productRepository.updateProduct(match {
+                it.status == ProductStatus.REVIEW_DUE &&
+                    it.coolingStartAt == null &&
+                    it.coolingEndAt == null
+            })
+        }
+    }
+
+    @Test
+    fun `等降价切换到等待降价状态`() = runTest {
+        val product = createProduct("p1", "测试商品", status = ProductStatus.REVIEW_DUE)
+        productFlow.value = product
+
+        val viewModel = createViewModel()
+        viewModel.loadProduct("p1")
+        advanceUntilIdle()
+        viewModel.waitForPrice()
+        advanceUntilIdle()
+
+        coVerify {
+            productRepository.updateProduct(match { it.status == ProductStatus.WAITING_PRICE })
+        }
+    }
+
+    @Test
+    fun `等购物节切换到等待购物节状态`() = runTest {
+        val product = createProduct("p1", "测试商品", status = ProductStatus.REVIEW_DUE)
+        productFlow.value = product
+
+        val viewModel = createViewModel()
+        viewModel.loadProduct("p1")
+        advanceUntilIdle()
+        viewModel.waitForFestival()
+        advanceUntilIdle()
+
+        coVerify {
+            productRepository.updateProduct(match { it.status == ProductStatus.WAITING_FESTIVAL })
+        }
+    }
+
+    @Test
+    fun `设置目标购物节同时切换状态`() = runTest {
         val product = createProduct("p1", "测试商品")
         productFlow.value = product
 
@@ -210,9 +274,40 @@ class ProductDetailViewModelTest {
 
         coVerify {
             productRepository.updateProduct(match {
-                it.festivalId == "double11"
+                it.festivalId == "double11" && it.status == ProductStatus.WAITING_FESTIVAL
             })
         }
+    }
+
+    @Test
+    fun `executeAction 根据操作分发`() = runTest {
+        val product = createProduct("p1", "测试商品", status = ProductStatus.COOLING)
+        productFlow.value = product
+
+        val viewModel = createViewModel()
+        viewModel.loadProduct("p1")
+        advanceUntilIdle()
+
+        viewModel.executeAction(ProductAction.SkipCooling)
+        advanceUntilIdle()
+
+        coVerify {
+            productRepository.updateProduct(match { it.status == ProductStatus.REVIEW_DUE })
+        }
+    }
+
+    @Test
+    fun `可用操作列表根据商品状态生成`() = runTest {
+        val product = createProduct("p1", "测试商品", status = ProductStatus.COOLING)
+        productFlow.value = product
+
+        val viewModel = createViewModel()
+        viewModel.loadProduct("p1")
+        advanceUntilIdle()
+
+        val actions = viewModel.availableActions
+        assertTrue(actions.isNotEmpty())
+        assertEquals(ProductAction.ContinueWaiting, actions.first().action)
     }
 
     private fun createViewModel(): ProductDetailViewModel {
@@ -222,7 +317,7 @@ class ProductDetailViewModelTest {
     private fun createProduct(
         id: String,
         title: String,
-        status: ProductStatus = ProductStatus.WANT,
+        status: ProductStatus = ProductStatus.CAPTURED,
         currentPrice: Double? = null,
         coolingStartAt: Instant? = null,
         coolingEndAt: Instant? = null,
@@ -249,8 +344,8 @@ class ProductDetailViewModelTest {
         note = null,
         createdAt = Instant.now(),
         updatedAt = Instant.now(),
-        purchasedAt = if (status == ProductStatus.PURCHASED) Instant.now() else null,
-        purchasedPrice = if (status == ProductStatus.PURCHASED) currentPrice else null,
+        purchasedAt = if (status == ProductStatus.BOUGHT) Instant.now() else null,
+        purchasedPrice = if (status == ProductStatus.BOUGHT) currentPrice else null,
         abandonedReason = if (status == ProductStatus.ABANDONED) "原因" else null,
     )
 }

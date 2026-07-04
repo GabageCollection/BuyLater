@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,10 +35,13 @@ import androidx.compose.ui.graphics.Color
 import com.buylater.core.theme.*
 import com.buylater.core.util.*
 import com.buylater.domain.model.PRESET_FESTIVALS
-import com.buylater.domain.model.Product
 import com.buylater.domain.model.Priority
+import com.buylater.domain.model.Product
+import com.buylater.domain.model.ProductAction
+import com.buylater.domain.model.ProductActionItem
 import com.buylater.domain.model.ProductCategory
 import com.buylater.domain.model.ProductStatus
+import com.buylater.domain.model.getAvailableActions
 import com.buylater.ui.detail.components.CoolingBadge
 import com.buylater.ui.detail.components.ProductDetailSkeleton
 import com.buylater.ui.wishlist.parseColorHex
@@ -62,6 +66,9 @@ fun ProductDetailScreen(
         animationSpec = AnimationTokens.tweenFast(),
         label = "topBarElevation",
     )
+
+    val product = uiState.product
+    val actions = remember(product) { product?.let { getAvailableActions(it) } ?: emptyList() }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -137,9 +144,7 @@ fun ProductDetailScreen(
                         .fillMaxSize()
                         .weight(1f),
                 )
-            } else if (uiState.product != null) {
-                val product = uiState.product!!
-
+            } else if (product != null) {
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -309,7 +314,7 @@ fun ProductDetailScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 InfoRow("创建时间", formatDate(product.createdAt))
                                 InfoRow("最后修改", relativeTime(product.updatedAt))
-                                if (product.status == ProductStatus.PURCHASED && product.purchasedAt != null) {
+                                if (product.status == ProductStatus.BOUGHT && product.purchasedAt != null) {
                                     InfoRow("购买时间", formatDate(product.purchasedAt))
                                     InfoRow("实际购买价", formatPrice(product.purchasedPrice))
                                 }
@@ -323,141 +328,11 @@ fun ProductDetailScreen(
                     }
                 }
 
-                // ===== 底部操作栏 =====
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shadowElevation = 0.dp,
-                    color = AppCardBg,
-                    tonalElevation = 0.dp,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(AppCardBg)
-                            .border(
-                                width = 1.dp,
-                                color = AppBorder,
-                                shape = RoundedCornerShape(
-                                    topStart = 20.dp,
-                                    topEnd = 20.dp,
-                                ),
-                            )
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        val canAct = product.status !in listOf(
-                            ProductStatus.PURCHASED,
-                            ProductStatus.ABANDONED,
-                        )
-
-                        if (canAct) {
-                            // 主要操作：购买 + 放弃
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Button(
-                                    onClick = { viewModel.markPurchased(null) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(50.dp),
-                                    shape = RoundedCornerShape(18.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = AppFg,
-                                        contentColor = AppCardBg,
-                                    ),
-                                ) {
-                                    Text(
-                                        "标记已购买",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = AppCardBg,
-                                    )
-                                }
-                                OutlinedButton(
-                                    onClick = viewModel::toggleAbandonDialog,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(50.dp),
-                                    shape = RoundedCornerShape(18.dp),
-                                    border = BorderStroke(
-                                        1.dp, AppBorder,
-                                    ),
-                                ) {
-                                    Text(
-                                        "标记已放弃",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = AppFgSecondary,
-                                    )
-                                }
-                            }
-
-                            // 次要操作：再次冷静 + 继续等待 + 设置购物节
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                OutlinedButton(
-                                    onClick = { viewModel.reCool(7) },
-                                    modifier = Modifier.weight(1f).height(42.dp),
-                                    shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(1.dp, AppBorder),
-                                    contentPadding = PaddingValues(horizontal = 12.dp),
-                                ) {
-                                    Text("再冷静 7 天", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = AppFgSecondary)
-                                }
-                                OutlinedButton(
-                                    onClick = viewModel::continueWaiting,
-                                    modifier = Modifier.weight(1f).height(42.dp),
-                                    shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(1.dp, AppBorder),
-                                    contentPadding = PaddingValues(horizontal = 12.dp),
-                                ) {
-                                    Text("继续等待", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = AppFgSecondary)
-                                }
-                                Box(modifier = Modifier.weight(1f)) {
-                                    FestivalDropdownMenu(
-                                        onFestivalSelected = viewModel::setTargetFestival,
-                                    )
-                                }
-                            }
-                        } else {
-                            // 对已购/已放弃商品
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                OutlinedButton(
-                                    onClick = viewModel::wantAgain,
-                                    modifier = Modifier.weight(1f).height(50.dp),
-                                    shape = RoundedCornerShape(18.dp),
-                                    border = BorderStroke(1.dp, AppAccent),
-                                ) {
-                                    Text(
-                                        "重新想买",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = AppAccentStrong,
-                                    )
-                                }
-                                OutlinedButton(
-                                    onClick = viewModel::toggleDeleteConfirm,
-                                    modifier = Modifier.weight(1f).height(50.dp),
-                                    shape = RoundedCornerShape(18.dp),
-                                    border = BorderStroke(1.dp, AppBorder),
-                                ) {
-                                    Text(
-                                        "删除商品",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = AppFgSecondary,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                // ===== 底部动态操作栏 =====
+                DetailActionBar(
+                    actions = actions,
+                    onAction = viewModel::executeAction,
+                )
             }
         }
     }
@@ -517,11 +392,93 @@ fun ProductDetailScreen(
     }
 }
 
+// ===== 底部动态操作栏 =====
+@Composable
+private fun DetailActionBar(
+    actions: List<ProductActionItem>,
+    onAction: (ProductAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val primaryAction = actions.firstOrNull { it.isPrimary }?.action
+    val secondaryActions = actions.filter { !it.isPrimary }.map { it.action }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shadowElevation = 0.dp,
+        color = AppCardBg,
+        tonalElevation = 0.dp,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(AppCardBg)
+                .border(
+                    width = 1.dp,
+                    color = AppBorder,
+                    shape = RoundedCornerShape(
+                        topStart = 20.dp,
+                        topEnd = 20.dp,
+                    ),
+                )
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // 主按钮
+            if (primaryAction != null) {
+                Button(
+                    onClick = { onAction(primaryAction) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AppFg,
+                        contentColor = AppCardBg,
+                    ),
+                ) {
+                    Text(
+                        primaryAction.label,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = AppCardBg,
+                    )
+                }
+            }
+
+            // 次按钮：横向滚动，避免过多时换行导致高度过大
+            if (secondaryActions.isNotEmpty()) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    items(secondaryActions.size) { index ->
+                        val action = secondaryActions[index]
+                        OutlinedButton(
+                            onClick = { onAction(action) },
+                            modifier = Modifier.height(42.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, AppBorder),
+                            contentPadding = PaddingValues(horizontal = 14.dp),
+                        ) {
+                            Text(
+                                action.label,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = AppFgSecondary,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ===== 决策总结卡片：现在该不该买？ =====
 @Composable
 private fun DecisionSummaryCard(product: Product, modifier: Modifier = Modifier) {
     val (emoji, title, subtitle, accent) = when {
-        product.status == ProductStatus.PURCHASED ->
+        product.status == ProductStatus.BOUGHT ->
             Quad("✅", "已购买", "这件商品已经购买完成", AppFg)
         product.status == ProductStatus.ABANDONED ->
             Quad("🗑️", "已放弃", product.abandonedReason ?: "已经决定不买", AppFgMuted)
@@ -568,47 +525,6 @@ private fun DecisionSummaryCard(product: Product, modifier: Modifier = Modifier)
                         lineHeight = 18.sp,
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FestivalDropdownMenu(
-    onFestivalSelected: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    Box(modifier = modifier) {
-        OutlinedButton(
-            onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth().height(42.dp),
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, AppBorder),
-            contentPadding = PaddingValues(horizontal = 12.dp),
-        ) {
-            Text("等购物节", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = AppFgSecondary)
-        }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            PRESET_FESTIVALS.take(6).forEach { festival ->
-                DropdownMenuItem(
-                    text = {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(festival.emoji, fontSize = 16.sp)
-                            Text(festival.name, fontSize = 14.sp)
-                        }
-                    },
-                    onClick = {
-                        onFestivalSelected(festival.id)
-                        expanded = false
-                    },
-                )
             }
         }
     }
