@@ -22,12 +22,12 @@ class FilterPreferences(context: Context) {
     fun saveActiveStatus(status: String?) = prefs.edit {
         if (status != null) putString(KEY_ACTIVE_STATUS, status) else remove(KEY_ACTIVE_STATUS)
     }
-    fun getActiveStatus(): String? = prefs.getString(KEY_ACTIVE_STATUS, null)
+    fun getActiveStatus(): String? = prefs.getString(KEY_ACTIVE_STATUS, null)?.let { migrateStatusId(it) }
 
     fun saveActivePriority(priority: String?) = prefs.edit {
         if (priority != null) putString(KEY_ACTIVE_PRIORITY, priority) else remove(KEY_ACTIVE_PRIORITY)
     }
-    fun getActivePriority(): String? = prefs.getString(KEY_ACTIVE_PRIORITY, null)
+    fun getActivePriority(): String? = prefs.getString(KEY_ACTIVE_PRIORITY, null)?.let { migratePriorityId(it) }
 
     fun saveActivePriceRange(range: String) = prefs.edit { putString(KEY_ACTIVE_PRICE_RANGE, range) }
     fun getActivePriceRange(): String = prefs.getString(KEY_ACTIVE_PRICE_RANGE, "ALL") ?: "ALL"
@@ -46,5 +46,21 @@ class FilterPreferences(context: Context) {
         private const val KEY_ACTIVE_PRIORITY = "active_priority"
         private const val KEY_ACTIVE_PRICE_RANGE = "active_price_range"
         private const val KEY_ACTIVE_FESTIVAL = "active_festival"
+
+        /**
+         * 兼容旧版状态 id：want/purchased/pending 等映射到新 id。
+         */
+        private fun migrateStatusId(id: String): String = when (id) {
+            "want" -> "captured"
+            "pending" -> "review_due"
+            "pending_decision" -> "review_due"
+            "purchased" -> "bought"
+            else -> id
+        }
+
+        /**
+         * 兼容旧版优先级 id（如有变化）。
+         */
+        private fun migratePriorityId(id: String): String = id
     }
 }

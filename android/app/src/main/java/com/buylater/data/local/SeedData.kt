@@ -14,7 +14,7 @@ private val json = Json { ignoreUnknownKeys = true }
 
 val SAMPLE_PRODUCTS = listOf(
     ProductEntity(
-        id = "p001", title = "塞尔达传说：王国之泪", reason = null, categoryId = "game-cart", status = "want",
+        id = "p001", title = "塞尔达传说：王国之泪", reason = null, categoryId = "game-cart", status = "captured",
         priority = "must", purchaseStrategy = json.encodeToString(listOf("wait_festival")),
         currentPrice = 320.0, targetPrice = 280.0,
         tags = json.encodeToString(listOf("实体卡带", "Switch")),
@@ -26,7 +26,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p002", title = "Steam Deck OLED 512GB", reason = null, categoryId = "game-console", status = "want",
+        id = "p002", title = "Steam Deck OLED 512GB", reason = null, categoryId = "game-console", status = "captured",
         priority = "must", purchaseStrategy = json.encodeToString(listOf("wait_price", "wait_festival")),
         currentPrice = 4200.0, targetPrice = 3800.0,
         tags = json.encodeToString(listOf("新品发售", "Steam")),
@@ -50,7 +50,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p004", title = "AirPods Pro 第三代", reason = null, categoryId = "digital", status = "want",
+        id = "p004", title = "AirPods Pro 第三代", reason = null, categoryId = "digital", status = "captured",
         priority = "must", purchaseStrategy = json.encodeToString(listOf("wait_festival")),
         currentPrice = 1899.0, targetPrice = 1600.0,
         tags = json.encodeToString(listOf("新品发售")),
@@ -62,7 +62,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p005", title = "空洞骑士：丝之歌", reason = null, categoryId = "digital-game", status = "want",
+        id = "p005", title = "空洞骑士：丝之歌", reason = null, categoryId = "digital-game", status = "captured",
         priority = "optional", purchaseStrategy = json.encodeToString(listOf("wait_festival")),
         currentPrice = 168.0, targetPrice = 100.0,
         tags = json.encodeToString(listOf("数字版", "Steam")),
@@ -74,7 +74,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p006", title = "Keychron K8 Pro 机械键盘", reason = null, categoryId = "peripheral", status = "want",
+        id = "p006", title = "Keychron K8 Pro 机械键盘", reason = null, categoryId = "peripheral", status = "captured",
         priority = "must", purchaseStrategy = json.encodeToString(listOf("wait_festival")),
         currentPrice = 598.0, targetPrice = 550.0,
         tags = json.encodeToString(listOf("新品发售")),
@@ -86,7 +86,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p007", title = "宝可梦 朱", reason = null, categoryId = "game-cart", status = "want",
+        id = "p007", title = "宝可梦 朱", reason = null, categoryId = "game-cart", status = "captured",
         priority = "casual", purchaseStrategy = json.encodeToString(emptyList<String>()),
         currentPrice = 280.0, targetPrice = null,
         tags = json.encodeToString(listOf("实体卡带", "Switch")),
@@ -98,7 +98,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p008", title = "Nintendo Switch OLED", reason = null, categoryId = "game-console", status = "purchased",
+        id = "p008", title = "Nintendo Switch OLED", reason = null, categoryId = "game-console", status = "bought",
         priority = "must", purchaseStrategy = json.encodeToString(listOf("wait_festival")),
         currentPrice = 2100.0, targetPrice = 1900.0,
         tags = json.encodeToString(listOf("新品发售", "Switch")),
@@ -122,7 +122,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = "桌面空间不足",
     ),
     ProductEntity(
-        id = "p010", title = "初音未来 十周年纪念手办", reason = null, categoryId = "collectible", status = "want",
+        id = "p010", title = "初音未来 十周年纪念手办", reason = null, categoryId = "collectible", status = "captured",
         priority = "optional", purchaseStrategy = json.encodeToString(listOf("wait_festival")),
         currentPrice = 899.0, targetPrice = 700.0,
         tags = json.encodeToString(listOf("限定版")),
@@ -134,7 +134,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p011", title = "花王洗衣液 替换装 3包装", reason = null, categoryId = "daily", status = "want",
+        id = "p011", title = "花王洗衣液 替换装 3包装", reason = null, categoryId = "daily", status = "captured",
         priority = "casual", purchaseStrategy = json.encodeToString(listOf("wait_festival")),
         currentPrice = 45.0, targetPrice = null,
         tags = json.encodeToString(listOf("囤货")),
@@ -146,7 +146,7 @@ val SAMPLE_PRODUCTS = listOf(
         purchasedAt = null, purchasedPrice = null, abandonedReason = null,
     ),
     ProductEntity(
-        id = "p012", title = "进击的巨人 全套漫画", reason = null, categoryId = "collectible", status = "want",
+        id = "p012", title = "进击的巨人 全套漫画", reason = null, categoryId = "collectible", status = "captured",
         priority = "must", purchaseStrategy = json.encodeToString(listOf("wait_festival")),
         currentPrice = 680.0, targetPrice = 550.0,
         tags = json.encodeToString(listOf("新品发售")),
