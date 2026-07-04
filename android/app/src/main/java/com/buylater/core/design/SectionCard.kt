@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -18,7 +17,7 @@ import androidx.compose.ui.unit.sp
 import com.buylater.core.theme.*
 
 /**
- * 通用信息卡片：暖白背景、1px 暖灰边框、18dp 圆角、极淡阴影。
+ * 通用信息卡片：暖白背景、1px 暖灰边框、20dp 圆角、无阴影。
  */
 @Composable
 fun SectionCard(
@@ -32,21 +31,13 @@ fun SectionCard(
             .clip(RoundedCornerShape(CardCorner))
             .border(1.dp, AppBorder, RoundedCornerShape(CardCorner))
             .background(AppCardBg)
-            .shadow(
-                elevation = 1.dp,
-                shape = RoundedCornerShape(CardCorner),
-                ambientColor = AppShadow,
-                spotColor = AppShadow,
-            )
-            .padding(20.dp),
+            .padding(18.dp),
     ) {
         Text(
             title,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
+            style = MaterialTheme.typography.labelMedium,
             color = AppFgMuted,
-            letterSpacing = 0.3.sp,
-            modifier = Modifier.padding(bottom = 14.dp),
+            modifier = Modifier.padding(bottom = 12.dp),
         )
         content()
     }
@@ -65,7 +56,7 @@ fun InfoRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -8,7 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.buylater.core.theme.AppAccent
+import com.buylater.core.theme.AppAccentStrong
 import com.buylater.core.theme.AppCardBg
 import com.buylater.core.theme.AppFg
 import com.buylater.core.theme.AppFgMuted
@@ -25,8 +25,8 @@ fun ReviewStatItem(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = AppFg)
-        Spacer(Modifier.height(4.dp))
+        Text(value, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = AppFg)
+        Spacer(Modifier.height(3.dp))
         Text(label, fontSize = 12.sp, color = AppFgMuted)
         Spacer(Modifier.height(2.dp))
         Text(subtext, fontSize = 11.sp, color = AppFgSecondary)

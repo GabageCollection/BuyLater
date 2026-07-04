@@ -6,13 +6,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
@@ -20,15 +18,12 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.theme.*
 import com.buylater.core.util.formatPrice
 import com.buylater.core.util.getCategoryEmoji
-import com.buylater.domain.model.PRESET_FESTIVALS
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductCategory
 import com.buylater.domain.model.ProductStatus
-import com.buylater.domain.model.getDaysUntil
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -40,7 +35,7 @@ private val CardSpacing = 12.dp
 private val CardPadding = 16.dp
 
 /**
- * 轻量商品卡片：暖白背景、1px 暖灰边框、18dp 圆角、标题突出、副文案合并为一行弱文字。
+ * 轻量商品卡片：暖白背景、1px 暖灰边框、20dp 圆角、标题突出、副文案合并为一行弱文字。
  */
 @Composable
 fun ProductRow(
@@ -51,7 +46,10 @@ fun ProductRow(
 ) {
     Column(
         modifier = modifier.animateContentSize(
-            animationSpec = AnimationTokens.tweenEmphasized(),
+            animationSpec = androidx.compose.animation.core.tween(
+                durationMillis = com.buylater.core.design.animation.AnimationTokens.DurationSlow,
+                easing = com.buylater.core.design.animation.AnimationTokens.EaseOut,
+            ),
         ),
     ) {
         Row(
@@ -60,12 +58,6 @@ fun ProductRow(
                 .clip(RoundedCornerShape(CardCornerRadius))
                 .border(1.dp, AppBorder, RoundedCornerShape(CardCornerRadius))
                 .background(AppCardBg)
-                .shadow(
-                    elevation = 1.dp,
-                    shape = RoundedCornerShape(CardCornerRadius),
-                    ambientColor = AppShadow,
-                    spotColor = AppShadow,
-                )
                 .clickable(onClick = onClick)
                 .semantics { role = Role.Button }
                 .padding(CardPadding),
@@ -83,7 +75,7 @@ fun ProductRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = buildProductMeta(product),
                     fontSize = 13.sp,
@@ -128,16 +120,16 @@ private fun StatusDotWithIcon(status: ProductStatus, categoryId: String) {
     }
 
     Box(
-        modifier = Modifier.size(40.dp),
+        modifier = Modifier.size(46.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .background(AppSubtleBg, RoundedCornerShape(10.dp)),
+                .size(46.dp)
+                .background(AppSubtleBg, RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(getCategoryEmoji(categoryId), fontSize = 20.sp)
+            Text(getCategoryEmoji(categoryId), fontSize = 22.sp)
         }
         Box(
             modifier = Modifier

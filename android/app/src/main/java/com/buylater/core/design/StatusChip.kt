@@ -10,9 +10,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.buylater.core.theme.AppAccent
-import com.buylater.core.theme.AppCardBg
-import com.buylater.core.theme.AppFgMuted
+import com.buylater.core.theme.*
 import com.buylater.domain.model.ProductStatus
 
 /**
@@ -27,13 +25,13 @@ fun StatusChip(
     if (attention) {
         Text(
             text = status.displayName,
-            color = AppAccent,
+            color = AppAccentStrong,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             modifier = modifier
                 .clip(RoundedCornerShape(50))
-                .background(AppAccent.copy(alpha = 0.1f))
-                .padding(horizontal = 10.dp, vertical = 3.dp),
+                .background(AppAccent.copy(alpha = 0.10f))
+                .padding(horizontal = 10.dp, vertical = 4.dp),
         )
     } else {
         Text(

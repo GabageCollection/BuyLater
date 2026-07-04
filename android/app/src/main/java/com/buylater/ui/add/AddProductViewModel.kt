@@ -61,7 +61,7 @@ data class AddProductUiState(
     val category: ProductCategory = ProductCategory.OTHER,
     val customCategory: String = "",
     val priority: Priority = Priority.OPTIONAL,
-    val coolingDays: Int? = null,
+    val coolingDays: Int? = 7,
     val tags: String = "",
     val seriesName: String = "",
     val selectedListIds: List<String> = listOf("default"),
@@ -199,10 +199,28 @@ class AddProductViewModel @Inject constructor(
                 now.plusSeconds(state.coolingDays * 24L * 60L * 60L)
             } else null
 
-            val actualStatus = if (state.coolingDays != null && state.coolingDays > 0) {
-                ProductStatus.COOLING
-            } else {
-                ProductStatus.WANT
+            val actualStatus = when {
+                state.targetPrice.toDoubleOrNull() != null &&
+                    (state.currentPrice.toDoubleOrNull() == null ||
+                        state.currentPrice.toDoubleOrNull()!! > state.targetPrice.toDoubleOrNull()!!) -> {
+                    ProductStatus.WAITING_PRICE
+                }
+
+                state.targetFestivalId != null -> {
+                    ProductStatus.WAITING_FESTIVAL
+                }
+
+                state.coolingDays != null && state.coolingDays > 0 -> {
+                    ProductStatus.COOLING
+                }
+
+                reminderDateInstant != null -> {
+                    ProductStatus.CAPTURED
+                }
+
+                else -> {
+                    ProductStatus.CAPTURED
+                }
             }
 
             val categoryId = state.customCategory.takeIf { it.isNotBlank() }?.let { "custom_${it.trim()}" }

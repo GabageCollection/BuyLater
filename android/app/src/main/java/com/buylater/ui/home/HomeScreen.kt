@@ -23,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -47,7 +46,7 @@ import java.time.temporal.ChronoUnit
 private const val DAYS_IN_WEEK = 7
 
 private val QuickInputCorner = PillCorner
-private val QuickButtonCorner = 16.dp
+private val QuickButtonCorner = 20.dp
 private val CardCornerRadius = CardCorner
 
 /**
@@ -65,8 +64,8 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LazyColumn(
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 48.dp, bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(28.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 120.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
         modifier = Modifier
             .fillMaxSize()
             .background(AppWarmBg),
@@ -130,7 +129,7 @@ private fun HeroSection(
     Box(modifier = modifier.fillMaxWidth()) {
         Text(
             text = "BuyLater",
-            style = MaterialTheme.typography.displaySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = AppFgMuted,
             modifier = Modifier.align(Alignment.TopCenter),
         )
@@ -151,7 +150,7 @@ private fun HeroSection(
             color = AppFg,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 40.dp),
+                .padding(top = 28.dp),
         )
     }
 }
@@ -162,7 +161,7 @@ private fun buildSummary(uiState: HomeUiState): String {
     val upcomingCount = uiState.upcomingFestivals.size
 
     return when {
-        decisionCount > 0 -> "本周有 ${decisionCount} 件想买的东西等你决定"
+        decisionCount > 0 -> "本周有 ${decisionCount} 件东西值得再想想"
         coolingCount > 0 -> "有 ${coolingCount} 件东西正在冷静中"
         upcomingCount > 0 -> "${upcomingCount} 个购物节快到了"
         uiState.totalCount > 0 -> "暂时没有紧迫的决策，保持关注就好"
@@ -187,17 +186,19 @@ private fun QuickInputCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(60.dp)
                 .clip(RoundedCornerShape(QuickInputCorner))
                 .border(1.dp, AppBorder, RoundedCornerShape(QuickInputCorner))
                 .background(AppCardBg),
+            contentAlignment = Alignment.Center,
         ) {
             TextField(
                 value = value,
                 onValueChange = onValueChange,
                 placeholder = {
                     Text(
-                        "想买个什么？先写下来...",
-                        fontSize = 17.sp,
+                        "想买什么？先写下来…",
+                        fontSize = 16.sp,
                         color = AppFgMuted,
                     )
                 },
@@ -213,12 +214,12 @@ private fun QuickInputCard(
                     errorIndicatorColor = Color.Transparent,
                 ),
                 textStyle = LocalTextStyle.current.copy(
-                    fontSize = 17.sp,
+                    fontSize = 16.sp,
                     color = AppFg,
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                    .padding(horizontal = 20.dp),
             )
         }
 
@@ -261,7 +262,7 @@ private fun QuickRecordButton(
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp),
+            .height(54.dp),
     ) {
         if (isSaving) {
             CircularProgressIndicator(
@@ -273,7 +274,7 @@ private fun QuickRecordButton(
             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = "快速记录",
+                text = "+ 快速记录",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
             )
@@ -331,7 +332,7 @@ private fun DecisionSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 16.dp),
+                .padding(bottom = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -443,7 +444,14 @@ private fun FestivalCard(festival: UpcomingFestival, modifier: Modifier = Modifi
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(festival.festival.emoji, fontSize = 24.sp)
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .background(AppSubtleBg, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(festival.festival.emoji, fontSize = 22.sp)
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = festival.festival.name,
@@ -459,8 +467,8 @@ private fun FestivalCard(festival: UpcomingFestival, modifier: Modifier = Modifi
         }
         Box(
             modifier = Modifier
-                .background(AppSubtleBg, RoundedCornerShape(10.dp))
-                .padding(horizontal = 10.dp, vertical = 4.dp),
+                .background(AppSubtleBg, RoundedCornerShape(12.dp))
+                .padding(horizontal = 10.dp, vertical = 5.dp),
         ) {
             Text(
                 text = daysLabel,
@@ -490,7 +498,7 @@ private fun ReviewStatsSection(
                 .clip(RoundedCornerShape(CardCornerRadius))
                 .border(1.dp, AppBorder, RoundedCornerShape(CardCornerRadius))
                 .background(AppCardBg)
-                .padding(20.dp),
+                .padding(18.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             ReviewStat("已购", stats.purchasedCount.toString(), "暂无冲动购买")
@@ -503,8 +511,8 @@ private fun ReviewStatsSection(
 @Composable
 private fun ReviewStat(label: String, value: String, subtext: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = AppFg)
-        Spacer(Modifier.height(4.dp))
+        Text(value, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = AppFg)
+        Spacer(Modifier.height(3.dp))
         Text(label, fontSize = 12.sp, color = AppFgMuted)
         Spacer(Modifier.height(2.dp))
         Text(subtext, fontSize = 11.sp, color = AppFgSecondary)
@@ -522,7 +530,7 @@ private fun RecentUndecidedSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 16.dp),
+                .padding(bottom = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {

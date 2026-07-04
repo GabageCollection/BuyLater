@@ -76,18 +76,24 @@ fun AddProductSheet(
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = SheetTopCorner, topEnd = SheetTopCorner),
         dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 8.dp)
-                    .width(40.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(StepDotInactive),
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 12.dp)
+                        .width(40.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(StepDotInactive),
+                )
+            }
         },
         containerColor = AppCardBg,
         contentColor = AppFg,
         tonalElevation = 0.dp,
+        scrimColor = AppFg.copy(alpha = 0.28f),
     ) {
         Column(
             modifier = Modifier
@@ -95,7 +101,7 @@ fun AddProductSheet(
                 .fillMaxHeight(0.9f)
                 .background(AppCardBg)
                 .padding(horizontal = 24.dp)
-                .padding(top = 8.dp, bottom = 32.dp),
+                .padding(top = 12.dp, bottom = 32.dp),
         ) {
             StepHeader(
                 currentStep = uiState.currentStep,
@@ -104,7 +110,7 @@ fun AddProductSheet(
                 canGoBack = uiState.currentStep != AddProductStep.NAME,
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
             AnimatedContent(
                 targetState = uiState.currentStep,
@@ -193,7 +199,7 @@ private fun StepHeader(
         Spacer(modifier = Modifier.weight(1f))
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             steps.forEach { step ->
@@ -205,7 +211,7 @@ private fun StepHeader(
                 }
                 Box(
                     modifier = Modifier
-                        .size(if (isCurrent) 10.dp else 8.dp)
+                        .size(if (isCurrent) 8.dp else 7.dp)
                         .clip(RoundedCornerShape(50))
                         .background(dotColor)
                         .clickable(
@@ -231,7 +237,7 @@ private fun StepTitle(title: String, subtitle: String? = null) {
             color = AppFg,
         )
         if (subtitle != null) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
@@ -255,10 +261,12 @@ private fun ClaudeTextField(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = 64.dp)
             .clip(RoundedCornerShape(InputCorner))
             .background(AppCardBg)
             .border(1.dp, AppBorder, RoundedCornerShape(InputCorner))
             .padding(horizontal = 20.dp, vertical = 4.dp),
+        contentAlignment = Alignment.CenterStart,
     ) {
         TextField(
             value = value,
@@ -266,7 +274,7 @@ private fun ClaudeTextField(
             placeholder = {
                 Text(
                     placeholder,
-                    fontSize = 17.sp,
+                    fontSize = 16.sp,
                     color = AppFgMuted,
                 )
             },
@@ -283,9 +291,9 @@ private fun ClaudeTextField(
                 errorIndicatorColor = Color.Transparent,
             ),
             textStyle = LocalTextStyle.current.copy(
-                fontSize = 17.sp,
+                fontSize = 16.sp,
                 color = AppFg,
-                lineHeight = 26.sp,
+                lineHeight = 24.sp,
             ),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -314,7 +322,7 @@ private fun PrimaryButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(56.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(ButtonCorner))
             .background(containerColor)
@@ -352,7 +360,7 @@ private fun StepName(
             subtitle = "先把它放在这里，不用现在决定。",
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
         ClaudeTextField(
             value = name,
@@ -388,7 +396,7 @@ private fun StepReason(
             subtitle = "这能帮你冷静后判断，是真的需要，还是一时冲动。",
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
         ClaudeTextField(
             value = reason,
@@ -432,9 +440,9 @@ private fun StepCondition(
             subtitle = "目标价、购物节或提醒日期，任选一个或都不选。",
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
-        Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "价格",
@@ -512,7 +520,7 @@ private fun StepCondition(
             }
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
         PrimaryButton(
             text = "继续",
@@ -549,7 +557,7 @@ private fun StepOptions(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "商品类型",
@@ -715,7 +723,7 @@ private fun StepOptions(
             }
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
         PrimaryButton(
             text = if (isSaving) "保存中..." else "完成",
@@ -751,7 +759,7 @@ private fun SelectablePill(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         content = content,

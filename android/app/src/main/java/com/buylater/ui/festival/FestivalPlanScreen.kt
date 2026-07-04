@@ -56,8 +56,8 @@ fun FestivalPlanScreen(viewModel: FestivalPlanViewModel = hiltViewModel()) {
         modifier = Modifier
             .fillMaxSize()
             .background(AppWarmBg),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 48.dp, bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(28.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 120.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item(key = "title") {
             Column {
@@ -69,7 +69,7 @@ fun FestivalPlanScreen(viewModel: FestivalPlanViewModel = hiltViewModel()) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     "购物节时间线与决策复盘",
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = AppFgMuted,
                 )
             }
@@ -123,7 +123,7 @@ fun FestivalPlanScreen(viewModel: FestivalPlanViewModel = hiltViewModel()) {
             OutlinedButton(
                 onClick = { showAddDialog = true },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = AppFgSecondary,
                 ),
@@ -154,7 +154,7 @@ private fun ReviewStatsCard(stats: ReviewStats, modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(CardCornerRadius))
             .border(1.dp, AppBorder, RoundedCornerShape(CardCornerRadius))
             .background(AppCardBg)
-            .padding(20.dp),
+            .padding(18.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         ReviewStatItem("已购", stats.purchasedCount.toString(), "暂无冲动购买", Modifier.weight(1f))
@@ -236,7 +236,14 @@ private fun FestivalGroupCard(group: FestivalGroup, modifier: Modifier = Modifie
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(group.festival.emoji, fontSize = 28.sp)
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(AppSubtleBg, RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(group.festival.emoji, fontSize = 22.sp)
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     group.festival.name,
@@ -252,8 +259,8 @@ private fun FestivalGroupCard(group: FestivalGroup, modifier: Modifier = Modifie
             }
             Box(
                 modifier = Modifier
-                    .background(AppSubtleBg, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .background(AppSubtleBg, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
                 Text(
                     daysLabel,
@@ -282,7 +289,7 @@ private fun FestivalGroupCard(group: FestivalGroup, modifier: Modifier = Modifie
             enter = expandVertically(AnimationTokens.tweenEmphasized()) + fadeIn(AnimationTokens.fadeIn()),
             exit = shrinkVertically(AnimationTokens.tweenStandard()) + fadeOut(AnimationTokens.tweenStandard()),
         ) {
-            Column(modifier = Modifier.padding(top = 16.dp)) {
+            Column(modifier = Modifier.padding(top = 14.dp)) {
                 if (group.stats.itemCount > 0 && group.stats.targetTotal > 0) {
                     BudgetBar(
                         percentage = minOf(100, ((group.stats.currentTotal / maxOf(1.0, group.stats.targetTotal)) * 100).toInt()),

@@ -1,9 +1,8 @@
 package com.buylater.core.design
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -21,10 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.buylater.core.design.animation.AnimationTokens
-import com.buylater.core.theme.AppCardBg
-import com.buylater.core.theme.AppFg
-import com.buylater.core.theme.AppFgMuted
-import com.buylater.core.theme.AppFgSecondary
+import com.buylater.core.theme.*
 
 /**
  * 暖色调筛选标签行：浅灰 pill，选中深棕灰背景 + 米白字。
@@ -73,7 +69,7 @@ private fun FilterChipPill(
     onClick: () -> Unit,
 ) {
     val bg by animateColorAsState(
-        targetValue = if (selected) AppFg else AppCardBg,
+        targetValue = if (selected) AppFg else AppSubtleBg,
         animationSpec = AnimationTokens.tweenFast(),
         label = "chipBg",
     )
@@ -82,21 +78,15 @@ private fun FilterChipPill(
         animationSpec = AnimationTokens.tweenFast(),
         label = "chipText",
     )
-    val scale by animateFloatAsState(
-        targetValue = if (selected) 1.02f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "chipScale",
-    )
 
-    val pillShape = RoundedCornerShape(percent = 50)
+    val pillShape = RoundedCornerShape(SmallPillCorner)
 
     Box(
         modifier = Modifier
             .clip(pillShape)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
             .background(bg)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

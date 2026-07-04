@@ -58,8 +58,8 @@ fun SettingsScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = AppCardBg,
-                    scrolledContainerColor = AppCardBg,
+                    containerColor = AppWarmBg,
+                    scrolledContainerColor = AppWarmBg,
                 ),
             )
         },
@@ -159,9 +159,9 @@ private fun ThemeSelector(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(if (isSelected) AppFg else AppCardBg)
-                    .border(1.dp, if (isSelected) AppFg else AppBorder, RoundedCornerShape(12.dp))
+                    .border(1.dp, if (isSelected) AppFg else AppBorder, RoundedCornerShape(14.dp))
                     .clickable { onSelected(mode) }
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
@@ -188,9 +188,9 @@ private fun SettingsSwitchRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(CardCorner))
             .background(AppCardBg)
-            .border(1.dp, AppBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, AppBorder, RoundedCornerShape(CardCorner))
             .clickable { onCheckedChange(!checked) }
             .padding(16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -206,7 +206,7 @@ private fun SettingsSwitchRow(
             colors = SwitchDefaults.colors(
                 checkedThumbColor = AppCardBg,
                 checkedTrackColor = AppFg,
-                uncheckedThumbColor = AppFg,
+                uncheckedThumbColor = AppCardBg,
                 uncheckedTrackColor = AppBorder,
             ),
         )
@@ -224,9 +224,9 @@ private fun SettingsActionRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(CardCorner))
             .background(AppCardBg)
-            .border(1.dp, AppBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, AppBorder, RoundedCornerShape(CardCorner))
             .clickable(onClick = onClick)
             .padding(16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -237,7 +237,7 @@ private fun SettingsActionRow(
                 label,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (isDestructive) AppAccent else AppFg,
+                color = if (isDestructive) AppAccentStrong else AppFg,
             )
             Text(
                 subtitle,

@@ -46,18 +46,29 @@ fun ProductFilterPanel(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+        shape = RoundedCornerShape(topStart = SheetCorner, topEnd = SheetCorner),
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .width(40.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(AppBorderSubtle),
+            )
+        },
         containerColor = AppCardBg,
         contentColor = AppFg,
+        scrimColor = AppFg.copy(alpha = 0.28f),
+        tonalElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(AppCardBg)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(top = 16.dp, bottom = 24.dp),
+                .padding(horizontal = 24.dp)
+                .padding(top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             // 标题栏
@@ -68,8 +79,7 @@ fun ProductFilterPanel(
             ) {
                 Text(
                     text = "筛选商品",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge,
                     color = AppFg,
                 )
                 TextButton(onClick = onClear) {
@@ -199,8 +209,7 @@ private fun FilterGroup(
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = title,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleSmall,
             color = AppFg,
         )
         content()
@@ -211,26 +220,26 @@ private fun FilterGroup(
 private fun FilterChip(
     text: String,
     selected: Boolean,
-    color: Color,
+    @Suppress("UNUSED_PARAMETER") color: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) color.copy(alpha = 0.12f) else AppSubtleBg)
+            .clip(RoundedCornerShape(SmallPillCorner))
+            .background(if (selected) AppFg else AppSubtleBg)
             .border(
                 1.dp,
-                if (selected) color else AppBorder,
-                RoundedCornerShape(10.dp),
+                if (selected) AppFg else AppBorder,
+                RoundedCornerShape(SmallPillCorner),
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
     ) {
         Text(
             text = text,
             fontSize = 13.sp,
-            color = if (selected) color else AppFgSecondary,
+            color = if (selected) AppCardBg else AppFgSecondary,
             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
         )
     }

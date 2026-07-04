@@ -36,7 +36,7 @@ fun AddEditListSheet(
 ) {
     val isEditing = list != null
     var name by remember { mutableStateOf(list?.name ?: "") }
-    var selectedColor by remember { mutableStateOf(list?.colorHex ?: "0xFF0A84FF") }
+    var selectedColor by remember { mutableStateOf(list?.colorHex ?: LIST_COLOR_OPTIONS.first()) }
     var budgetText by remember { mutableStateOf(list?.budgetCap?.toString() ?: "") }
     var selectedSortRule by remember { mutableStateOf(list?.sortRule ?: ListSortRule.CREATED_DESC) }
     var description by remember { mutableStateOf(list?.description ?: "") }
@@ -47,24 +47,34 @@ fun AddEditListSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+        shape = RoundedCornerShape(topStart = SheetCorner, topEnd = SheetCorner),
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .width(40.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(AppBorderSubtle),
+            )
+        },
         containerColor = AppCardBg,
         contentColor = AppFg,
+        scrimColor = AppFg.copy(alpha = 0.28f),
+        tonalElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(AppCardBg)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(top = 16.dp, bottom = 24.dp),
+                .padding(horizontal = 24.dp)
+                .padding(top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
                 text = if (isEditing) "编辑清单" else "新建清单",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineSmall,
                 color = AppFg,
             )
 
@@ -76,12 +86,12 @@ fun AddEditListSheet(
                 placeholder = { Text("如：Steam 愿望单、双 11 清单", fontSize = 14.sp, color = AppFgMuted) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = AppFg,
                     unfocusedBorderColor = AppBorder,
                     focusedContainerColor = AppCardBg,
-                    unfocusedContainerColor = AppSubtleBg,
+                    unfocusedContainerColor = AppCardBg,
                 ),
                 textStyle = LocalTextStyle.current.copy(fontSize = 15.sp),
             )
@@ -118,12 +128,12 @@ fun AddEditListSheet(
                 prefix = { Text("¥", fontSize = 15.sp) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = AppFg,
                     unfocusedBorderColor = AppBorder,
                     focusedContainerColor = AppCardBg,
-                    unfocusedContainerColor = AppSubtleBg,
+                    unfocusedContainerColor = AppCardBg,
                 ),
                 textStyle = LocalTextStyle.current.copy(fontSize = 15.sp),
             )
@@ -140,15 +150,15 @@ fun AddEditListSheet(
                         val selected = selectedSortRule == rule
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(SmallPillCorner))
                                 .background(if (selected) AppFg else AppSubtleBg)
                                 .border(
                                     1.dp,
                                     if (selected) AppFg else AppBorder,
-                                    RoundedCornerShape(10.dp),
+                                    RoundedCornerShape(SmallPillCorner),
                                 )
                                 .clickable { selectedSortRule = rule }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
                         ) {
                             Text(
                                 text = rule.displayName(),
@@ -169,12 +179,12 @@ fun AddEditListSheet(
                 placeholder = { Text("记录这个清单的用途", fontSize = 14.sp, color = AppFgMuted) },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = AppFg,
                     unfocusedBorderColor = AppBorder,
                     focusedContainerColor = AppCardBg,
-                    unfocusedContainerColor = AppSubtleBg,
+                    unfocusedContainerColor = AppCardBg,
                 ),
                 textStyle = LocalTextStyle.current.copy(fontSize = 15.sp),
             )
@@ -187,9 +197,9 @@ fun AddEditListSheet(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
+                    .height(52.dp),
                 enabled = name.isNotBlank(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AppFg,
                     contentColor = AppCardBg,
@@ -200,7 +210,7 @@ fun AddEditListSheet(
                 Text(
                     text = if (isEditing) "保存修改" else "创建清单",
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                 )
             }
 
@@ -211,9 +221,9 @@ fun AddEditListSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, AppAccent),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AppAccent),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, AppAccentStrong),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AppAccentStrong),
                 ) {
                     Text("删除清单", fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 }
@@ -237,7 +247,7 @@ fun AddEditListSheet(
                     showDeleteConfirm = false
                     onDelete?.invoke()
                 }) {
-                    Text("删除", color = AppAccent)
+                    Text("删除", color = AppAccentStrong)
                 }
             },
             dismissButton = {
@@ -250,14 +260,14 @@ fun AddEditListSheet(
 }
 
 private val LIST_COLOR_OPTIONS = listOf(
-    "0xFF0A84FF", // 蓝
-    "0xFF34C759", // 绿
-    "0xFFFF9500", // 橙
-    "0xFFFF3B30", // 红
+    "0xFFC65F3A", // 陶土
+    "0xFFD97757", // 暖橙
+    "0xFFB85C3B", // 深陶土
+    "0xFF8B6914", // 暖褐
+    "0xFF7C736A", // 灰褐
+    "0xFF5A7A6A", // 墨绿
+    "0xFF5B6E8C", // 灰蓝
     "0xFF8B5CF6", // 紫
-    "0xFFEC4899", // 粉
-    "0xFF14B8A6", // 青
-    "0xFF6366F1", // 靛蓝
 )
 
 fun parseColorHex(hex: String): Color = try {

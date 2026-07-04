@@ -120,7 +120,7 @@ fun ListDetailScreen(
                             .weight(1f)
                             .fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         UrgencyGroup.entries.forEach { group ->
                             val groupProducts = grouped[group] ?: emptyList()
@@ -198,34 +198,35 @@ private fun ListInfoHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(CardCorner))
             .background(AppCardBg)
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .border(1.dp, AppBorder, RoundedCornerShape(CardCorner))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(listColor.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("📝", fontSize = 26.sp)
+                Text("📝", fontSize = 24.sp)
             }
             Column {
                 Text(
                     text = list.name,
-                    fontSize = 20.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Medium,
                     color = AppFg,
                 )
                 Text(
                     text = "$productCount 件商品",
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     color = AppFgMuted,
                 )
             }
@@ -274,11 +275,11 @@ private fun GroupHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(CardCorner))
             .background(AppCardBg)
-            .border(1.dp, AppBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, AppBorder, RoundedCornerShape(CardCorner))
             .clickable(onClick = onToggle)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -71,7 +71,7 @@ fun ProductDetailScreen(
                     .fillMaxWidth()
                     .height(52.dp),
                 shadowElevation = topBarElevation,
-                color = AppCardBg,
+                color = AppWarmBg,
             ) {
                 Box(
                     modifier = Modifier
@@ -115,7 +115,7 @@ fun ProductDetailScreen(
                                 if (uiState.editMode) "完成" else "编辑",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = AppAccent,
+                                color = AppAccentStrong,
                             )
                         }
                     }
@@ -149,32 +149,32 @@ fun ProductDetailScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         // ===== 顶部信息：紧凑图标 + 标题 + 状态 =====
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(56.dp)
+                                    .size(52.dp)
                                     .background(AppSubtleBg, RoundedCornerShape(16.dp)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(getCategoryEmoji(product.categoryId), fontSize = 28.sp)
+                                Text(getCategoryEmoji(product.categoryId), fontSize = 26.sp)
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     product.title,
-                                    fontSize = 20.sp,
+                                    fontSize = 19.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = AppFg,
-                                    lineHeight = 26.sp,
+                                    lineHeight = 25.sp,
                                 )
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -212,7 +212,7 @@ fun ProductDetailScreen(
 
                         // ===== 价格与购买条件 =====
                         SectionCard(title = "什么时候该买？") {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 InfoRow(
                                     label = "当前价格",
                                     value = if (product.currentPrice != null) formatPrice(product.currentPrice) else "未设置",
@@ -232,7 +232,7 @@ fun ProductDetailScreen(
                                     InfoRow(
                                         label = "价格状态",
                                         value = "已达到目标价 🎯",
-                                        valueColor = AppAccent,
+                                        valueColor = AppAccentStrong,
                                     )
                                 }
                                 val festivalName = product.festivalId?.let { fid ->
@@ -241,7 +241,7 @@ fun ProductDetailScreen(
                                 InfoRow(
                                     label = "购物节",
                                     value = festivalName ?: "未设置",
-                                    valueColor = if (festivalName != null) AppAccent else AppFgMuted,
+                                    valueColor = if (festivalName != null) AppAccentStrong else AppFgMuted,
                                 )
                                 InfoRow(
                                     label = "提醒日期",
@@ -252,7 +252,7 @@ fun ProductDetailScreen(
                                     InfoRow(
                                         label = "冷静期",
                                         value = if (cooling.expired) "已结束" else "剩余 ${cooling.days} 天 ${cooling.hours} 小时",
-                                        valueColor = if (cooling.expired) AppAccent else AppFgSecondary,
+                                        valueColor = if (cooling.expired) AppAccentStrong else AppFgSecondary,
                                     )
                                 }
                             }
@@ -270,19 +270,11 @@ fun ProductDetailScreen(
                         if (listNames.isNotEmpty()) {
                             SectionCard(title = "所属清单") {
                                 FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     listNames.forEach { list ->
-                                        val listColor = parseColorHex(list.colorHex)
-                                        Text(
-                                            text = "📝 ${list.name}",
-                                            fontSize = 12.sp,
-                                            color = listColor,
-                                            modifier = Modifier
-                                                .background(listColor.copy(alpha = 0.1f), RoundedCornerShape(18.dp))
-                                                .padding(horizontal = 10.dp, vertical = 5.dp),
-                                        )
+                                        DetailListChip(list.name)
                                     }
                                 }
                             }
@@ -292,7 +284,7 @@ fun ProductDetailScreen(
                         if (product.tags.isNotEmpty()) {
                             SectionCard(title = "标签") {
                                 FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     product.tags.forEach { tag ->
@@ -314,7 +306,7 @@ fun ProductDetailScreen(
 
                         // ===== 记录信息 =====
                         SectionCard(title = "记录") {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 InfoRow("创建时间", formatDate(product.createdAt))
                                 InfoRow("最后修改", relativeTime(product.updatedAt))
                                 if (product.status == ProductStatus.PURCHASED && product.purchasedAt != null) {
@@ -334,12 +326,22 @@ fun ProductDetailScreen(
                 // ===== 底部操作栏 =====
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shadowElevation = 8.dp,
+                    shadowElevation = 0.dp,
                     color = AppCardBg,
+                    tonalElevation = 0.dp,
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .background(AppCardBg)
+                            .border(
+                                width = 1.dp,
+                                color = AppBorder,
+                                shape = RoundedCornerShape(
+                                    topStart = 20.dp,
+                                    topEnd = 20.dp,
+                                ),
+                            )
                             .padding(horizontal = 20.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -358,25 +360,26 @@ fun ProductDetailScreen(
                                     onClick = { viewModel.markPurchased(null) },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp),
-                                    shape = RoundedCornerShape(14.dp),
+                                        .height(50.dp),
+                                    shape = RoundedCornerShape(18.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = AppAccent,
+                                        containerColor = AppFg,
+                                        contentColor = AppCardBg,
                                     ),
                                 ) {
                                     Text(
                                         "标记已购买",
                                         fontSize = 15.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color.White,
+                                        fontWeight = FontWeight.Medium,
+                                        color = AppCardBg,
                                     )
                                 }
                                 OutlinedButton(
                                     onClick = viewModel::toggleAbandonDialog,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp),
-                                    shape = RoundedCornerShape(14.dp),
+                                        .height(50.dp),
+                                    shape = RoundedCornerShape(18.dp),
                                     border = BorderStroke(
                                         1.dp, AppBorder,
                                     ),
@@ -397,8 +400,8 @@ fun ProductDetailScreen(
                             ) {
                                 OutlinedButton(
                                     onClick = { viewModel.reCool(7) },
-                                    modifier = Modifier.weight(1f).height(40.dp),
-                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f).height(42.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     border = BorderStroke(1.dp, AppBorder),
                                     contentPadding = PaddingValues(horizontal = 12.dp),
                                 ) {
@@ -406,8 +409,8 @@ fun ProductDetailScreen(
                                 }
                                 OutlinedButton(
                                     onClick = viewModel::continueWaiting,
-                                    modifier = Modifier.weight(1f).height(40.dp),
-                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f).height(42.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     border = BorderStroke(1.dp, AppBorder),
                                     contentPadding = PaddingValues(horizontal = 12.dp),
                                 ) {
@@ -427,21 +430,21 @@ fun ProductDetailScreen(
                             ) {
                                 OutlinedButton(
                                     onClick = viewModel::wantAgain,
-                                    modifier = Modifier.weight(1f).height(48.dp),
-                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(1f).height(50.dp),
+                                    shape = RoundedCornerShape(18.dp),
                                     border = BorderStroke(1.dp, AppAccent),
                                 ) {
                                     Text(
                                         "重新想买",
                                         fontSize = 15.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = AppAccent,
+                                        fontWeight = FontWeight.Medium,
+                                        color = AppAccentStrong,
                                     )
                                 }
                                 OutlinedButton(
                                     onClick = viewModel::toggleDeleteConfirm,
-                                    modifier = Modifier.weight(1f).height(48.dp),
-                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(1f).height(50.dp),
+                                    shape = RoundedCornerShape(18.dp),
                                     border = BorderStroke(1.dp, AppBorder),
                                 ) {
                                     Text(
@@ -480,7 +483,7 @@ fun ProductDetailScreen(
                     viewModel.markAbandoned(reason.takeIf { it.isNotBlank() })
                     viewModel.toggleAbandonDialog()
                 }) {
-                    Text("确认放弃", color = AppAccent)
+                    Text("确认放弃", color = AppAccentStrong)
                 }
             },
             dismissButton = {
@@ -502,7 +505,7 @@ fun ProductDetailScreen(
                     viewModel.deleteProduct()
                     onBack()
                 }) {
-                    Text("删除", color = AppAccent)
+                    Text("删除", color = AppAccentStrong)
                 }
             },
             dismissButton = {
@@ -523,7 +526,7 @@ private fun DecisionSummaryCard(product: Product, modifier: Modifier = Modifier)
         product.status == ProductStatus.ABANDONED ->
             Quad("🗑️", "已放弃", product.abandonedReason ?: "已经决定不买", AppFgMuted)
         product.isPriceReached ->
-            Quad("🎯", "可以考虑购买", "当前价格已达到或低于目标价", AppAccent)
+            Quad("🎯", "可以考虑购买", "当前价格已达到或低于目标价", AppAccentStrong)
         calculateCooling(product.coolingStartAt, product.coolingEndAt)?.expired == false ->
             Quad("🧊", "还在冷静期", "先不急着决定，等冷静期结束再评估", AppFgSecondary)
         product.targetPrice != null && product.currentPrice != null && product.currentPrice > product.targetPrice ->
@@ -542,7 +545,14 @@ private fun DecisionSummaryCard(product: Product, modifier: Modifier = Modifier)
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(emoji, fontSize = 28.sp)
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(AppSubtleBg, RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(emoji, fontSize = 24.sp)
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     title,
@@ -572,8 +582,8 @@ private fun FestivalDropdownMenu(
     Box(modifier = modifier) {
         OutlinedButton(
             onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth().height(40.dp),
-            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().height(42.dp),
+            shape = RoundedCornerShape(16.dp),
             border = BorderStroke(1.dp, AppBorder),
             contentPadding = PaddingValues(horizontal = 12.dp),
         ) {
@@ -619,6 +629,19 @@ private fun DetailTagChip(text: String) {
         color = AppFg,
         modifier = Modifier
             .background(AppSubtleBg, RoundedCornerShape(18.dp))
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+    )
+}
+
+@Composable
+private fun DetailListChip(name: String) {
+    Text(
+        text = "📝 $name",
+        fontSize = 12.sp,
+        color = AppFgSecondary,
+        modifier = Modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(AppSubtleBg)
             .padding(horizontal = 12.dp, vertical = 5.dp),
     )
 }

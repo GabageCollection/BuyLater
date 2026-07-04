@@ -46,8 +46,8 @@ fun AboutScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = AppCardBg,
-                    scrolledContainerColor = AppCardBg,
+                    containerColor = AppWarmBg,
+                    scrolledContainerColor = AppWarmBg,
                 ),
             )
         },
@@ -123,7 +123,7 @@ private fun AboutLinkRow(
             label,
             fontSize = 15.sp,
             fontWeight = FontWeight.Medium,
-            color = AppAccent,
+            color = AppAccentStrong,
         )
     }
 }

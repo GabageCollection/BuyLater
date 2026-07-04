@@ -1,6 +1,9 @@
 package com.buylater.core.design
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
@@ -13,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * 暖白卡片风格搜索栏：轻边框、圆角胶囊、柔和 placeholder。
+ * 暖白卡片风格搜索栏：轻边框、圆角胶囊、柔和 placeholder，高度约 54dp。
  */
 @Composable
 fun AppSearchBar(
@@ -37,6 +40,7 @@ fun AppSearchBar(
                 Icons.Filled.Search,
                 contentDescription = "搜索",
                 tint = AppFgMuted,
+                modifier = Modifier.size(20.dp),
             )
         },
         singleLine = true,
@@ -57,6 +61,8 @@ fun AppSearchBar(
             disabledContainerColor = AppCardBg,
         ),
         textStyle = LocalTextStyle.current.copy(fontSize = 16.sp),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(54.dp),
     )
 }

@@ -88,22 +88,27 @@ fun MainScaffold() {
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    val isTopLevelRoute = currentRoute in listOf(
+        Screen.Home.route,
+        Screen.Wishlist.route,
+        Screen.FestivalPlan.route,
+    )
     val showFab = currentRoute != Screen.FestivalPlan.route && currentRoute != Screen.ProductDetail.route
 
     Scaffold(
-        bottomBar = { ClaudeBottomBar(navController) },
+        bottomBar = { if (isTopLevelRoute) ClaudeBottomBar(navController) },
         floatingActionButton = {
             AnimatedVisibility(visible = showFab) {
                 FloatingActionButton(
                     onClick = { showAddSheet = true },
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(20.dp),
                     containerColor = AppFg,
                     contentColor = AppCardBg,
                     elevation = FloatingActionButtonDefaults.elevation(
-                        defaultElevation = 2.dp,
-                        pressedElevation = 4.dp,
+                        defaultElevation = 0.dp,
+                        pressedElevation = 0.dp,
                     ),
-                    modifier = Modifier.height(44.dp),
+                    modifier = Modifier.height(48.dp),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 20.dp),
@@ -249,7 +254,7 @@ private fun ClaudeBottomBar(navController: NavHostController) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(72.dp)
+            .height(64.dp)
             .background(AppWarmBg),
     ) {
         Row(
@@ -265,7 +270,7 @@ private fun ClaudeBottomBar(navController: NavHostController) {
                     animationSpec = animSpec,
                 )
                 val tint by animateColorAsState(
-                    targetValue = if (isSelected) AppFg else AppFgTertiary,
+                    targetValue = if (isSelected) AppFg else AppFgMuted,
                     animationSpec = tween(AnimationTokens.DurationNormal),
                     label = "navTint",
                 )

@@ -2,7 +2,6 @@ package com.buylater.ui.detail.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -23,13 +22,13 @@ fun CoolingBadge(remaining: CoolingRemaining, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(bg, MaterialTheme.shapes.medium)
-            .padding(12.dp),
+            .background(bg, androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+            .padding(14.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 if (remaining.expired) "✅" else "🧊",
-                fontSize = 22.sp,
+                fontSize = 20.sp,
             )
             Column {
                 Text(

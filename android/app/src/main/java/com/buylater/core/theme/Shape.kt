@@ -9,21 +9,21 @@ val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp),
 )
 
 /** 商品/分组卡片的统一圆角 */
-val CardCorner = 18.dp
+val CardCorner = 20.dp
 
 /** 底部弹窗顶部圆角 */
 val SheetCorner = 28.dp
 
 /** 胶囊按钮/输入框圆角 */
-val PillCorner = 24.dp
+val PillCorner = 22.dp
 
 /** 小型 pill/Tab 圆角 */
-val SmallPillCorner = 10.dp
+val SmallPillCorner = 14.dp
 
 @Deprecated("使用 AppShapes", ReplaceWith("AppShapes"))
 val ClaudeShapes = AppShapes

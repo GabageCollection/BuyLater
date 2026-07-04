@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.Color
 // ---- BuyLater 自然主义设计系统颜色（Claude 风格暖色调）----
 
 /** 页面背景：暖白色 */
-val AppWarmBg = Color(0xFFF7F4ED)
+val AppWarmBg = Color(0xFFFAF7F0)
 
 /** 卡片背景：比背景更暖的米白色 */
 val AppCardBg = Color(0xFFFFFDF8)
@@ -14,28 +14,31 @@ val AppCardBg = Color(0xFFFFFDF8)
 val AppSubtleBg = Color(0xFFF1E7DC)
 
 /** 比 subtle 更淡的占位/禁用背景 */
-val AppDisabledBg = Color(0xFFE8E0D6)
+val AppDisabledBg = Color(0xFFE8DED4)
 
 /** 主文字：深棕灰 */
 val AppFg = Color(0xFF2F2A24)
 
+/** 标题文字：深棕 */
+val AppFgTitle = Color(0xFF3A332C)
+
 /** 次级文字：灰褐色 */
-val AppFgSecondary = Color(0xFF6F665E)
+val AppFgSecondary = Color(0xFF7C736A)
 
 /** 更弱文字：淡灰褐 */
-val AppFgMuted = Color(0xFF8A8178)
+val AppFgMuted = Color(0xFF9A9188)
 
 /** 最弱文字/图标未选中：暖灰 */
-val AppFgTertiary = Color(0xFF9A9188)
+val AppFgTertiary = Color(0xFFB6ADA3)
 
 /** 主强调色：陶土色 */
-val AppAccent = Color(0xFFD97757)
+val AppAccent = Color(0xFFC65F3A)
 
 /** 深一点的陶土色，用于强调状态 */
-val AppAccentStrong = Color(0xFFC65F3A)
+val AppAccentStrong = Color(0xFFB85C3B)
 
 /** 边框：暖灰 */
-val AppBorder = Color(0xFFE7DED3)
+val AppBorder = Color(0xFFE5DCD2)
 
 /** 拖拽条/分割线：更淡的暖灰 */
 val AppBorderSubtle = Color(0xFFD8CEC2)

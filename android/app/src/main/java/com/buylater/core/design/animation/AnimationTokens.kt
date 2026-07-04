@@ -11,13 +11,13 @@ object AnimationTokens {
     const val DurationFast = 150
 
     /** 标准元素淡入/切换，单位：毫秒 */
-    const val DurationNormal = 220
+    const val DurationNormal = 200
 
     /** 页面/卡片展开等稍慢的过渡，单位：毫秒 */
-    const val DurationSlow = 280
+    const val DurationSlow = 220
 
     /** Sheet 弹窗展开，单位：毫秒 */
-    const val DurationSheet = 280
+    const val DurationSheet = 220
 
     /** 错列出现每项延迟，单位：毫秒 */
     const val StaggerDelay = 40
@@ -36,7 +36,7 @@ object AnimationTokens {
     val EasingEmphasized: Easing = EaseOutSoft
 
     /** 按下时的缩放比例 */
-    const val PressScale = 0.97f
+    const val PressScale = 0.98f
 
     /** 底部导航图标选中时的缩放比例 */
     const val NavIconScale = 1.15f

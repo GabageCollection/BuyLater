@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -48,7 +47,7 @@ import com.buylater.domain.model.ShoppingList
 import com.buylater.domain.model.UrgencyGroup
 
 private val TabCornerRadius = SmallPillCorner
-private val FilterChipCorner = 10.dp
+private val FilterChipCorner = SmallPillCorner
 private val GroupCardCorner = CardCorner
 private val ListCardCorner = CardCorner
 
@@ -65,7 +64,7 @@ fun WishlistScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -76,14 +75,15 @@ fun WishlistScreen(
             IconButton(
                 onClick = viewModel::showAddSheet,
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(AppSubtleBg),
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = "新建清单",
                     tint = AppFg,
+                    modifier = Modifier.size(22.dp),
                 )
             }
         }
@@ -157,22 +157,23 @@ private fun WishlistTabRow(
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(TabCornerRadius))
-            .background(AppSubtleBg),
+            .background(AppSubtleBg)
+            .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         WishlistTab.entries.forEach { tab ->
             val selected = tab == selectedTab
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .border(
                         1.dp,
                         if (selected) AppBorder else Color.Transparent,
-                        RoundedCornerShape(8.dp),
+                        RoundedCornerShape(10.dp),
                     )
                     .background(if (selected) AppCardBg else Color.Transparent)
                     .clickable { onTabSelected(tab) }
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -252,20 +253,22 @@ private fun AllProductsView(
                 query = uiState.searchQuery,
                 onQueryChange = onSearch,
                 modifier = Modifier.weight(1f),
+                placeholder = "搜索想买的商品...",
             )
             Box {
                 IconButton(
                     onClick = onShowFilterPanel,
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(if (uiState.hasAdvancedFilters) AppSubtleBg else AppCardBg)
-                        .border(1.dp, AppBorder, RoundedCornerShape(12.dp)),
+                        .border(1.dp, AppBorder, RoundedCornerShape(14.dp)),
                 ) {
                     Icon(
                         imageVector = Icons.Default.FilterList,
                         contentDescription = "筛选",
                         tint = if (uiState.hasAdvancedFilters) AppFg else AppFgMuted,
+                        modifier = Modifier.size(22.dp),
                     )
                 }
                 if (uiState.activeFilterCount > 0) {
@@ -287,7 +290,7 @@ private fun AllProductsView(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             QuickTag.entries.forEach { tag ->
@@ -318,7 +321,7 @@ private fun AllProductsView(
                     .weight(1f)
                     .fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 UrgencyGroup.entries.forEach { group ->
                     val products = grouped[group] ?: emptyList()
@@ -369,7 +372,7 @@ private fun FilterPill(
             .clip(RoundedCornerShape(FilterChipCorner))
             .background(if (selected) AppFg else AppSubtleBg)
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
     ) {
         Text(
             text = label,
@@ -400,7 +403,7 @@ private fun GroupHeader(
             .background(AppCardBg)
             .border(1.dp, AppBorder, RoundedCornerShape(GroupCardCorner))
             .clickable(onClick = onToggle)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
