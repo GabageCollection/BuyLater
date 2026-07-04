@@ -23,7 +23,7 @@ import com.buylater.data.local.entity.ShoppingListEntity
         ShoppingListEntity::class,
         ProductListCrossRef::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -43,7 +43,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "buylater.db"
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { INSTANCE = it }
@@ -55,6 +55,32 @@ abstract class AppDatabase : RoomDatabase() {
 val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE products ADD COLUMN reason TEXT")
+    }
+}
+
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // 新增最后操作时间字段
+        db.execSQL("ALTER TABLE products ADD COLUMN lastActionAt INTEGER")
+
+        // 重命名旧状态 id 为新 id
+        db.execSQL(
+            """
+            UPDATE products SET status = CASE status
+                WHEN 'pending' THEN 'review_due'
+                WHEN 'purchased' THEN 'bought'
+                WHEN 'want' THEN CASE
+                    WHEN coolingEndAt IS NOT NULL AND coolingEndAt > strftime('%s','now') * 1000 THEN 'cooling'
+                    WHEN coolingEndAt IS NOT NULL AND coolingEndAt <= strftime('%s','now') * 1000 THEN 'review_due'
+                    WHEN reminderDate IS NOT NULL AND reminderDate <= strftime('%s','now') * 1000 THEN 'review_due'
+                    WHEN targetPrice IS NOT NULL AND currentPrice IS NOT NULL AND currentPrice > targetPrice THEN 'waiting_price'
+                    WHEN festivalId IS NOT NULL THEN 'waiting_festival'
+                    ELSE 'captured'
+                END
+                ELSE status
+            END
+            """.trimIndent()
+        )
     }
 }
 

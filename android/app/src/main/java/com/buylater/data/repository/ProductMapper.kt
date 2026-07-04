@@ -46,6 +46,7 @@ fun ProductEntity.toDomain(listIds: List<String>): Product = Product(
     purchasedAt = purchasedAt?.let { Instant.ofEpochMilli(it) },
     purchasedPrice = purchasedPrice,
     abandonedReason = abandonedReason,
+    lastActionAt = lastActionAt?.let { Instant.ofEpochMilli(it) },
 )
 
 fun ProductWithLists.toDomain(): Product = product.toDomain(listIds = lists.map { it.id })
@@ -75,6 +76,7 @@ fun Product.toEntity(): ProductEntity = ProductEntity(
     purchasedAt = purchasedAt?.toEpochMilli(),
     purchasedPrice = purchasedPrice,
     abandonedReason = abandonedReason,
+    lastActionAt = lastActionAt?.toEpochMilli(),
 )
 
 fun ShoppingListEntity.toDomain(): ShoppingList = ShoppingList(

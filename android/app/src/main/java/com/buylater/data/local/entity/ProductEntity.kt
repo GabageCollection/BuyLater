@@ -29,4 +29,5 @@ data class ProductEntity(
     val purchasedAt: Long?,
     val purchasedPrice: Double?,
     val abandonedReason: String?,
+    val lastActionAt: Long? = null,
 )

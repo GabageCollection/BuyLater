@@ -28,6 +28,7 @@ data class Product(
     val purchasedAt: Instant?,
     val purchasedPrice: Double?,
     val abandonedReason: String?,
+    val lastActionAt: Instant? = null,
 ) {
     /** 是否已达到目标价 */
     val isPriceReached: Boolean
