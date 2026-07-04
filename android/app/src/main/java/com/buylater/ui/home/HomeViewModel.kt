@@ -10,7 +10,6 @@ import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.UpcomingFestival
 import com.buylater.domain.model.getDaysUntil
-import com.buylater.domain.model.urgencyScore
 import com.buylater.ui.festival.ReviewStats
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -52,7 +51,7 @@ class HomeViewModel @Inject constructor(
             productRepository.getAllProducts()
                 .collect { products ->
                     val undecided = products
-                        .filter { it.status != ProductStatus.PURCHASED && it.status != ProductStatus.ABANDONED }
+                        .filter { it.status != ProductStatus.BOUGHT && it.status != ProductStatus.ABANDONED }
 
                     _uiState.update {
                         it.copy(
@@ -82,7 +81,7 @@ class HomeViewModel @Inject constructor(
                 } == true
                 coolingEndsThisWeek || reminderThisWeek || product.isPriceReached
             }
-            .sortedByDescending { it.urgencyScore() }
+            .sortedByDescending { it.updatedAt }
     }
 
     /** 冷静期中的商品 */
@@ -113,7 +112,7 @@ class HomeViewModel @Inject constructor(
 
     /** 决策复盘统计 */
     private fun buildReviewStats(products: List<Product>): ReviewStats {
-        val purchased = products.filter { it.status == ProductStatus.PURCHASED }
+        val purchased = products.filter { it.status == ProductStatus.BOUGHT }
         val abandoned = products.filter { it.status == ProductStatus.ABANDONED }
         return ReviewStats(
             purchasedCount = purchased.size,
@@ -147,7 +146,7 @@ class HomeViewModel @Inject constructor(
                 title = title,
                 reason = null,
                 categoryId = "other",
-                status = ProductStatus.WANT,
+                status = ProductStatus.CAPTURED,
                 priority = Priority.OPTIONAL,
                 purchaseStrategy = emptyList(),
                 tags = emptyList(),
@@ -181,11 +180,11 @@ class HomeViewModel @Inject constructor(
     }
 
     /** 标记商品为已购买 */
-    fun markPurchased(productId: String) {
+    fun markAsBought(productId: String) {
         viewModelScope.launch {
             val product = productRepository.getProductById(productId).first() ?: return@launch
             val updated = product.copy(
-                status = ProductStatus.PURCHASED,
+                status = ProductStatus.BOUGHT,
                 purchasedAt = Instant.now(),
                 purchasedPrice = product.currentPrice,
                 updatedAt = Instant.now(),

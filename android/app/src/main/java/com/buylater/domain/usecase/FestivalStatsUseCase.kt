@@ -27,7 +27,7 @@ class FestivalStatsUseCase @Inject constructor() {
         statsFor(products.filter { it.status == status })
 
     private fun statsFor(items: List<Product>): FestivalStats {
-        val purchased = items.filter { it.status == ProductStatus.PURCHASED }
+        val purchased = items.filter { it.status == ProductStatus.BOUGHT }
         return FestivalStats(
             products = items,
             itemCount = items.size,

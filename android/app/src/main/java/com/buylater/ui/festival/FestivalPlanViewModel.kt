@@ -64,7 +64,7 @@ class FestivalPlanViewModel @Inject constructor(
 
     private fun buildState(products: List<Product>) {
         val now = LocalDate.now()
-        val purchased = products.filter { it.status == ProductStatus.PURCHASED }
+        val purchased = products.filter { it.status == ProductStatus.BOUGHT }
         val abandoned = products.filter { it.status == ProductStatus.ABANDONED }
 
         val reviewStats = ReviewStats(

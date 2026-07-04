@@ -20,7 +20,7 @@ import com.buylater.domain.model.ProductStatus
 fun StatusChip(
     status: ProductStatus,
     modifier: Modifier = Modifier,
-    attention: Boolean = status == ProductStatus.PENDING_DECISION,
+    attention: Boolean = status == ProductStatus.REVIEW_DUE || status == ProductStatus.READY_TO_BUY,
 ) {
     if (attention) {
         Text(

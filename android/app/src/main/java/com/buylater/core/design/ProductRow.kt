@@ -115,7 +115,7 @@ private fun buildProductMeta(product: Product): String {
 @Composable
 private fun StatusDotWithIcon(status: ProductStatus, categoryId: String) {
     val dotColor = when (status) {
-        ProductStatus.PENDING_DECISION -> AppStatusAttention
+        ProductStatus.REVIEW_DUE, ProductStatus.READY_TO_BUY -> AppStatusAttention
         else -> AppStatusDot
     }
 
