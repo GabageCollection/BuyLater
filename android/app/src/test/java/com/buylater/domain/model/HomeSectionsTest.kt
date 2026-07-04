@@ -76,7 +76,22 @@ class HomeSectionsTest {
     }
 
     @Test
-    fun `headerTitle shows review message when thisWeekDecision empty but thisWeekReview not empty`() {
+    fun `headerTitle shows review message when cooling ends this week`() {
+        val product = createProduct(
+            status = ProductStatus.COOLING,
+            coolingEndAt = now.plus(5, ChronoUnit.DAYS),
+            updatedAt = now,
+        )
+        val sections = getHomeSections(
+            products = listOf(product),
+            festivals = emptyList(),
+            now = now,
+        )
+        assertEquals("本周有 1 件东西值得再想想", sections.headerTitle)
+    }
+
+    @Test
+    fun `headerTitle shows review message when thisWeekReview not empty but no decision`() {
         val product = createProduct(
             status = ProductStatus.COOLING,
             coolingEndAt = now.plus(5, ChronoUnit.DAYS),
@@ -114,7 +129,7 @@ class HomeSectionsTest {
         val reviewProduct = createProduct(
             id = "review",
             status = ProductStatus.COOLING,
-            coolingEndAt = now.plus(5, ChronoUnit.DAYS),
+            coolingEndAt = now.plus(8, ChronoUnit.DAYS),
             updatedAt = now,
         )
         val sections = getHomeSections(
@@ -551,7 +566,7 @@ class HomeSectionsTest {
             now = now,
         )
 
-        // Header: thisWeekDecision has 2 items (review + ready)
+        // Header: thisWeekReview has 2 items (cooling ends this week + review), decision has 2 items (review + ready)
         assertEquals("有 2 件东西等你复盘", sections.headerTitle)
 
         // thisWeekReview: reviewProduct + coolingProduct (both in THIS_WEEK_REVIEW)

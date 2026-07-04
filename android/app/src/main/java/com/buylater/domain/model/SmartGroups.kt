@@ -36,13 +36,11 @@ fun getSmartGroups(
 
     // 3. THIS_WEEK_DECISION: 本周需要做出决定：
     //    - 有效状态为 REVIEW_DUE 或 READY_TO_BUY
-    //    - COOLING 且冷静期在7天内结束
     //    - 提醒日期在7天内
     //    - 目标价已达成
     //    - 关联购物节在7天内
     if (effectiveStatus == ProductStatus.REVIEW_DUE ||
         effectiveStatus == ProductStatus.READY_TO_BUY ||
-        (product.status == ProductStatus.COOLING && product.coolingEndAt != null && isWithinDays(product.coolingEndAt, now, 7)) ||
         (product.reminderDate != null && isWithinDays(product.reminderDate, now, 7)) ||
         product.isPriceReached ||
         (product.festivalId != null && festivals.any { festival -> festival.id == product.festivalId && getDaysUntil(festival.date) in 0..7 })

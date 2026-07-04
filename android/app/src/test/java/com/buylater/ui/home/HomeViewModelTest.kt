@@ -82,7 +82,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `本周需决策包含冷静期本周结束商品`() = runTest {
+    fun `本周待复盘包含冷静期本周结束商品`() = runTest {
         val now = Instant.now()
         val product = createProduct(
             id = "p1",
@@ -95,7 +95,7 @@ class HomeViewModelTest {
         val viewModel = createViewModel()
         advanceUntilIdle()
 
-        assertEquals(1, viewModel.uiState.value.thisWeekDecision.size)
+        assertEquals(1, viewModel.uiState.value.thisWeekReview.size)
     }
 
     @Test
