@@ -9,10 +9,8 @@ import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.ShoppingList
-import com.buylater.domain.model.UrgencyGroup
-import com.buylater.domain.model.getDaysUntil
-import com.buylater.domain.model.toUrgencyGroup
-import com.buylater.domain.model.urgencyScore
+import com.buylater.domain.model.SmartGroup
+import com.buylater.domain.model.getSmartGroups
 import com.buylater.domain.usecase.CreateListUseCase
 import com.buylater.domain.usecase.DeleteListUseCase
 import com.buylater.domain.usecase.GetListsUseCase
@@ -76,7 +74,7 @@ data class WishlistUiState(
     val activeFestivalFilter: String? = null,
 
     // 分组展开状态（默认只展开"本周需决策"）
-    val expandedGroups: Set<UrgencyGroup> = setOf(UrgencyGroup.THIS_WEEK),
+    val expandedGroups: Set<SmartGroup> = setOf(SmartGroup.THIS_WEEK_DECISION),
 ) {
     /** 是否应用了除搜索和快速标签外的筛选 */
     val hasAdvancedFilters: Boolean
@@ -88,7 +86,7 @@ data class WishlistUiState(
 
     val filteredProducts: List<Product>
         get() {
-            var result = allProducts.filter { it.status != ProductStatus.PURCHASED && it.status != ProductStatus.ABANDONED }
+            var result = allProducts.filter { it.status != ProductStatus.BOUGHT && it.status != ProductStatus.ABANDONED }
 
             // 搜索
             if (searchQuery.isNotBlank()) {
@@ -135,12 +133,18 @@ data class WishlistUiState(
             return result
         }
 
-    /** 按决策紧迫度分组后的商品 */
-    val groupedProducts: Map<UrgencyGroup, List<Product>>
+    /** 按智能分组分组后的商品 */
+    val groupedProducts: Map<SmartGroup, List<Product>>
         get() {
-            val groups = filteredProducts.groupBy { it.toUrgencyGroup() }
-            return UrgencyGroup.entries.associateWith { group ->
-                groups[group]?.sortedByDescending { it.urgencyScore() } ?: emptyList()
+            val groups = mutableMapOf<SmartGroup, MutableList<Product>>()
+            SmartGroup.entries.forEach { groups[it] = mutableListOf() }
+            filteredProducts.forEach { product ->
+                getSmartGroups(product).forEach { group ->
+                    groups[group]?.add(product)
+                }
+            }
+            return SmartGroup.entries.associateWith { group ->
+                (groups[group] ?: emptyList()).sortedByDescending { it.updatedAt }
             }
         }
 
@@ -286,7 +290,7 @@ class WishlistViewModel @Inject constructor(
     }
 
     /** 切换分组展开/折叠 */
-    fun toggleGroupExpansion(group: UrgencyGroup) {
+    fun toggleGroupExpansion(group: SmartGroup) {
         _uiState.update { state ->
             val updated = if (group in state.expandedGroups) {
                 state.expandedGroups - group

@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import com.buylater.ui.add.AddProductSheet
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -31,9 +33,8 @@ import com.buylater.core.design.ProductRow
 import com.buylater.core.theme.*
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ShoppingList
-import com.buylater.domain.model.UrgencyGroup
-import com.buylater.domain.model.toUrgencyGroup
-import com.buylater.domain.model.urgencyScore
+import com.buylater.domain.model.SmartGroup
+import com.buylater.domain.model.getSmartGroups
 
 @Composable
 fun ListDetailScreen(
@@ -47,7 +48,8 @@ fun ListDetailScreen(
     val list = uiState.list
     val products = remember(uiState.products, list?.sortRule) { viewModel.sortedProducts() }
     val grouped = remember(products) { groupProductsForList(products) }
-    var expandedGroups by remember { mutableStateOf(setOf(UrgencyGroup.THIS_WEEK)) }
+    var expandedGroups by remember { mutableStateOf(setOf(SmartGroup.THIS_WEEK_DECISION)) }
+    var showAddProductSheet by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -77,6 +79,22 @@ fun ListDetailScreen(
                     containerColor = AppWarmBg,
                 ),
             )
+        },
+        floatingActionButton = {
+            if (list != null) {
+                FloatingActionButton(
+                    onClick = { showAddProductSheet = true },
+                    containerColor = AppFg,
+                    contentColor = AppCardBg,
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "添加商品",
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
         },
     ) { padding ->
         if (uiState.isLoading) {
@@ -122,7 +140,7 @@ fun ListDetailScreen(
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        UrgencyGroup.entries.forEach { group ->
+                        SmartGroup.entries.forEach { group ->
                             val groupProducts = grouped[group] ?: emptyList()
                             if (groupProducts.isEmpty()) return@forEach
 
@@ -160,6 +178,13 @@ fun ListDetailScreen(
                 }
             }
         }
+    }
+
+    if (showAddProductSheet && list != null) {
+        AddProductSheet(
+            defaultListId = list.id,
+            onDismiss = { showAddProductSheet = false },
+        )
     }
 
     if (uiState.showEditSheet && list != null) {
@@ -267,7 +292,7 @@ private fun ListInfoHeader(
 
 @Composable
 private fun GroupHeader(
-    group: UrgencyGroup,
+    group: SmartGroup,
     count: Int,
     expanded: Boolean,
     onToggle: () -> Unit,
@@ -306,11 +331,17 @@ private fun GroupHeader(
 }
 
 /**
- * 对清单详情页的商品按决策紧迫度分组。
+ * 对清单详情页的商品按智能分组分组。
  */
-private fun groupProductsForList(products: List<Product>): Map<UrgencyGroup, List<Product>> {
-    val groups = products.groupBy { it.toUrgencyGroup() }
-    return UrgencyGroup.entries.associateWith { group ->
-        groups[group]?.sortedByDescending { it.urgencyScore() } ?: emptyList()
+private fun groupProductsForList(products: List<Product>): Map<SmartGroup, List<Product>> {
+    val groups = mutableMapOf<SmartGroup, MutableList<Product>>()
+    SmartGroup.entries.forEach { groups[it] = mutableListOf() }
+    products.forEach { product ->
+        getSmartGroups(product).forEach { group ->
+            groups[group]?.add(product)
+        }
+    }
+    return SmartGroup.entries.associateWith { group ->
+        (groups[group] ?: emptyList()).sortedByDescending { it.updatedAt }
     }
 }

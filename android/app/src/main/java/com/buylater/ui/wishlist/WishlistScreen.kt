@@ -44,7 +44,7 @@ import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.theme.*
 import com.buylater.domain.model.PRESET_FESTIVALS
 import com.buylater.domain.model.ShoppingList
-import com.buylater.domain.model.UrgencyGroup
+import com.buylater.domain.model.SmartGroup
 
 private val TabCornerRadius = SmallPillCorner
 private val FilterChipCorner = SmallPillCorner
@@ -238,7 +238,7 @@ private fun AllProductsView(
     onQuickTagSelected: (QuickTag) -> Unit,
     onShowFilterPanel: () -> Unit,
     onProductClick: (String) -> Unit,
-    onToggleGroup: (UrgencyGroup) -> Unit,
+    onToggleGroup: (SmartGroup) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         // 搜索栏 + 筛选按钮
@@ -323,7 +323,7 @@ private fun AllProductsView(
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                UrgencyGroup.entries.forEach { group ->
+                SmartGroup.entries.forEach { group ->
                     val products = grouped[group] ?: emptyList()
                     if (products.isEmpty()) return@forEach
 
@@ -385,7 +385,7 @@ private fun FilterPill(
 
 @Composable
 private fun GroupHeader(
-    group: UrgencyGroup,
+    group: SmartGroup,
     count: Int,
     expanded: Boolean,
     onToggle: () -> Unit,

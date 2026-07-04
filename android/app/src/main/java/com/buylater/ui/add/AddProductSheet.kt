@@ -58,10 +58,17 @@ private val StepDotInactive = AppBorderSubtle
 @Composable
 fun AddProductSheet(
     viewModel: AddProductViewModel = hiltViewModel(),
+    defaultListId: String? = null,
     onDismiss: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    LaunchedEffect(defaultListId) {
+        if (defaultListId != null) {
+            viewModel.setDefaultListId(defaultListId)
+        }
+    }
 
     if (uiState.saved) {
         LaunchedEffect(Unit) {

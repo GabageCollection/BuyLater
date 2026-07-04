@@ -117,6 +117,15 @@ class AddProductViewModel @Inject constructor(
     }
 
     /**
+     * 设置默认清单ID（用于从清单详情页进入时）。
+     */
+    fun setDefaultListId(listId: String) {
+        _uiState.update { state ->
+            state.copy(selectedListIds = listOf(listId))
+        }
+    }
+
+    /**
      * 当前步骤是否允许前进。
      */
     fun canGoForward(): Boolean {
