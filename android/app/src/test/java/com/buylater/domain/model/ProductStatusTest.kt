@@ -25,9 +25,9 @@ class ProductStatusTest {
     }
 
     @Test
-    fun `未知 id 返回默认 CAPTURED`() {
-        assertEquals(ProductStatus.CAPTURED, ProductStatus.fromId("unknown"))
-        assertEquals(ProductStatus.CAPTURED, ProductStatus.fromId(""))
-        assertEquals(ProductStatus.CAPTURED, ProductStatus.fromId("invalid"))
+    fun `Deprecated 别名指向正确的新状态`() {
+        assertEquals(ProductStatus.CAPTURED, ProductStatus.WANT)
+        assertEquals(ProductStatus.REVIEW_DUE, ProductStatus.PENDING_DECISION)
+        assertEquals(ProductStatus.BOUGHT, ProductStatus.PURCHASED)
     }
 }
