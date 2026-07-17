@@ -3,7 +3,7 @@ package com.buylater.ui.wishlist
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.buylater.data.local.FilterPreferences
-import com.buylater.data.repository.ProductRepository
+import com.buylater.domain.repository.ProductRepository
 import com.buylater.domain.model.ListSortRule
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
@@ -99,7 +99,7 @@ data class WishlistUiState(
             // 快速标签
             result = when (quickTag) {
                 QuickTag.ALL -> result
-                QuickTag.UNLISTED -> result.filter { it.listIds.isEmpty() || it.listIds == listOf(DEFAULT_LIST_ID) }
+                QuickTag.UNLISTED -> result.filter { it.listIds.isEmpty() }
                 QuickTag.RECENTLY_EDITED -> {
                     val sevenDaysAgo = Instant.now().minus(7, ChronoUnit.DAYS)
                     result.filter { it.updatedAt.isAfter(sevenDaysAgo) }
@@ -117,12 +117,12 @@ data class WishlistUiState(
             // 优先级
             activePriorityFilter?.let { priority -> result = result.filter { it.priority == priority } }
 
-            // 价格区间
+            // 价格区间：上限为开区间，避免边界值同时命中两个区间（如 100 元）
             if (activePriceRange != PriceRangeFilter.ALL) {
                 result = result.filter { product ->
                     val price = product.currentPrice ?: return@filter false
                     val minOk = activePriceRange.min?.let { price >= it } != false
-                    val maxOk = activePriceRange.max?.let { price <= it } != false
+                    val maxOk = activePriceRange.max?.let { price < it } != false
                     minOk && maxOk
                 }
             }
@@ -170,14 +170,14 @@ class WishlistViewModel @Inject constructor(
     val uiState: StateFlow<WishlistUiState>
 
     init {
-        // 从持久化中恢复筛选状态
+        // 从持久化中恢复筛选状态，读取失败时回退默认值（防止枚举重命名后崩溃）
         val initialState = WishlistUiState(
-            selectedTab = WishlistTab.valueOf(filterPreferences.getSelectedTab()),
-            quickTag = QuickTag.valueOf(filterPreferences.getQuickTag()),
+            selectedTab = runCatching { WishlistTab.valueOf(filterPreferences.getSelectedTab()) }.getOrDefault(WishlistTab.LISTS),
+            quickTag = runCatching { QuickTag.valueOf(filterPreferences.getQuickTag()) }.getOrDefault(QuickTag.ALL),
             selectedListIds = filterPreferences.getSelectedListIds().toList(),
-            activeStatusFilter = filterPreferences.getActiveStatus()?.let { ProductStatus.valueOf(it) },
-            activePriorityFilter = filterPreferences.getActivePriority()?.let { Priority.valueOf(it) },
-            activePriceRange = PriceRangeFilter.valueOf(filterPreferences.getActivePriceRange()),
+            activeStatusFilter = filterPreferences.getActiveStatus()?.let { runCatching { ProductStatus.valueOf(it) }.getOrNull() },
+            activePriorityFilter = filterPreferences.getActivePriority()?.let { runCatching { Priority.valueOf(it) }.getOrNull() },
+            activePriceRange = runCatching { PriceRangeFilter.valueOf(filterPreferences.getActivePriceRange()) }.getOrDefault(PriceRangeFilter.ALL),
             activeFestivalFilter = filterPreferences.getActiveFestival(),
         )
         _uiState = MutableStateFlow(initialState)

@@ -48,10 +48,8 @@ fun getAvailableActions(product: Product): List<ProductActionItem> {
         ProductStatus.REVIEW_DUE -> listOf(
             ProductActionItem(ProductAction.MarkAsBought, true),
             ProductActionItem(ProductAction.Abandon),
-            ProductActionItem(ProductAction.CoolAgain),
-            ProductActionItem(ProductAction.WaitForPrice),
-            ProductActionItem(ProductAction.WaitForFestival),
-            ProductActionItem(ProductAction.ContinueWaiting)
+            ProductActionItem(ProductAction.ContinueWaiting),
+            ProductActionItem(ProductAction.DeleteProduct)
         )
 
         ProductStatus.WAITING_PRICE -> listOf(

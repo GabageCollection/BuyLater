@@ -2,12 +2,15 @@ package com.buylater.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.buylater.data.repository.FestivalRepository
-import com.buylater.data.repository.ProductRepository
+import com.buylater.domain.repository.FestivalRepository
+import com.buylater.domain.repository.ProductRepository
+import com.buylater.domain.repository.ShoppingListRepository
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
+import com.buylater.domain.model.ProductAction
 import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.getHomeSections
+import com.buylater.domain.usecase.ExecuteProductActionUseCase
 import com.buylater.ui.festival.ReviewStats
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -28,15 +31,15 @@ data class HomeUiState(
     val upcomingFestivals: List<com.buylater.domain.model.FestivalSummary> = emptyList(),
     val reviewStats: ReviewStats = ReviewStats(),
     val recent: List<Product> = emptyList(),
-    val totalCount: Int = 0,
     val isSaving: Boolean = false,
-    val saved: Boolean = false,
 )
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val productRepository: ProductRepository,
+    private val shoppingListRepository: ShoppingListRepository,
     private val festivalRepository: FestivalRepository,
+    private val executeProductActionUseCase: ExecuteProductActionUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -68,9 +71,7 @@ class HomeViewModel @Inject constructor(
                         coolingAbandonedCount = abandoned.count { it.coolingStartAt != null },
                     ),
                     recent = sections.recent,
-                    totalCount = products.size,
                     isSaving = _uiState.value.isSaving,
-                    saved = _uiState.value.saved,
                 )
             }.collect { state -> _uiState.value = state }
         }
@@ -78,7 +79,7 @@ class HomeViewModel @Inject constructor(
 
     /** 更新快速输入框内容 */
     fun onQuickInputChange(value: String) {
-        _uiState.update { it.copy(quickInput = value, saved = false) }
+        _uiState.update { it.copy(quickInput = value) }
     }
 
     /**
@@ -86,6 +87,7 @@ class HomeViewModel @Inject constructor(
      * 快速创建的商品默认进入"已记录"状态，并关联到默认清单。
      */
     fun quickRecord() {
+        if (_uiState.value.isSaving) return
         val title = _uiState.value.quickInput.trim()
         if (title.isBlank()) return
 
@@ -121,11 +123,12 @@ class HomeViewModel @Inject constructor(
                 abandonedReason = null,
             )
             productRepository.insertProduct(product)
+            // 快速记录默认关联到默认清单
+            shoppingListRepository.addProductToList(product.id, "default")
             _uiState.update {
                 it.copy(
                     quickInput = "",
                     isSaving = false,
-                    saved = true,
                 )
             }
         }
@@ -135,13 +138,9 @@ class HomeViewModel @Inject constructor(
     fun markAsBought(productId: String) {
         viewModelScope.launch {
             val product = productRepository.getProductById(productId).first() ?: return@launch
-            val updated = product.copy(
-                status = ProductStatus.BOUGHT,
-                purchasedAt = Instant.now(),
-                purchasedPrice = product.currentPrice,
-                updatedAt = Instant.now(),
+            productRepository.updateProduct(
+                executeProductActionUseCase(product, ProductAction.MarkAsBought),
             )
-            productRepository.updateProduct(updated)
         }
     }
 
@@ -149,11 +148,9 @@ class HomeViewModel @Inject constructor(
     fun markAbandoned(productId: String) {
         viewModelScope.launch {
             val product = productRepository.getProductById(productId).first() ?: return@launch
-            val updated = product.copy(
-                status = ProductStatus.ABANDONED,
-                updatedAt = Instant.now(),
+            productRepository.updateProduct(
+                executeProductActionUseCase(product, ProductAction.Abandon),
             )
-            productRepository.updateProduct(updated)
         }
     }
 }

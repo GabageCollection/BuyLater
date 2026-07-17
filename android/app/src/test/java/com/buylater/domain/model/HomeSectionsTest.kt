@@ -54,7 +54,6 @@ class HomeSectionsTest {
             id = id,
             name = name,
             date = date,
-            emoji = "🎉",
             color = 0xFFF59E0B,
         )
     }
@@ -372,6 +371,25 @@ class HomeSectionsTest {
             now = now,
         )
         assertEquals(1, sections.upcomingFestivals.size)
+    }
+
+    @Test
+    fun `upcomingFestivals excludes past festivals`() {
+        val festival = createFestival(
+            id = "past",
+            name = "已过期购物节",
+            date = "2026-07-01",
+        )
+        val product = createProduct(
+            festivalId = "past",
+            updatedAt = now,
+        )
+        val sections = getHomeSections(
+            products = listOf(product),
+            festivals = listOf(festival),
+            now = now,
+        )
+        assertEquals(0, sections.upcomingFestivals.size)
     }
 
     @Test

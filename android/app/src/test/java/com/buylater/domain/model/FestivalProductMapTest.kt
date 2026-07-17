@@ -12,21 +12,18 @@ class FestivalProductMapTest {
         id = "618",
         name = "618",
         date = "2026-06-18",
-        emoji = "🛍️",
         color = 0xFFEC4899
     )
     private val festivalDouble11 = ShoppingFestival(
         id = "double11",
         name = "双11",
         date = "2026-11-11",
-        emoji = "🎉",
         color = 0xFFF59E0B
     )
     private val festivalDouble12 = ShoppingFestival(
         id = "double12",
         name = "双12",
         date = "2026-12-12",
-        emoji = "🎁",
         color = 0xFF8B5CF6
     )
 

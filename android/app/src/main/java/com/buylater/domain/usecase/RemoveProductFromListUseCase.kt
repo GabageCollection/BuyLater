@@ -1,12 +1,12 @@
 package com.buylater.domain.usecase
 
-import com.buylater.data.repository.ProductRepository
+import com.buylater.domain.repository.ShoppingListRepository
 import javax.inject.Inject
 
 class RemoveProductFromListUseCase @Inject constructor(
-    private val productRepository: ProductRepository,
+    private val shoppingListRepository: ShoppingListRepository,
 ) {
     suspend operator fun invoke(productId: String, listId: String) {
-        productRepository.removeProductFromList(productId, listId)
+        shoppingListRepository.removeProductFromList(productId, listId)
     }
 }

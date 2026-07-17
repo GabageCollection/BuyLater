@@ -77,11 +77,30 @@ fun ProductFilterPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "筛选商品",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = AppFg,
-                )
+                Column {
+                    Text(
+                        text = "筛选商品",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = AppFg,
+                    )
+                    val summary = buildFilterSummary(
+                        lists = lists,
+                        selectedListIds = selectedListIds,
+                        activeStatus = activeStatus,
+                        activePriority = activePriority,
+                        activePriceRange = activePriceRange,
+                        activeFestival = activeFestival,
+                        festivals = festivals,
+                    )
+                    if (summary.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = summary,
+                            fontSize = 13.sp,
+                            color = AppFgMuted,
+                        )
+                    }
+                }
                 TextButton(onClick = onClear) {
                     Text("重置", fontSize = 14.sp, color = AppFgMuted)
                 }
@@ -243,4 +262,31 @@ private fun FilterChip(
             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
         )
     }
+}
+
+private fun buildFilterSummary(
+    lists: List<ShoppingList>,
+    selectedListIds: List<String>,
+    activeStatus: ProductStatus?,
+    activePriority: Priority?,
+    activePriceRange: PriceRangeFilter,
+    activeFestival: String?,
+    festivals: List<ShoppingFestival>,
+): String {
+    val parts = mutableListOf<String>()
+    selectedListIds.forEach { id ->
+        lists.find { it.id == id }?.let { parts.add(it.name) }
+    }
+    activeStatus?.let { parts.add(it.displayName) }
+    activePriority?.let { parts.add(it.displayName) }
+    if (activePriceRange != PriceRangeFilter.ALL) {
+        parts.add(activePriceRange.label)
+    }
+    activeFestival?.let { fid ->
+        festivals.find { it.id == fid }?.let { parts.add(it.name) }
+    }
+    if (parts.isEmpty()) return ""
+    val count = parts.size
+    val label = if (count <= 2) parts.joinToString("、") else "${parts[0]}、${parts[1]} 等"
+    return "已选 $count 项：$label"
 }

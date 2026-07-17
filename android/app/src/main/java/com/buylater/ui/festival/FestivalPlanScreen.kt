@@ -16,6 +16,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,11 +40,14 @@ import com.buylater.core.design.EmptyState
 import com.buylater.core.design.StatusChip
 import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.theme.*
-import com.buylater.core.util.formatPrice
 import com.buylater.core.util.getCategoryEmoji
-import com.buylater.domain.model.FESTIVAL_EMOJI_OPTIONS
+import com.buylater.core.util.formatPrice
+import com.buylater.domain.model.FESTIVAL_COLOR_OPTIONS
+import com.buylater.domain.model.ShoppingFestival
 import com.buylater.ui.festival.components.ReviewStatItem
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
 private const val DAYS_IN_WEEK = 7
@@ -51,6 +57,8 @@ private val CardCornerRadius = CardCorner
 @Composable
 fun FestivalPlanScreen(viewModel: FestivalPlanViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var editingFestival by remember { mutableStateOf<ShoppingFestival?>(null) }
+    var deletingFestival by remember { mutableStateOf<ShoppingFestival?>(null) }
 
     LazyColumn(
         modifier = Modifier
@@ -100,7 +108,11 @@ fun FestivalPlanScreen(viewModel: FestivalPlanViewModel = hiltViewModel()) {
         }
 
         items(upcoming, key = { it.festival.id }) { group ->
-            FestivalGroupCard(group = group)
+            FestivalGroupCard(
+                group = group,
+                onEditDate = { editingFestival = it },
+                onDelete = { deletingFestival = it },
+            )
         }
 
         if (ended.isNotEmpty()) {
@@ -111,7 +123,11 @@ fun FestivalPlanScreen(viewModel: FestivalPlanViewModel = hiltViewModel()) {
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         ended.forEach { group ->
-                            FestivalGroupCard(group = group)
+                            FestivalGroupCard(
+                                group = group,
+                                onEditDate = { editingFestival = it },
+                                onDelete = { deletingFestival = it },
+                            )
                         }
                     }
                 }
@@ -136,18 +152,48 @@ fun FestivalPlanScreen(viewModel: FestivalPlanViewModel = hiltViewModel()) {
             if (showAddDialog) {
                 AddFestivalDialog(
                     onDismiss = { showAddDialog = false },
-                    onConfirm = { n, d, e, c ->
-                        viewModel.addCustomFestival(n, d, e, c)
+                    onConfirm = { n, d, c ->
+                        viewModel.addCustomFestival(n, d, c)
                         showAddDialog = false
                     },
                 )
             }
         }
     }
+
+    editingFestival?.let { festival ->
+        FestivalDatePickerDialog(
+            onDismiss = { editingFestival = null },
+            onConfirm = { date ->
+                viewModel.updateFestivalDate(festival.id, date)
+                editingFestival = null
+            },
+        )
+    }
+
+    deletingFestival?.let { festival ->
+        AlertDialog(
+            onDismissRequest = { deletingFestival = null },
+            title = { Text("删除购物节") },
+            text = { Text("确定删除「${festival.name}」吗？删除后不再出现在时间线中。") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteFestival(festival.id)
+                        deletingFestival = null
+                    },
+                ) { Text("删除", color = AppAccent) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingFestival = null }) { Text("取消") }
+            },
+        )
+    }
 }
 
 @Composable
 private fun ReviewStatsCard(stats: ReviewStats, modifier: Modifier = Modifier) {
+    val purchasedSubtext = if (stats.purchasedCount == 0) "暂无冲动购买" else "冲动购买 ${stats.purchasedCount} 件"
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -157,7 +203,7 @@ private fun ReviewStatsCard(stats: ReviewStats, modifier: Modifier = Modifier) {
             .padding(18.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        ReviewStatItem("已购", stats.purchasedCount.toString(), "暂无冲动购买", Modifier.weight(1f))
+        ReviewStatItem("已购", stats.purchasedCount.toString(), purchasedSubtext, Modifier.weight(1f))
         ReviewStatItem("放弃", stats.abandonedCount.toString(), "省下 ¥${formatPrice(stats.abandonedTotalSaved)}", Modifier.weight(1f))
         ReviewStatItem("达目标价", stats.priceReachedCount.toString(), "推荐关注", Modifier.weight(1f))
     }
@@ -213,7 +259,12 @@ private fun ExpandableSectionHeader(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FestivalGroupCard(group: FestivalGroup, modifier: Modifier = Modifier) {
+private fun FestivalGroupCard(
+    group: FestivalGroup,
+    onEditDate: (ShoppingFestival) -> Unit,
+    onDelete: (ShoppingFestival) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var expanded by rememberSaveable { mutableStateOf(!group.hasEnded && group.stats.itemCount > 0) }
     val daysLabel = when (group.daysUntil) {
         0 -> "今天"
@@ -242,7 +293,12 @@ private fun FestivalGroupCard(group: FestivalGroup, modifier: Modifier = Modifie
                     .background(AppSubtleBg, RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(group.festival.emoji, fontSize = 22.sp)
+                Text(
+                    text = group.festival.name.take(1),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(group.festival.color),
+                )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -269,6 +325,24 @@ private fun FestivalGroupCard(group: FestivalGroup, modifier: Modifier = Modifie
                     color = if (group.daysUntil <= 3) AppAccent else AppFgSecondary,
                 )
             }
+            Icon(
+                imageVector = Icons.Default.Edit,
+                contentDescription = "修改日期",
+                tint = AppFgMuted,
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .clickable { onEditDate(group.festival) },
+            )
+            Icon(
+                imageVector = Icons.Default.Delete,
+                contentDescription = "删除购物节",
+                tint = AppFgMuted,
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .clickable { onDelete(group.festival) },
+            )
             val rotation by animateFloatAsState(
                 targetValue = if (expanded) 180f else 0f,
                 animationSpec = AnimationTokens.tweenFast(),
@@ -346,10 +420,12 @@ private fun FestivalGroupCard(group: FestivalGroup, modifier: Modifier = Modifie
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddFestivalDialog(onDismiss: () -> Unit, onConfirm: (String, String, String, Long) -> Unit) {
+private fun AddFestivalDialog(onDismiss: () -> Unit, onConfirm: (String, String, Long) -> Unit) {
     var name by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("") }
-    var selectedEmoji by remember { mutableStateOf(FESTIVAL_EMOJI_OPTIONS.first()) }
+    var selectedColor by remember { mutableStateOf(FESTIVAL_COLOR_OPTIONS.first()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("添加购物节") },
@@ -365,34 +441,38 @@ private fun AddFestivalDialog(onDismiss: () -> Unit, onConfirm: (String, String,
                 )
                 OutlinedTextField(
                     value = date,
-                    onValueChange = { date = it },
-                    label = { Text("日期 (yyyy-MM-dd)") },
-                    placeholder = { Text("例如：2026-11-25") },
-                    modifier = Modifier.fillMaxWidth(),
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("日期") },
+                    placeholder = { Text("点击选择日期") },
+                    modifier = Modifier.fillMaxWidth().clickable { showDatePicker = true },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = "选择日期",
+                            modifier = Modifier.clickable { showDatePicker = true },
+                        )
+                    },
                 )
-                Text("图标", fontSize = 13.sp, color = AppFgMuted)
+                Text("颜色", fontSize = 13.sp, color = AppFgMuted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FESTIVAL_EMOJI_OPTIONS.forEach { (emoji, color) ->
-                        val selected = selectedEmoji.first == emoji
+                    FESTIVAL_COLOR_OPTIONS.forEach { color ->
+                        val selected = selectedColor == color
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
                                 .background(
-                                    if (selected) Color(color).copy(alpha = 0.2f) else AppSubtleBg,
+                                    Color(color),
                                     RoundedCornerShape(10.dp),
                                 )
                                 .border(
-                                    1.dp,
-                                    if (selected) Color(color) else AppBorder,
+                                    2.dp,
+                                    if (selected) AppFg else Color.Transparent,
                                     RoundedCornerShape(10.dp),
                                 )
-                                .clickable { selectedEmoji = Pair(emoji, color) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(emoji, fontSize = 20.sp)
-                        }
+                                .clickable { selectedColor = color },
+                        )
                     }
                 }
             }
@@ -401,7 +481,7 @@ private fun AddFestivalDialog(onDismiss: () -> Unit, onConfirm: (String, String,
             TextButton(
                 onClick = {
                     if (name.isNotBlank() && date.isNotBlank()) {
-                        onConfirm(name.trim(), date.trim(), selectedEmoji.first, selectedEmoji.second)
+                        onConfirm(name.trim(), date.trim(), selectedColor)
                     }
                 },
                 enabled = name.isNotBlank() && date.isNotBlank(),
@@ -409,4 +489,48 @@ private fun AddFestivalDialog(onDismiss: () -> Unit, onConfirm: (String, String,
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )
+
+    if (showDatePicker) {
+        FestivalDatePickerDialog(
+            onDismiss = { showDatePicker = false },
+            onConfirm = { picked ->
+                date = picked
+                showDatePicker = false
+            },
+        )
+    }
+}
+
+/**
+ * 共用的日期选择对话框。
+ * selectedDateMillis 是 UTC 零点毫秒，必须用 [ZoneOffset.UTC] 转 LocalDate，
+ * 用 systemDefault 在 UTC 负时区会少一天。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FestivalDatePickerDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    val datePickerState = rememberDatePickerState()
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val millis = datePickerState.selectedDateMillis
+                    if (millis != null) {
+                        val localDate = Instant.ofEpochMilli(millis)
+                            .atZone(ZoneOffset.UTC)
+                            .toLocalDate()
+                        onConfirm(localDate.toString())
+                    } else {
+                        onDismiss()
+                    }
+                }
+            ) { Text("确定") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    ) {
+        DatePicker(state = datePickerState)
+    }
 }

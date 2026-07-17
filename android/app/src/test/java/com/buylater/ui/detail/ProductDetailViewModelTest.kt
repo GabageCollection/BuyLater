@@ -1,17 +1,23 @@
 package com.buylater.ui.detail
 
 import app.cash.turbine.test
-import com.buylater.data.repository.ProductRepository
+import com.buylater.domain.repository.FestivalRepository
+import com.buylater.domain.repository.ProductRepository
+import com.buylater.domain.repository.ShoppingListRepository
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductAction
 import com.buylater.domain.model.ProductStatus
+import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.ShoppingList
+import com.buylater.domain.model.getAvailableActions
+import com.buylater.domain.usecase.DetermineProductStatusUseCase
+import com.buylater.domain.usecase.ExecuteProductActionUseCase
+import com.buylater.domain.usecase.SaveProductUseCase
 import io.mockk.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.*
 import org.junit.After
 import org.junit.Assert.*
@@ -25,18 +31,27 @@ class ProductDetailViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
 
     private lateinit var productRepository: ProductRepository
+    private lateinit var shoppingListRepository: ShoppingListRepository
+    private lateinit var festivalRepository: FestivalRepository
+    private lateinit var saveProductUseCase: SaveProductUseCase
 
     private val listsFlow = MutableStateFlow<List<ShoppingList>>(emptyList())
     private val productFlow = MutableStateFlow<Product?>(null)
+    private val festivalsFlow = MutableStateFlow<List<ShoppingFestival>>(emptyList())
 
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
 
         productRepository = mockk(relaxed = true)
+        shoppingListRepository = mockk(relaxed = true)
+        festivalRepository = mockk(relaxed = true)
+        saveProductUseCase = mockk(relaxed = true)
 
-        every { productRepository.getAllLists() } returns listsFlow
+        every { shoppingListRepository.getAllLists() } returns listsFlow
         every { productRepository.getProductById(any()) } returns productFlow
+        every { festivalRepository.loadPresetFestivalsFlow() } returns festivalsFlow
+        every { festivalRepository.loadPresetFestivals() } answers { festivalsFlow.value }
     }
 
     @After
@@ -86,7 +101,7 @@ class ProductDetailViewModelTest {
 
     @Test
     fun `标记已购买更新状态`() = runTest {
-        val product = createProduct("p1", "测试商品", status = ProductStatus.CAPTURED, currentPrice = 99.0)
+        val product = createProduct("p1", "测试商品", status = ProductStatus.READY_TO_BUY, currentPrice = 99.0)
         productFlow.value = product
 
         val viewModel = createViewModel()
@@ -96,7 +111,7 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
 
         coVerify {
-            productRepository.updateProduct(match {
+            saveProductUseCase.update(match {
                 it.status == ProductStatus.BOUGHT && it.purchasedPrice == 99.0
             })
         }
@@ -104,7 +119,7 @@ class ProductDetailViewModelTest {
 
     @Test
     fun `标记已放弃并记录原因`() = runTest {
-        val product = createProduct("p1", "测试商品", status = ProductStatus.CAPTURED)
+        val product = createProduct("p1", "测试商品", status = ProductStatus.REVIEW_DUE)
         productFlow.value = product
 
         val viewModel = createViewModel()
@@ -114,7 +129,7 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
 
         coVerify {
-            productRepository.updateProduct(match {
+            saveProductUseCase.update(match {
                 it.status == ProductStatus.ABANDONED && it.abandonedReason == "不急需"
             })
         }
@@ -128,11 +143,11 @@ class ProductDetailViewModelTest {
         val viewModel = createViewModel()
         viewModel.loadProduct("p1")
         advanceUntilIdle()
-        viewModel.reCapture()
+        viewModel.executeAction(ProductAction.ReCapture)
         advanceUntilIdle()
 
         coVerify {
-            productRepository.updateProduct(match {
+            saveProductUseCase.update(match {
                 it.status == ProductStatus.CAPTURED &&
                     it.purchasedAt == null &&
                     it.purchasedPrice == null &&
@@ -161,17 +176,17 @@ class ProductDetailViewModelTest {
 
     @Test
     fun `再冷静7天设置冷静期`() = runTest {
-        val product = createProduct("p1", "测试商品", status = ProductStatus.CAPTURED)
+        val product = createProduct("p1", "测试商品", status = ProductStatus.REVIEW_DUE)
         productFlow.value = product
 
         val viewModel = createViewModel()
         viewModel.loadProduct("p1")
         advanceUntilIdle()
-        viewModel.coolAgain(7)
+        viewModel.executeAction(ProductAction.CoolAgain)
         advanceUntilIdle()
 
         coVerify {
-            productRepository.updateProduct(match {
+            saveProductUseCase.update(match {
                 it.status == ProductStatus.COOLING && it.coolingStartAt != null && it.coolingEndAt != null
             })
         }
@@ -191,11 +206,11 @@ class ProductDetailViewModelTest {
         val viewModel = createViewModel()
         viewModel.loadProduct("p1")
         advanceUntilIdle()
-        viewModel.continueWaiting()
+        viewModel.executeAction(ProductAction.ContinueWaiting)
         advanceUntilIdle()
 
         coVerify {
-            productRepository.updateProduct(match {
+            saveProductUseCase.update(match {
                 it.status == ProductStatus.CAPTURED &&
                     it.coolingStartAt == null &&
                     it.coolingEndAt == null
@@ -217,11 +232,11 @@ class ProductDetailViewModelTest {
         val viewModel = createViewModel()
         viewModel.loadProduct("p1")
         advanceUntilIdle()
-        viewModel.skipCooling()
+        viewModel.executeAction(ProductAction.SkipCooling)
         advanceUntilIdle()
 
         coVerify {
-            productRepository.updateProduct(match {
+            saveProductUseCase.update(match {
                 it.status == ProductStatus.REVIEW_DUE &&
                     it.coolingStartAt == null &&
                     it.coolingEndAt == null
@@ -237,11 +252,11 @@ class ProductDetailViewModelTest {
         val viewModel = createViewModel()
         viewModel.loadProduct("p1")
         advanceUntilIdle()
-        viewModel.waitForPrice()
+        viewModel.executeAction(ProductAction.WaitForPrice)
         advanceUntilIdle()
 
         coVerify {
-            productRepository.updateProduct(match { it.status == ProductStatus.WAITING_PRICE })
+            saveProductUseCase.update(match { it.status == ProductStatus.WAITING_PRICE })
         }
     }
 
@@ -253,29 +268,11 @@ class ProductDetailViewModelTest {
         val viewModel = createViewModel()
         viewModel.loadProduct("p1")
         advanceUntilIdle()
-        viewModel.waitForFestival()
+        viewModel.executeAction(ProductAction.WaitForFestival)
         advanceUntilIdle()
 
         coVerify {
-            productRepository.updateProduct(match { it.status == ProductStatus.WAITING_FESTIVAL })
-        }
-    }
-
-    @Test
-    fun `设置目标购物节同时切换状态`() = runTest {
-        val product = createProduct("p1", "测试商品")
-        productFlow.value = product
-
-        val viewModel = createViewModel()
-        viewModel.loadProduct("p1")
-        advanceUntilIdle()
-        viewModel.setTargetFestival("double11")
-        advanceUntilIdle()
-
-        coVerify {
-            productRepository.updateProduct(match {
-                it.festivalId == "double11" && it.status == ProductStatus.WAITING_FESTIVAL
-            })
+            saveProductUseCase.update(match { it.status == ProductStatus.WAITING_FESTIVAL })
         }
     }
 
@@ -292,7 +289,7 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
 
         coVerify {
-            productRepository.updateProduct(match { it.status == ProductStatus.REVIEW_DUE })
+            saveProductUseCase.update(match { it.status == ProductStatus.REVIEW_DUE })
         }
     }
 
@@ -305,13 +302,91 @@ class ProductDetailViewModelTest {
         viewModel.loadProduct("p1")
         advanceUntilIdle()
 
-        val actions = viewModel.availableActions
+        val actions = getAvailableActions(viewModel.uiState.value.product!!)
         assertTrue(actions.isNotEmpty())
         assertEquals(ProductAction.ContinueWaiting, actions.first().action)
     }
 
+    @Test
+    fun `编辑条件动作进入编辑模式且不直接持久化`() = runTest {
+        val product = createProduct("p1", "测试商品", status = ProductStatus.CAPTURED)
+        productFlow.value = product
+
+        val viewModel = createViewModel()
+        viewModel.loadProduct("p1")
+        advanceUntilIdle()
+
+        viewModel.executeAction(ProductAction.EditConditions)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.editMode)
+        coVerify(exactly = 0) { saveProductUseCase.update(any()) }
+    }
+
+    @Test
+    fun `updateProduct 重算状态并保存后退出编辑`() = runTest {
+        val product = createProduct("p1", "测试商品", status = ProductStatus.CAPTURED)
+        productFlow.value = product
+
+        val viewModel = createViewModel()
+        viewModel.loadProduct("p1")
+        advanceUntilIdle()
+        viewModel.enterEditMode()
+
+        viewModel.updateProduct(product.copy(currentPrice = 200.0, targetPrice = 100.0, note = "等降价"))
+        advanceUntilIdle()
+
+        coVerify {
+            saveProductUseCase.update(match {
+                it.status == ProductStatus.WAITING_PRICE &&
+                    it.targetPrice == 100.0 &&
+                    it.note == "等降价"
+            })
+        }
+        assertFalse(viewModel.uiState.value.editMode)
+    }
+
+    @Test
+    fun `updateProduct 终态商品保持原状态`() = runTest {
+        val product = createProduct("p1", "测试商品", status = ProductStatus.BOUGHT)
+        productFlow.value = product
+
+        val viewModel = createViewModel()
+        viewModel.loadProduct("p1")
+        advanceUntilIdle()
+
+        viewModel.updateProduct(product.copy(note = "已买到"))
+        advanceUntilIdle()
+
+        coVerify {
+            saveProductUseCase.update(match {
+                it.status == ProductStatus.BOUGHT && it.note == "已买到"
+            })
+        }
+    }
+
+    @Test
+    fun `购物节合并列表暴露到 uiState`() = runTest {
+        val custom = ShoppingFestival("custom_1", "自定义节", "2026-12-12", 0xFF000000)
+        festivalsFlow.value = festivalsFlow.value + custom
+        productFlow.value = createProduct("p1", "测试商品")
+
+        val viewModel = createViewModel()
+        viewModel.loadProduct("p1")
+        advanceUntilIdle()
+
+        assertEquals(listOf(custom), viewModel.uiState.value.availableFestivals)
+    }
+
     private fun createViewModel(): ProductDetailViewModel {
-        return ProductDetailViewModel(productRepository = productRepository)
+        return ProductDetailViewModel(
+            productRepository = productRepository,
+            shoppingListRepository = shoppingListRepository,
+            festivalRepository = festivalRepository,
+            executeProductActionUseCase = ExecuteProductActionUseCase(),
+            determineProductStatusUseCase = DetermineProductStatusUseCase(),
+            saveProductUseCase = saveProductUseCase,
+        )
     }
 
     private fun createProduct(
@@ -319,6 +394,7 @@ class ProductDetailViewModelTest {
         title: String,
         status: ProductStatus = ProductStatus.CAPTURED,
         currentPrice: Double? = null,
+        targetPrice: Double? = null,
         coolingStartAt: Instant? = null,
         coolingEndAt: Instant? = null,
     ): Product = Product(
@@ -331,7 +407,7 @@ class ProductDetailViewModelTest {
         purchaseStrategy = emptyList(),
         tags = emptyList(),
         currentPrice = currentPrice,
-        targetPrice = null,
+        targetPrice = targetPrice,
         platform = null,
         url = null,
         festivalId = null,

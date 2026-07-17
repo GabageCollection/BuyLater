@@ -35,7 +35,7 @@ fun FilterSection(
         )
         FilterChipRow(
             label = "按类型",
-            options = ProductCategory.entries.take(8).map { it.id to "${it.emoji} ${it.displayName}" },
+            options = ProductCategory.entries.take(8).map { it.id to it.displayName },
             selectedId = activeCategory?.id,
             onSelected = { id -> onCategorySelected(id?.let { ProductCategory.fromId(it) }) },
         )

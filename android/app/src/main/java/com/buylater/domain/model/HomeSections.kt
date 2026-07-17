@@ -1,6 +1,8 @@
 package com.buylater.domain.model
 
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * 首页各区块数据组装结果。
@@ -77,8 +79,9 @@ fun getHomeSections(
     }
 
     // 快到了的购物节：未来7天内（含今天）且有绑定商品的购物节
+    val today = LocalDate.ofInstant(now, ZoneId.systemDefault())
     val upcomingFestivals = festivals
-        .filter { getDaysUntil(it.date) <= 7 }
+        .filter { getDaysUntil(it.date, today) in 0..7 }
         .map { festival ->
             val festivalProducts = products
                 .filter { it.festivalId == festival.id }
@@ -90,7 +93,7 @@ fun getHomeSections(
             )
         }
         .filter { it.totalCount > 0 }
-        .sortedBy { getDaysUntil(it.festival.date) }
+        .sortedBy { getDaysUntil(it.festival.date, today) }
 
     // 决策复盘统计
     val boughtCount = products.count { it.status == ProductStatus.BOUGHT }

@@ -1,6 +1,5 @@
 package com.buylater.ui.detail
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -16,12 +15,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -31,10 +28,8 @@ import com.buylater.core.design.InfoRow
 import com.buylater.core.design.SectionCard
 import com.buylater.core.design.StatusChip
 import com.buylater.core.design.animation.AnimationTokens
-import androidx.compose.ui.graphics.Color
 import com.buylater.core.theme.*
 import com.buylater.core.util.*
-import com.buylater.domain.model.PRESET_FESTIVALS
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductAction
@@ -42,9 +37,7 @@ import com.buylater.domain.model.ProductActionItem
 import com.buylater.domain.model.ProductCategory
 import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.getAvailableActions
-import com.buylater.ui.detail.components.CoolingBadge
 import com.buylater.ui.detail.components.ProductDetailSkeleton
-import com.buylater.ui.wishlist.parseColorHex
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -169,7 +162,12 @@ fun ProductDetailScreen(
                                     .background(AppSubtleBg, RoundedCornerShape(16.dp)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(getCategoryEmoji(product.categoryId), fontSize = 26.sp)
+                                Text(
+                                    text = product.title.take(1),
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AppFgSecondary,
+                                )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -215,9 +213,11 @@ fun ProductDetailScreen(
                             }
                         }
 
-                        // ===== 价格与购买条件 =====
+                        // ===== 价格与购买条件（含一句话决策总结） =====
                         SectionCard(title = "什么时候该买？") {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                DecisionSummaryLine(product = product)
+                                Spacer(modifier = Modifier.height(8.dp))
                                 InfoRow(
                                     label = "当前价格",
                                     value = if (product.currentPrice != null) formatPrice(product.currentPrice) else "未设置",
@@ -236,12 +236,12 @@ fun ProductDetailScreen(
                                 } else if (product.isPriceReached) {
                                     InfoRow(
                                         label = "价格状态",
-                                        value = "已达到目标价 🎯",
+                                        value = "已达到目标价",
                                         valueColor = AppAccentStrong,
                                     )
                                 }
                                 val festivalName = product.festivalId?.let { fid ->
-                                    PRESET_FESTIVALS.find { it.id == fid }?.name
+                                    uiState.availableFestivals.find { it.id == fid }?.name
                                 }
                                 InfoRow(
                                     label = "购物节",
@@ -260,11 +260,19 @@ fun ProductDetailScreen(
                                         valueColor = if (cooling.expired) AppAccentStrong else AppFgSecondary,
                                     )
                                 }
+                                InfoRow(
+                                    label = "购买平台",
+                                    value = product.platform ?: "未设置",
+                                )
+                                if (!product.url.isNullOrBlank()) {
+                                    InfoRow(
+                                        label = "商品链接",
+                                        value = product.url,
+                                        valueColor = AppAccentStrong,
+                                    )
+                                }
                             }
                         }
-
-                        // ===== 现在该不该买？ =====
-                        DecisionSummaryCard(product = product)
 
                         // ===== 所属清单 =====
                         val listNames = remember(product.listIds, uiState.availableLists) {
@@ -337,6 +345,16 @@ fun ProductDetailScreen(
         }
     }
 
+    // 编辑购买条件表单（顶部"编辑"按钮与"编辑条件"操作共用入口）
+    if (uiState.editMode && product != null) {
+        EditConditionsSheet(
+            product = product,
+            festivals = uiState.availableFestivals,
+            onSave = viewModel::updateProduct,
+            onDismiss = viewModel::toggleEditMode,
+        )
+    }
+
     // 放弃原因弹窗
     if (uiState.showAbandonDialog) {
         var reason by remember { mutableStateOf("") }
@@ -363,6 +381,61 @@ fun ProductDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = viewModel::toggleAbandonDialog) {
+                    Text("取消")
+                }
+            },
+        )
+    }
+
+    // 标记已购买弹窗（输入实际成交价）
+    if (uiState.showBuyDialog) {
+        var actualPriceText by remember { mutableStateOf(product?.currentPrice?.toString() ?: "") }
+        var priceError by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = viewModel::toggleBuyDialog,
+            title = { Text("标记已购买") },
+            text = {
+                Column {
+                    Text(
+                        "请输入实际成交价（可选，默认为当前价格）",
+                        fontSize = 13.sp,
+                        color = AppFgMuted,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = actualPriceText,
+                        onValueChange = { input ->
+                            val validated = input.takeIf { it.isBlank() } ?: input.toDoubleOrNull()?.toString()
+                            priceError = if (validated == null && input.isNotBlank()) "请输入有效数字" else null
+                            actualPriceText = input
+                        },
+                        placeholder = { Text("例如：199.00", fontSize = 14.sp) },
+                        isError = priceError != null,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                    if (priceError != null) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(priceError!!, fontSize = 12.sp, color = AppAccentStrong)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val price = actualPriceText.toDoubleOrNull()
+                        if (actualPriceText.isBlank() || price != null) {
+                            viewModel.markAsBought(price)
+                        }
+                    },
+                    enabled = priceError == null,
+                ) {
+                    Text("确认购买", color = AppAccentStrong)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::toggleBuyDialog) {
                     Text("取消")
                 }
             },
@@ -474,68 +547,53 @@ private fun DetailActionBar(
     }
 }
 
-// ===== 决策总结卡片：现在该不该买？ =====
+// ===== 一句话决策总结 =====
 @Composable
-private fun DecisionSummaryCard(product: Product, modifier: Modifier = Modifier) {
-    val (emoji, title, subtitle, accent) = when {
+private fun DecisionSummaryLine(product: Product, modifier: Modifier = Modifier) {
+    val (title, subtitle) = when {
         product.status == ProductStatus.BOUGHT ->
-            Quad("✅", "已购买", "这件商品已经购买完成", AppFg)
+            "已购买" to "这件商品已经购买完成"
         product.status == ProductStatus.ABANDONED ->
-            Quad("🗑️", "已放弃", product.abandonedReason ?: "已经决定不买", AppFgMuted)
+            "已放弃" to (product.abandonedReason ?: "已经决定不买")
         product.isPriceReached ->
-            Quad("🎯", "可以考虑购买", "当前价格已达到或低于目标价", AppAccentStrong)
+            "可以考虑购买" to "当前价格已达到或低于目标价"
         calculateCooling(product.coolingStartAt, product.coolingEndAt)?.expired == false ->
-            Quad("🧊", "还在冷静期", "先不急着决定，等冷静期结束再评估", AppFgSecondary)
+            "还在冷静期" to "先不急着决定，等冷静期结束再评估"
         product.targetPrice != null && product.currentPrice != null && product.currentPrice > product.targetPrice ->
-            Quad("⏳", "再等等", "还没达到目标价，可以继续关注价格", AppFgSecondary)
+            "再等等" to "还没达到目标价，可以继续关注价格"
         product.festivalId != null ->
-            Quad("🎉", "等购物节", "可以等到购物节再决定", AppFgSecondary)
+            "等购物节" to "可以等到购物节再决定"
         product.reminderDate != null ->
-            Quad("🔔", "已设提醒", "到提醒日期再来看", AppFgSecondary)
+            "已设提醒" to "到提醒日期再来看"
         else ->
-            Quad("🤔", "暂无明确条件", "可以设置目标价或提醒日期，帮助自己做决定", AppFgMuted)
+            "暂无明确条件" to "可以设置目标价或提醒日期，帮助自己做决定"
     }
 
-    SectionCard(title = "现在该不该买？", modifier = modifier) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(AppSubtleBg, RoundedCornerShape(14.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(emoji, fontSize = 24.sp)
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    title,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = accent,
-                )
-                if (subtitle.isNotBlank()) {
-                    Text(
-                        subtitle,
-                        fontSize = 13.sp,
-                        color = AppFgMuted,
-                        lineHeight = 18.sp,
-                    )
-                }
-            }
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .background(AppAccentStrong, RoundedCornerShape(50)),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = AppFg,
+            )
+            Text(
+                subtitle,
+                fontSize = 12.sp,
+                color = AppFgMuted,
+            )
         }
     }
 }
-
-private data class Quad(
-    val emoji: String,
-    val title: String,
-    val subtitle: String,
-    val accent: Color,
-)
 
 @Composable
 private fun DetailTagChip(text: String) {
@@ -552,7 +610,7 @@ private fun DetailTagChip(text: String) {
 @Composable
 private fun DetailListChip(name: String) {
     Text(
-        text = "📝 $name",
+        text = name,
         fontSize = 12.sp,
         color = AppFgSecondary,
         modifier = Modifier

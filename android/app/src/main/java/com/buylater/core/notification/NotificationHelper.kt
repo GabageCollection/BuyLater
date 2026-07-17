@@ -12,7 +12,13 @@ import com.buylater.BuyLaterApplication
 import com.buylater.MainActivity
 
 object NotificationHelper {
-    fun showReminder(context: Context, title: String, body: String) {
+    /**
+     * 展示一条提醒通知。
+     *
+     * @param productId 关联的商品 id。传入时 notificationId 由"通知类型 + 商品"共同决定，
+     *                  不同商品的同类提醒不会互相覆盖；不传则按标题聚合（如购物节汇总提醒）。
+     */
+    fun showReminder(context: Context, title: String, body: String, productId: String? = null) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) return
 
@@ -33,6 +39,12 @@ object NotificationHelper {
             .setAutoCancel(true)
             .build()
 
-        NotificationManagerCompat.from(context).notify(title.hashCode(), notification)
+        // 通知 id：按"通知类型（标题）+ 商品"区分，避免不同商品的同类提醒互相覆盖
+        val notificationId = if (productId != null) {
+            31 * title.hashCode() + productId.hashCode()
+        } else {
+            title.hashCode()
+        }
+        NotificationManagerCompat.from(context).notify(notificationId, notification)
     }
 }

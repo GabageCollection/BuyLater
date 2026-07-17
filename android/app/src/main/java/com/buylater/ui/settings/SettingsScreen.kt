@@ -1,5 +1,8 @@
 package com.buylater.ui.settings
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,10 +15,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,9 +29,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.BuildConfig
 import com.buylater.core.theme.*
 import com.buylater.data.local.SettingsPreferences
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * 设置页：主题、通知、数据管理、关于入口。
+ *
+ * 颜色统一走 MaterialTheme.colorScheme，使主题选择（浅色/深色）在本页即时可见。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,6 +46,21 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val colorScheme = MaterialTheme.colorScheme
+
+    // 备份导出/恢复的文件选择器
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> uri?.let(viewModel::exportBackup) }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> uri?.let(viewModel::importBackup) }
+
+    // ViewModel 一次性提示（导出/恢复/重置结果）
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    }
 
     Scaffold(
         topBar = {
@@ -45,7 +70,7 @@ fun SettingsScreen(
                         "设置",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = AppFg,
+                        color = colorScheme.onBackground,
                     )
                 },
                 navigationIcon = {
@@ -53,13 +78,13 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "返回",
-                            tint = AppFg,
+                            tint = colorScheme.onBackground,
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = AppWarmBg,
-                    scrolledContainerColor = AppWarmBg,
+                    containerColor = colorScheme.background,
+                    scrolledContainerColor = colorScheme.background,
                 ),
             )
         },
@@ -67,7 +92,7 @@ fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(AppWarmBg)
+                .background(colorScheme.background)
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
@@ -94,17 +119,24 @@ fun SettingsScreen(
                     SettingsActionRow(
                         label = "导出备份",
                         subtitle = "将商品和清单导出为 JSON 文件",
-                        onClick = { /* TODO: 通过 ActivityResultLauncher 实现 */ },
+                        onClick = {
+                            val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                            exportLauncher.launch("buylater_backup_$timestamp.json")
+                        },
                     )
                     SettingsActionRow(
                         label = "从备份恢复",
-                        subtitle = "选择 JSON 文件恢复数据",
-                        onClick = { /* TODO: 通过 ActivityResultLauncher 实现 */ },
+                        subtitle = "选择 JSON 文件恢复数据（全量替换，先在原机导出备份）",
+                        onClick = {
+                            // 部分机型/文件管理器把 .json 标成 text/* 或 octet-stream，一并放行；
+                            // 内容由 BackupSerializer 严格校验
+                            importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
+                        },
                     )
                     SettingsActionRow(
                         label = "重置筛选偏好",
                         subtitle = "清除清单页筛选状态，不会删除商品",
-                        onClick = viewModel::clearPreferences,
+                        onClick = viewModel::clearFilterPreferences,
                         isDestructive = true,
                     )
                 }
@@ -132,7 +164,7 @@ private fun SettingsSection(
             text = title,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
-            color = AppFgMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 10.dp),
         )
         content()
@@ -145,6 +177,7 @@ private fun ThemeSelector(
     onSelected: (SettingsPreferences.ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -160,8 +193,8 @@ private fun ThemeSelector(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(if (isSelected) AppFg else AppCardBg)
-                    .border(1.dp, if (isSelected) AppFg else AppBorder, RoundedCornerShape(14.dp))
+                    .background(if (isSelected) colorScheme.primary else colorScheme.surface)
+                    .border(1.dp, if (isSelected) colorScheme.primary else colorScheme.outline, RoundedCornerShape(14.dp))
                     .clickable { onSelected(mode) }
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
@@ -170,7 +203,7 @@ private fun ThemeSelector(
                     text = label,
                     fontSize = 14.sp,
                     fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-                    color = if (isSelected) AppCardBg else AppFg,
+                    color = if (isSelected) colorScheme.onPrimary else colorScheme.onSurface,
                 )
             }
         }
@@ -185,29 +218,30 @@ private fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CardCorner))
-            .background(AppCardBg)
-            .border(1.dp, AppBorder, RoundedCornerShape(CardCorner))
+            .background(colorScheme.surface)
+            .border(1.dp, colorScheme.outline, RoundedCornerShape(CardCorner))
             .clickable { onCheckedChange(!checked) }
             .padding(16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = AppFg)
-            Text(subtitle, fontSize = 12.sp, color = AppFgMuted, lineHeight = 17.sp)
+            Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = colorScheme.onSurface)
+            Text(subtitle, fontSize = 12.sp, color = colorScheme.onSurfaceVariant, lineHeight = 17.sp)
         }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = AppCardBg,
-                checkedTrackColor = AppFg,
-                uncheckedThumbColor = AppCardBg,
-                uncheckedTrackColor = AppBorder,
+                checkedThumbColor = colorScheme.surface,
+                checkedTrackColor = colorScheme.primary,
+                uncheckedThumbColor = colorScheme.surface,
+                uncheckedTrackColor = colorScheme.outline,
             ),
         )
     }
@@ -221,12 +255,13 @@ private fun SettingsActionRow(
     modifier: Modifier = Modifier,
     isDestructive: Boolean = false,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CardCorner))
-            .background(AppCardBg)
-            .border(1.dp, AppBorder, RoundedCornerShape(CardCorner))
+            .background(colorScheme.surface)
+            .border(1.dp, colorScheme.outline, RoundedCornerShape(CardCorner))
             .clickable(onClick = onClick)
             .padding(16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -237,19 +272,19 @@ private fun SettingsActionRow(
                 label,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (isDestructive) AppAccentStrong else AppFg,
+                color = if (isDestructive) colorScheme.error else colorScheme.onSurface,
             )
             Text(
                 subtitle,
                 fontSize = 12.sp,
-                color = AppFgMuted,
+                color = colorScheme.onSurfaceVariant,
                 lineHeight = 17.sp,
             )
         }
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = AppFgMuted,
+            tint = colorScheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp),
         )
     }

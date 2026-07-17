@@ -51,7 +51,7 @@ class ListDetailViewModelTest {
     @Test
     fun `加载清单详情和商品`() = runTest {
         val list = ShoppingList(
-            id = "l1", name = "测试清单", iconName = "list", colorHex = "0xFF0A84FF",
+            id = "l1", name = "测试清单", colorHex = "0xFF0A84FF",
             budgetCap = 1000.0, sortRule = ListSortRule.CREATED_DESC, description = null,
         )
         val product = createProduct("p1", "商品", 200.0)
@@ -68,7 +68,7 @@ class ListDetailViewModelTest {
     @Test
     fun `按清单排序规则排序商品`() = runTest {
         val list = ShoppingList(
-            id = "l1", name = "测试清单", iconName = "list", colorHex = "0xFF0A84FF",
+            id = "l1", name = "测试清单", colorHex = "0xFF0A84FF",
             budgetCap = null, sortRule = ListSortRule.PRICE_ASC, description = null,
         )
         val productA = createProduct("p1", "A", 300.0)
@@ -87,7 +87,7 @@ class ListDetailViewModelTest {
     @Test
     fun `更新清单调用 UseCase`() = runTest {
         val list = ShoppingList(
-            id = "l1", name = "原名称", iconName = "list", colorHex = "0xFF0A84FF",
+            id = "l1", name = "原名称", colorHex = "0xFF0A84FF",
             budgetCap = null, sortRule = ListSortRule.CREATED_DESC, description = null,
         )
         listFlow.value = list
@@ -102,6 +102,43 @@ class ListDetailViewModelTest {
         coVerify { updateListUseCase.invoke(updated) }
     }
 
+    @Test
+    fun `编辑 sheet 打开期间数据更新不关闭 sheet`() = runTest {
+        val list = ShoppingList(
+            id = "l1", name = "测试清单", colorHex = "0xFF0A84FF",
+            budgetCap = null, sortRule = ListSortRule.CREATED_DESC, description = null,
+        )
+        listFlow.value = list
+        productsFlow.value = emptyList()
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.showEditSheet()
+        assertTrue(viewModel.uiState.value.showEditSheet)
+
+        // 模拟编辑 sheet 打开期间的 DB 更新
+        listFlow.value = list.copy(name = "改名后")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.showEditSheet)
+        assertEquals("改名后", viewModel.uiState.value.list?.name)
+    }
+
+    @Test
+    fun `价格排序无价商品排最后`() {
+        val withPrice = createProduct("p1", "有价", 100.0)
+        val noPrice = createProduct("p2", "无价", null)
+
+        val asc = sortProducts(listOf(noPrice, withPrice), ListSortRule.PRICE_ASC)
+        assertEquals("p1", asc[0].id)
+        assertEquals("p2", asc[1].id)
+
+        val desc = sortProducts(listOf(noPrice, withPrice), ListSortRule.PRICE_DESC)
+        assertEquals("p1", desc[0].id)
+        assertEquals("p2", desc[1].id)
+    }
+
     private fun createViewModel(): ListDetailViewModel {
         return ListDetailViewModel(
             savedStateHandle = SavedStateHandle(mapOf("listId" to "l1")),
@@ -112,7 +149,7 @@ class ListDetailViewModelTest {
         )
     }
 
-    private fun createProduct(id: String, title: String, price: Double): Product = Product(
+    private fun createProduct(id: String, title: String, price: Double?): Product = Product(
         id = id, title = title, reason = null, categoryId = "digital", status = ProductStatus.WANT,
         priority = Priority.OPTIONAL, purchaseStrategy = emptyList(), tags = emptyList(),
         currentPrice = price, targetPrice = null, platform = null, url = null,

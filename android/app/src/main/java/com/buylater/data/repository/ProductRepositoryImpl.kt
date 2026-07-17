@@ -1,12 +1,16 @@
 package com.buylater.data.repository
 
+import androidx.room.withTransaction
+import com.buylater.data.local.AppDatabase
 import com.buylater.data.local.dao.ProductDao
 import com.buylater.data.local.dao.ShoppingListDao
 import com.buylater.data.local.entity.ProductListCrossRef
 import com.buylater.domain.model.Product
-import com.buylater.domain.model.ShoppingList
+import com.buylater.domain.model.ProductStatus
+import com.buylater.domain.repository.ProductRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -14,6 +18,7 @@ import javax.inject.Singleton
 class ProductRepositoryImpl @Inject constructor(
     private val productDao: ProductDao,
     private val shoppingListDao: ShoppingListDao,
+    private val db: AppDatabase,
 ) : ProductRepository {
 
     override fun getAllProducts(): Flow<List<Product>> =
@@ -23,65 +28,44 @@ class ProductRepositoryImpl @Inject constructor(
         productDao.getProductById(id).map { it?.toDomain() }
 
     override fun searchProducts(query: String): Flow<List<Product>> =
-        productDao.searchProducts(query).map { items -> items.map { it.toDomain() } }
+        productDao.searchProducts(escapeLikeWildcards(query)).map { items -> items.map { it.toDomain() } }
 
     override suspend fun insertProduct(product: Product) {
         productDao.insertProduct(product.toEntity())
-        syncProductLists(product.id, product.listIds)
     }
 
     override suspend fun updateProduct(product: Product) {
         productDao.updateProduct(product.toEntity())
-        syncProductLists(product.id, product.listIds)
     }
 
     override suspend fun deleteProduct(product: Product) {
-        shoppingListDao.deleteCrossRefsForProduct(product.id)
-        productDao.deleteProduct(product.toEntity())
-    }
-
-    override fun getAllLists(): Flow<List<ShoppingList>> =
-        shoppingListDao.getAllLists().map { items -> items.map { it.toDomain() } }
-
-    override fun getListById(id: String): Flow<ShoppingList?> =
-        shoppingListDao.getListById(id).map { it?.toDomain() }
-
-    override suspend fun insertList(list: ShoppingList) {
-        shoppingListDao.insertList(list.toEntity())
-    }
-
-    override suspend fun updateList(list: ShoppingList) {
-        shoppingListDao.updateList(list.toEntity())
-    }
-
-    override suspend fun deleteList(list: ShoppingList) {
-        shoppingListDao.deleteCrossRefsForList(list.id)
-        shoppingListDao.deleteList(list.toEntity())
-    }
-
-    override fun getProductsByListId(listId: String): Flow<List<Product>> =
-        productDao.getAllProducts().map { items ->
-            items
-                .filter { productWithLists -> productWithLists.lists.any { it.id == listId } }
-                .map { it.toDomain() }
+        // 连带清理清单关联，避免 product_list_cross_ref 积累孤儿行
+        db.withTransaction {
+            shoppingListDao.deleteCrossRefsForProduct(product.id)
+            productDao.deleteProduct(product.toEntity())
         }
-
-    override suspend fun addProductToList(productId: String, listId: String) {
-        shoppingListDao.insertCrossRef(ProductListCrossRef(productId = productId, listId = listId))
     }
 
-    override suspend fun removeProductFromList(productId: String, listId: String) {
-        shoppingListDao.deleteCrossRef(ProductListCrossRef(productId = productId, listId = listId))
+    override suspend fun saveProductWithLists(product: Product) {
+        db.withTransaction {
+            // insertProduct 是 OnConflictStrategy.REPLACE，新增与更新通用
+            productDao.insertProduct(product.toEntity())
+            shoppingListDao.deleteCrossRefsForProduct(product.id)
+            product.listIds.distinct().forEach { listId ->
+                shoppingListDao.insertCrossRef(ProductListCrossRef(productId = product.id, listId = listId))
+            }
+        }
     }
 
-    override suspend fun setProductLists(productId: String, listIds: List<String>) {
-        syncProductLists(productId, listIds)
+    override suspend fun updateProductStatus(productId: String, status: ProductStatus, lastActionAt: Instant?) {
+        productDao.updateStatus(productId, status.id, lastActionAt?.toEpochMilli())
     }
 
-    private suspend fun syncProductLists(productId: String, listIds: List<String>) {
-        shoppingListDao.deleteCrossRefsForProduct(productId)
-        listIds.distinct().forEach { listId ->
-            shoppingListDao.insertCrossRef(ProductListCrossRef(productId = productId, listId = listId))
+    /** 转义 LIKE 通配符（与 ProductDao.searchProducts 的 ESCAPE '\' 配套） */
+    private fun escapeLikeWildcards(query: String): String = buildString(query.length) {
+        for (c in query) {
+            if (c == '\\' || c == '%' || c == '_') append('\\')
+            append(c)
         }
     }
 }

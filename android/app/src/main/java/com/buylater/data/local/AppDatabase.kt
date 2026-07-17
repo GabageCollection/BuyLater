@@ -4,10 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.buylater.data.local.converter.Converters
 import com.buylater.data.local.dao.BudgetDao
 import com.buylater.data.local.dao.ProductDao
 import com.buylater.data.local.dao.ShoppingListDao
@@ -23,10 +21,9 @@ import com.buylater.data.local.entity.ShoppingListEntity
         ShoppingListEntity::class,
         ProductListCrossRef::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
-@TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun productDao(): ProductDao
     abstract fun budgetDao(): BudgetDao
@@ -43,12 +40,40 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "buylater.db"
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
-                    .fallbackToDestructiveMigration()
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .build()
                     .also { INSTANCE = it }
             }
         }
+    }
+}
+
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // 删除购物清单的 iconName 列。
+        // 不能用 ALTER TABLE ... DROP COLUMN（需要 SQLite 3.35+，仅 Android 14+ 自带），
+        // 改为重建表；显式列名使迁移对"有 iconName"和"没有 iconName"的旧表都收敛到同一终态。
+        db.execSQL(
+            """
+            CREATE TABLE shopping_lists_new (
+                id TEXT PRIMARY KEY NOT NULL,
+                name TEXT NOT NULL,
+                colorHex TEXT NOT NULL,
+                budgetCap REAL,
+                sortRule TEXT NOT NULL,
+                description TEXT
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            INSERT INTO shopping_lists_new (id, name, colorHex, budgetCap, sortRule, description)
+            SELECT id, name, colorHex, budgetCap, sortRule, description FROM shopping_lists
+            """.trimIndent()
+        )
+        db.execSQL("DROP TABLE shopping_lists")
+        db.execSQL("ALTER TABLE shopping_lists_new RENAME TO shopping_lists")
+        // ShoppingListEntity 未声明索引，无需重建索引
     }
 }
 
@@ -134,5 +159,88 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
             SELECT id, 'default' FROM products
             """.trimIndent()
         )
+    }
+}
+
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // v2 → v3 是 products 表整表重构（MVP schema → 购买决策缓冲区 schema），
+        // 列名大面积变化，重建表并按可对应的列迁移数据；budgets 表两版一致，无需处理。
+        db.execSQL(
+            """
+            CREATE TABLE products_new (
+                id TEXT PRIMARY KEY NOT NULL,
+                title TEXT NOT NULL,
+                categoryId TEXT NOT NULL,
+                status TEXT NOT NULL,
+                priority TEXT NOT NULL,
+                purchaseStrategy TEXT,
+                tags TEXT,
+                currentPrice REAL,
+                targetPrice REAL,
+                platform TEXT,
+                url TEXT,
+                festivalId TEXT,
+                reminderDate INTEGER,
+                coolingStartAt INTEGER,
+                coolingEndAt INTEGER,
+                seriesName TEXT,
+                budgetGroupId TEXT,
+                note TEXT,
+                createdAt INTEGER NOT NULL,
+                updatedAt INTEGER NOT NULL,
+                purchasedAt INTEGER,
+                purchasedPrice REAL,
+                abandonedReason TEXT
+            )
+            """.trimIndent()
+        )
+
+        // 显式列名映射：name→title、category→categoryId、link→url、series→seriesName、
+        // actualPrice→purchasedPrice、targetDate→reminderDate、coolingStart→coolingStartAt；
+        // 星级 priority(Int) 按 Priority.fromStars 规则转为 id；coolingStart+coolingDays 折算 coolingEndAt；
+        // v2 没有的新列（purchaseStrategy/platform/festivalId/budgetGroupId/abandonedReason）置 NULL。
+        db.execSQL(
+            """
+            INSERT INTO products_new (
+                id, title, categoryId, status, priority, purchaseStrategy, tags,
+                currentPrice, targetPrice, platform, url, festivalId, reminderDate,
+                coolingStartAt, coolingEndAt, seriesName, budgetGroupId, note,
+                createdAt, updatedAt, purchasedAt, purchasedPrice, abandonedReason
+            )
+            SELECT
+                id,
+                name,
+                category,
+                status,
+                CASE WHEN priority >= 4 THEN 'must'
+                     WHEN priority >= 2 THEN 'optional'
+                     ELSE 'casual' END,
+                NULL,
+                tags,
+                currentPrice,
+                targetPrice,
+                NULL,
+                link,
+                NULL,
+                targetDate,
+                coolingStart,
+                CASE WHEN coolingStart IS NOT NULL AND coolingDays IS NOT NULL
+                     THEN coolingStart + coolingDays * 86400000
+                     ELSE NULL END,
+                series,
+                NULL,
+                note,
+                createdAt,
+                updatedAt,
+                purchasedAt,
+                actualPrice,
+                NULL
+            FROM products
+            """.trimIndent()
+        )
+
+        db.execSQL("DROP TABLE products")
+        db.execSQL("ALTER TABLE products_new RENAME TO products")
     }
 }

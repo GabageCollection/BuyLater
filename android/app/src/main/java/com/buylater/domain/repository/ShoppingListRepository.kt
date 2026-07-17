@@ -1,18 +1,10 @@
-package com.buylater.data.repository
+package com.buylater.domain.repository
 
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ShoppingList
 import kotlinx.coroutines.flow.Flow
 
-interface ProductRepository {
-    fun getAllProducts(): Flow<List<Product>>
-    fun getProductById(id: String): Flow<Product?>
-    fun searchProducts(query: String): Flow<List<Product>>
-    suspend fun insertProduct(product: Product)
-    suspend fun updateProduct(product: Product)
-    suspend fun deleteProduct(product: Product)
-
-    // 购物清单
+interface ShoppingListRepository {
     fun getAllLists(): Flow<List<ShoppingList>>
     fun getListById(id: String): Flow<ShoppingList?>
     suspend fun insertList(list: ShoppingList)

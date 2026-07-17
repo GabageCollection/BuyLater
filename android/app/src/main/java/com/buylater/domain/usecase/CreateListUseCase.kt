@@ -1,13 +1,13 @@
 package com.buylater.domain.usecase
 
-import com.buylater.data.repository.ProductRepository
+import com.buylater.domain.repository.ShoppingListRepository
 import com.buylater.domain.model.ListSortRule
 import com.buylater.domain.model.ShoppingList
 import java.util.UUID
 import javax.inject.Inject
 
 class CreateListUseCase @Inject constructor(
-    private val productRepository: ProductRepository,
+    private val shoppingListRepository: ShoppingListRepository,
 ) {
     suspend operator fun invoke(
         name: String,
@@ -19,13 +19,12 @@ class CreateListUseCase @Inject constructor(
         val list = ShoppingList(
             id = UUID.randomUUID().toString(),
             name = name.trim(),
-            iconName = "list",
             colorHex = colorHex,
             budgetCap = budgetCap,
             sortRule = sortRule,
             description = description?.trim(),
         )
-        productRepository.insertList(list)
+        shoppingListRepository.insertList(list)
         return list
     }
 }

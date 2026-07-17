@@ -32,9 +32,6 @@ import com.buylater.core.theme.*
 import com.buylater.core.util.formatPrice
 import com.buylater.domain.model.FestivalSummary
 import com.buylater.domain.model.Product
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 private const val DAYS_IN_WEEK = 7
 
@@ -410,7 +407,12 @@ private fun FestivalCard(festival: FestivalSummary, modifier: Modifier = Modifie
                 .background(AppSubtleBg, RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(festival.festival.emoji, fontSize = 22.sp)
+            Text(
+                text = festival.festival.name.take(1),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(festival.festival.color),
+            )
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -452,6 +454,7 @@ private fun ReviewStatsSection(
             color = AppFg,
         )
         Spacer(modifier = Modifier.height(12.dp))
+        val purchasedSubtext = if (stats.purchasedCount == 0) "暂无冲动购买" else "冲动购买 ${stats.purchasedCount} 件"
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -461,7 +464,7 @@ private fun ReviewStatsSection(
                 .padding(18.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            ReviewStat("已购", stats.purchasedCount.toString(), "暂无冲动购买")
+            ReviewStat("已购", stats.purchasedCount.toString(), purchasedSubtext)
             ReviewStat("放弃", stats.abandonedCount.toString(), "省下 ¥${formatPrice(stats.abandonedTotalSaved)}")
             ReviewStat("达目标价", stats.priceReachedCount.toString(), "推荐关注")
         }
@@ -521,11 +524,4 @@ private fun RecentSection(
             }
         }
     }
-}
-
-private fun formatListDate(instant: Instant?): String? {
-    if (instant == null) return null
-    return instant.atZone(ZoneId.systemDefault())
-        .toLocalDateTime()
-        .format(DateTimeFormatter.ofPattern("M/d"))
 }

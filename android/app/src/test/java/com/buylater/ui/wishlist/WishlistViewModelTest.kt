@@ -2,7 +2,7 @@ package com.buylater.ui.wishlist
 
 import app.cash.turbine.test
 import com.buylater.data.local.FilterPreferences
-import com.buylater.data.repository.ProductRepository
+import com.buylater.domain.repository.ProductRepository
 import com.buylater.domain.model.*
 import com.buylater.domain.usecase.CreateListUseCase
 import com.buylater.domain.usecase.DeleteListUseCase
@@ -12,7 +12,6 @@ import io.mockk.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.*
 import org.junit.After
 import org.junit.Assert.*
@@ -65,11 +64,11 @@ class WishlistViewModelTest {
     @Test
     fun `初始状态加载清单和商品`() = runTest {
         val list = ShoppingList(
-            id = "l1", name = "测试清单", iconName = "list", colorHex = "0xFF0A84FF",
+            id = "l1", name = "测试清单", colorHex = "0xFF0A84FF",
             budgetCap = null, sortRule = ListSortRule.CREATED_DESC, description = null,
         )
         val product = Product(
-            id = "p1", title = "测试商品", reason = null, categoryId = "digital", status = ProductStatus.WANT,
+            id = "p1", title = "测试商品", reason = null, categoryId = "digital", status = ProductStatus.CAPTURED,
             priority = Priority.OPTIONAL, purchaseStrategy = emptyList(), tags = emptyList(),
             currentPrice = 200.0, targetPrice = null, platform = null, url = null,
             festivalId = null, reminderDate = null, coolingStartAt = null, coolingEndAt = null,
@@ -104,10 +103,10 @@ class WishlistViewModelTest {
     }
 
     @Test
-    fun `快速标签未分类过滤`() = runTest {
+    fun `快速标签未分类过滤排除默认清单商品`() = runTest {
         val inDefault = createProduct("p1", "默认清单商品", 100.0, listIds = listOf("default"))
-        val inCustom = createProduct("p2", "自定义清单商品", 200.0, listIds = listOf("custom"))
-        productsFlow.value = listOf(inDefault, inCustom)
+        val unlisted = createProduct("p2", "未分类商品", 200.0, listIds = emptyList())
+        productsFlow.value = listOf(inDefault, unlisted)
         listsFlow.value = emptyList()
 
         val viewModel = createViewModel()
@@ -115,7 +114,7 @@ class WishlistViewModelTest {
         viewModel.onQuickTagSelected(QuickTag.UNLISTED)
 
         assertEquals(1, viewModel.uiState.value.filteredProducts.size)
-        assertEquals("p1", viewModel.uiState.value.filteredProducts.first().id)
+        assertEquals("p2", viewModel.uiState.value.filteredProducts.first().id)
     }
 
     @Test
@@ -158,6 +157,29 @@ class WishlistViewModelTest {
         verify { filterPreferences.saveSelectedTab("ALL_PRODUCTS") }
     }
 
+    @Test
+    fun `价格区间边界值只命中一个区间`() = runTest {
+        val p99 = createProduct("p1", "九十九", 99.0)
+        val p100 = createProduct("p2", "一百", 100.0)
+        val p500 = createProduct("p3", "五百", 500.0)
+        productsFlow.value = listOf(p99, p100, p500)
+        listsFlow.value = emptyList()
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        // 上限为开区间：100 不属于"100元以下"
+        viewModel.onPriceRangeFilter(PriceRangeFilter.UNDER_100)
+        assertEquals(listOf("p1"), viewModel.uiState.value.filteredProducts.map { it.id })
+
+        // 100 命中"100-500元"，500 不命中
+        viewModel.onPriceRangeFilter(PriceRangeFilter.BETWEEN_100_500)
+        assertEquals(listOf("p2"), viewModel.uiState.value.filteredProducts.map { it.id })
+
+        viewModel.onPriceRangeFilter(PriceRangeFilter.BETWEEN_500_1000)
+        assertEquals(listOf("p3"), viewModel.uiState.value.filteredProducts.map { it.id })
+    }
+
     private fun createViewModel(): WishlistViewModel {
         return WishlistViewModel(
             getListsUseCase = getListsUseCase,
@@ -175,7 +197,7 @@ class WishlistViewModelTest {
         price: Double,
         listIds: List<String> = emptyList(),
     ): Product = Product(
-        id = id, title = title, reason = null, categoryId = "digital", status = ProductStatus.WANT,
+        id = id, title = title, reason = null, categoryId = "digital", status = ProductStatus.CAPTURED,
         priority = Priority.OPTIONAL, purchaseStrategy = emptyList(), tags = emptyList(),
         currentPrice = price, targetPrice = null, platform = null, url = null,
         festivalId = null, reminderDate = null, coolingStartAt = null, coolingEndAt = null,

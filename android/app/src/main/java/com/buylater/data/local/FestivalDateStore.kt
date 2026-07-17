@@ -2,16 +2,17 @@ package com.buylater.data.local
 
 import android.content.Context
 import android.util.Log
+import com.buylater.domain.model.CustomFestivalEntry
 import com.buylater.domain.model.ShoppingFestival
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
- * 购物节存储：自定义日期 + 自定义购物节。
+ * 购物节存储：自定义日期 + 自定义购物节 + 内置购物节软删除标记。
  * - 内置购物节的日期修改存在 key=festival_id → value=date 的 String 映射中
  * - 自定义购物节存在 key="__custom" → value=json-encoded list of [CustomFestivalEntry]
+ * - 被软删除的内置购物节 id 存在 key="__deleted_presets" → value=StringSet
  */
 class FestivalDateStore(context: Context) {
     private val prefs = context.getSharedPreferences("festival_dates", Context.MODE_PRIVATE)
@@ -23,6 +24,11 @@ class FestivalDateStore(context: Context) {
 
     fun setCustomDate(festivalId: String, date: String) {
         prefs.edit().putString(festivalId, date).apply()
+    }
+
+    /** 移除某购物节的自定义日期（内置购物节用于恢复默认日期） */
+    fun removeCustomDate(festivalId: String) {
+        prefs.edit().remove(festivalId).apply()
     }
 
     // ---- 自定义购物节 ----
@@ -44,18 +50,49 @@ class FestivalDateStore(context: Context) {
         prefs.edit().putString(KEY_CUSTOM, json.encodeToString(list)).apply()
     }
 
+    /** 更新自定义购物节自身的日期；不存在时无操作 */
+    fun updateCustomFestivalDate(festivalId: String, date: String) {
+        val list = json.decodeFromString<List<CustomFestivalEntry>>(
+            prefs.getString(KEY_CUSTOM, "[]") ?: "[]"
+        ).toMutableList()
+        val index = list.indexOfFirst { it.id == festivalId }
+        if (index < 0) return
+        list[index] = list[index].copy(date = date)
+        prefs.edit().putString(KEY_CUSTOM, json.encodeToString(list)).apply()
+    }
+
+    /** 从自定义购物节列表移除，并清掉它的自定义日期记录 */
+    fun removeCustomFestival(festivalId: String) {
+        val list = json.decodeFromString<List<CustomFestivalEntry>>(
+            prefs.getString(KEY_CUSTOM, "[]") ?: "[]"
+        ).filterNot { it.id == festivalId }
+        prefs.edit()
+            .putString(KEY_CUSTOM, json.encodeToString(list))
+            .remove(festivalId)
+            .apply()
+    }
+
+    // ---- 内置购物节软删除 ----
+    fun getDeletedPresetIds(): Set<String> =
+        prefs.getStringSet(KEY_DELETED_PRESETS, emptySet()) ?: emptySet()
+
+    /** 软删除内置购物节，并清掉它的自定义日期记录 */
+    fun markPresetDeleted(festivalId: String) {
+        prefs.edit()
+            .putStringSet(KEY_DELETED_PRESETS, getDeletedPresetIds() + festivalId)
+            .remove(festivalId)
+            .apply()
+    }
+
+    /** 取消软删除（恢复内置购物节） */
+    fun unmarkPresetDeleted(festivalId: String) {
+        prefs.edit()
+            .putStringSet(KEY_DELETED_PRESETS, getDeletedPresetIds() - festivalId)
+            .apply()
+    }
+
     companion object {
         private const val KEY_CUSTOM = "__custom"
+        private const val KEY_DELETED_PRESETS = "__deleted_presets"
     }
-}
-
-@Serializable
-data class CustomFestivalEntry(
-    val id: String,
-    val name: String,
-    val date: String,
-    val emoji: String,
-    val color: Long,
-) {
-    fun toFestival() = ShoppingFestival(id, name, date, emoji, color)
 }

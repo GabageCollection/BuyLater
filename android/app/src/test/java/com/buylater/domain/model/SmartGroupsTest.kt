@@ -120,6 +120,21 @@ class SmartGroupsTest {
         assertFalse(SmartGroup.THIS_WEEK_DECISION in getSmartGroups(product, now))
     }
 
+    @Test
+    fun `not THIS_WEEK_DECISION when bound festival is in the past`() {
+        val pastFestival = ShoppingFestival(
+            id = "past-festival",
+            name = "已过期购物节",
+            date = "2026-07-01",
+            color = 0xFFF59E0B
+        )
+        val product = createProduct(
+            status = ProductStatus.CAPTURED,
+            festivalId = "past-festival"
+        )
+        assertFalse(SmartGroup.THIS_WEEK_DECISION in getSmartGroups(product, now, listOf(pastFestival)))
+    }
+
     // --- RECENT ---
 
     @Test
@@ -274,7 +289,6 @@ class SmartGroupsTest {
             id = "near-festival",
             name = "近购物节",
             date = "2026-07-09",
-            emoji = "🎉",
             color = 0xFFF59E0B
         )
         val product = createProduct(

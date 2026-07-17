@@ -37,6 +37,9 @@ class FilterPreferences(context: Context) {
     }
     fun getActiveFestival(): String? = prefs.getString(KEY_ACTIVE_FESTIVAL, null)
 
+    /** 清空全部筛选偏好（设置页"重置筛选偏好"入口；不影响商品数据和应用设置） */
+    fun clearAll() = prefs.edit { clear() }
+
     companion object {
         private const val PREFS_NAME = "wishlist_filter_prefs"
         private const val KEY_SELECTED_TAB = "selected_tab"

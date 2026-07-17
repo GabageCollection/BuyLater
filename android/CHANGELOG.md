@@ -4,7 +4,34 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [2.3.0] - 2026-07-17
+
+### 新增
+
+- **详情页"编辑条件"**：`EditConditionsSheet` 支持在商品详情页直接修改购买条件（目标价、购物节、提醒日期等）。
+- **购物节改日期 / 删除**：信息汇总页每个购物节提供 ✏️（改日期）与 🗑（删除）入口；内置节改日期为自定义日期覆盖、删除为软删除，自定义节（`custom_` 前缀）直接修改 / 移除（`FestivalRepository.updateFestivalDate` / `deleteFestival`）。
+- **深色主题**：`AppColors` 令牌集拆分为 `LightAppColors` / `DarkAppColors`，经 `LocalAppColors` 按主题提供；设置页可切换 SYSTEM / LIGHT / DARK。
+- **JSON 备份导出 / 恢复**：设置页入口，`data/backup/` 导出商品与清单为 JSON；恢复为全量替换（`BackupSerializer` 严格校验，先清后插、单事务）。
+
+### 修复
+
+- 数据库迁移链补全：version 7，`MIGRATION_2_3` → `MIGRATION_3_4` → `MIGRATION_4_5` → `MIGRATION_5_6` → `MIGRATION_6_7`。
+- `REVIEW_DUE` 状态丢失问题。
+- 通知系统（`ReminderWorker` / `RefreshProductStatusWorker`）。
+- 清单分组展开崩溃。
+
+### 改进
+
+- Repository 接口（`ProductRepository` / `ShoppingListRepository` / `FestivalRepository`）从 data 层移至 `domain/repository/`，修正依赖方向为 `ui → domain ← data`；`CustomFestivalEntry` 随之移入 `domain/model/`。
+- 多步写操作纳入 Room 事务（`saveProductWithLists`、备份恢复等）。
+- 死代码清理。
+
+### 构建与测试
+
+- `compileDebugKotlin`：编译通过。
+- `testDebugUnitTest`：265 个单元测试全部通过。
+
+## [2.2.0] - 2026-07-04
 
 ### 概述
 

@@ -10,7 +10,6 @@ import androidx.room.PrimaryKey
 data class ShoppingListEntity(
     @PrimaryKey val id: String,
     val name: String,
-    val iconName: String,
     val colorHex: String,
     val budgetCap: Double?,
     val sortRule: String,

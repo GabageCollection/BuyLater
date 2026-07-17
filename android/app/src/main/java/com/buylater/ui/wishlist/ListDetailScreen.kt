@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,11 +45,10 @@ fun ListDetailScreen(
     viewModel: ListDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(listId) { /* listId 用于触发 ViewModel 重建 */ }
     val list = uiState.list
     val products = remember(uiState.products, list?.sortRule) { viewModel.sortedProducts() }
     val grouped = remember(products) { groupProductsForList(products) }
-    var expandedGroups by remember { mutableStateOf(setOf(SmartGroup.THIS_WEEK_DECISION)) }
+    var expandedGroups by rememberSaveable { mutableStateOf(setOf(SmartGroup.THIS_WEEK_DECISION)) }
     var showAddProductSheet by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -159,7 +159,8 @@ fun ListDetailScreen(
 
                             if (expanded) {
                                 groupProducts.forEach { product ->
-                                    item(key = product.id) {
+                                    // key 加分组前缀：同一商品可同时属于多个智能分组，避免 key 重复崩溃
+                                    item(key = "${group.name}_${product.id}") {
                                         ProductRow(
                                             product = product,
                                             onClick = { onProductClick(product.id) },
@@ -202,9 +203,14 @@ fun ListDetailScreen(
                     )
                 )
             },
-            onDelete = {
-                viewModel.deleteList(list)
-                onBack()
+            // 默认清单不可删除（数据层另有保护，这里隐藏 UI 入口）
+            onDelete = if (list.id == "default") {
+                null
+            } else {
+                {
+                    viewModel.deleteList(list)
+                    onBack()
+                }
             },
         )
     }

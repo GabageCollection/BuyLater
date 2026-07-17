@@ -93,7 +93,8 @@ fun MainScaffold() {
         Screen.Wishlist.route,
         Screen.FestivalPlan.route,
     )
-    val showFab = currentRoute != Screen.FestivalPlan.route && currentRoute != Screen.ProductDetail.route
+    // 全局 + FAB 只在三个顶层 Tab 显示，避免与清单详情页等页面的自带 FAB 重叠
+    val showFab = isTopLevelRoute
 
     Scaffold(
         bottomBar = { if (isTopLevelRoute) ClaudeBottomBar(navController) },
@@ -255,6 +256,8 @@ private fun ClaudeBottomBar(navController: NavHostController) {
         modifier = Modifier
             .fillMaxWidth()
             .height(64.dp)
+            // 消费系统导航栏 insets，避免三键导航下 Tab 被遮挡（总高 = 64dp + 导航栏高度）
+            .navigationBarsPadding()
             .background(AppWarmBg),
     ) {
         Row(

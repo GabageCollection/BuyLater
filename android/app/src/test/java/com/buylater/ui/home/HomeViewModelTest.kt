@@ -1,12 +1,14 @@
 package com.buylater.ui.home
 
 import app.cash.turbine.test
-import com.buylater.data.repository.FestivalRepository
-import com.buylater.data.repository.ProductRepository
+import com.buylater.domain.repository.FestivalRepository
+import com.buylater.domain.repository.ProductRepository
+import com.buylater.domain.repository.ShoppingListRepository
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.ShoppingFestival
+import com.buylater.domain.usecase.ExecuteProductActionUseCase
 import io.mockk.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,6 +28,7 @@ class HomeViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
 
     private lateinit var productRepository: ProductRepository
+    private lateinit var shoppingListRepository: ShoppingListRepository
     private lateinit var festivalRepository: FestivalRepository
 
     private val productsFlow = MutableStateFlow<List<Product>>(emptyList())
@@ -35,6 +38,7 @@ class HomeViewModelTest {
         Dispatchers.setMain(testDispatcher)
 
         productRepository = mockk(relaxed = true)
+        shoppingListRepository = mockk(relaxed = true)
         festivalRepository = mockk()
 
         every { productRepository.getAllProducts() } returns productsFlow
@@ -56,7 +60,6 @@ class HomeViewModelTest {
         val viewModel = createViewModel()
         advanceUntilIdle()
 
-        assertEquals(2, viewModel.uiState.value.totalCount)
         assertEquals(1, viewModel.uiState.value.reviewStats.purchasedCount)
         assertEquals(100.0, viewModel.uiState.value.reviewStats.purchasedTotal, 0.01)
         assertEquals(1, viewModel.uiState.value.reviewStats.abandonedCount)
@@ -70,7 +73,7 @@ class HomeViewModelTest {
             title = "降价商品",
             currentPrice = 80.0,
             targetPrice = 100.0,
-            status = ProductStatus.CAPTURED,
+            status = ProductStatus.WAITING_PRICE,
         )
         productsFlow.value = listOf(product)
 
@@ -87,23 +90,6 @@ class HomeViewModelTest {
         val product = createProduct(
             id = "p1",
             title = "冷静期将结束",
-            status = ProductStatus.COOLING,
-            coolingEndAt = now.plus(2, ChronoUnit.DAYS),
-        )
-        productsFlow.value = listOf(product)
-
-        val viewModel = createViewModel()
-        advanceUntilIdle()
-
-        assertEquals(1, viewModel.uiState.value.thisWeekReview.size)
-    }
-
-    @Test
-    fun `本周待复盘包含冷静期快结束商品`() = runTest {
-        val now = Instant.now()
-        val product = createProduct(
-            id = "p1",
-            title = "冷静期快结束",
             status = ProductStatus.COOLING,
             coolingEndAt = now.plus(2, ChronoUnit.DAYS),
         )
@@ -167,7 +153,6 @@ class HomeViewModelTest {
             id = "double11",
             name = "双11",
             date = Instant.now().plus(5, ChronoUnit.DAYS).toString().substring(0, 10),
-            emoji = "🎉",
             color = 0xFFF59E0B,
         )
         every { festivalRepository.loadPresetFestivalsFlow() } returns flowOf(listOf(festival))
@@ -186,7 +171,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `快速记录后清空输入框并标记已保存`() = runTest {
+    fun `快速记录后清空输入框`() = runTest {
         productsFlow.value = emptyList()
 
         val viewModel = createViewModel()
@@ -200,8 +185,24 @@ class HomeViewModelTest {
         advanceUntilIdle()
 
         assertEquals("", viewModel.uiState.value.quickInput)
-        assertTrue(viewModel.uiState.value.saved)
         coVerify { productRepository.insertProduct(any()) }
+        coVerify { shoppingListRepository.addProductToList(any(), eq("default")) }
+    }
+
+    @Test
+    fun `保存中重复调用快速记录只插入一次`() = runTest {
+        productsFlow.value = emptyList()
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.onQuickInputChange("想买的东西")
+        viewModel.quickRecord()
+        // 第一次调用已进入 isSaving，第二次应被直接忽略
+        viewModel.quickRecord()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { productRepository.insertProduct(any()) }
     }
 
     @Test
@@ -215,7 +216,12 @@ class HomeViewModelTest {
         viewModel.markAsBought("p1")
         advanceUntilIdle()
 
-        coVerify { productRepository.updateProduct(match { it.status == ProductStatus.BOUGHT }) }
+        val captured = slot<Product>()
+        coVerify { productRepository.updateProduct(capture(captured)) }
+        assertEquals(ProductStatus.BOUGHT, captured.captured.status)
+        assertEquals(99.0, captured.captured.purchasedPrice!!, 0.01)
+        assertNotNull(captured.captured.purchasedAt)
+        assertNotNull(captured.captured.lastActionAt)
     }
 
     @Test
@@ -235,7 +241,9 @@ class HomeViewModelTest {
     private fun createViewModel(): HomeViewModel {
         return HomeViewModel(
             productRepository = productRepository,
+            shoppingListRepository = shoppingListRepository,
             festivalRepository = festivalRepository,
+            executeProductActionUseCase = ExecuteProductActionUseCase(),
         )
     }
 

@@ -270,11 +270,13 @@ private val LIST_COLOR_OPTIONS = listOf(
     "0xFF8B5CF6", // 紫
 )
 
-fun parseColorHex(hex: String): Color = try {
+/** 解析清单颜色；hex 非法时回退到当前主题的主文字色。 */
+@Composable
+fun parseColorHex(hex: String, fallback: Color = AppFg): Color = try {
     val value = hex.removePrefix("0x").toLong(16)
     Color(value)
 } catch (e: NumberFormatException) {
-    AppFg
+    fallback
 }
 
 private fun ListSortRule.displayName(): String = when (this) {

@@ -42,7 +42,9 @@ class ListDetailViewModel @Inject constructor(
                 getListByIdUseCase(listId),
                 getProductsByListUseCase(listId),
             ) { list, products ->
-                ListDetailUiState(
+                // 只更新数据字段，保留 showEditSheet 等瞬态 UI 字段，
+                // 否则编辑 sheet 打开期间任何 DB 更新都会把 sheet 悄悄关掉
+                _uiState.value.copy(
                     list = list,
                     products = products,
                     isLoading = false,
@@ -78,8 +80,9 @@ fun sortProducts(products: List<Product>, sortRule: ListSortRule): List<Product>
     ListSortRule.CREATED_DESC -> products.sortedByDescending { it.createdAt }
     ListSortRule.CREATED_ASC -> products.sortedBy { it.createdAt }
     ListSortRule.UPDATED_DESC -> products.sortedByDescending { it.updatedAt }
-    ListSortRule.PRICE_ASC -> products.sortedBy { it.currentPrice ?: 0.0 }
-    ListSortRule.PRICE_DESC -> products.sortedByDescending { it.currentPrice ?: 0.0 }
+    // 无价商品不参与价格排序，始终排最后
+    ListSortRule.PRICE_ASC -> products.sortedBy { it.currentPrice ?: Double.POSITIVE_INFINITY }
+    ListSortRule.PRICE_DESC -> products.sortedByDescending { it.currentPrice ?: Double.NEGATIVE_INFINITY }
     ListSortRule.PRIORITY_DESC -> products.sortedByDescending { it.priority.stars }
     ListSortRule.TITLE_ASC -> products.sortedBy { it.title }
 }

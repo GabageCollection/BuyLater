@@ -2,11 +2,14 @@ package com.buylater.core.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 
 private fun baseColorScheme(
+    dark: Boolean,
     background: Color,
     surface: Color,
     surfaceVariant: Color,
@@ -19,7 +22,7 @@ private fun baseColorScheme(
     error: Color,
     errorContainerAlpha: Float,
     onError: Color,
-) = lightColorScheme(
+) = (if (dark) darkColorScheme() else lightColorScheme()).copy(
     primary = onBackground,
     onPrimary = surface,
 
@@ -50,18 +53,35 @@ private fun baseColorScheme(
 )
 
 private val LightColorScheme = baseColorScheme(
-    background = AppWarmBg,
-    surface = AppCardBg,
-    surfaceVariant = AppSubtleBg,
-    onBackground = AppFg,
-    onSurface = AppFg,
-    onSurfaceVariant = AppFgSecondary,
-    outline = AppBorder,
-    accent = AppAccent,
+    dark = false,
+    background = LightAppColors.warmBg,
+    surface = LightAppColors.cardBg,
+    surfaceVariant = LightAppColors.subtleBg,
+    onBackground = LightAppColors.fg,
+    onSurface = LightAppColors.fg,
+    onSurfaceVariant = LightAppColors.fgSecondary,
+    outline = LightAppColors.border,
+    accent = LightAppColors.accent,
     accentContainerAlpha = 0.12f,
-    error = AppDestructive,
+    error = LightAppColors.destructive,
     errorContainerAlpha = 0.12f,
-    onError = AppCardBg,
+    onError = LightAppColors.cardBg,
+)
+
+private val DarkColorScheme = baseColorScheme(
+    dark = true,
+    background = DarkAppColors.warmBg,
+    surface = DarkAppColors.cardBg,
+    surfaceVariant = DarkAppColors.subtleBg,
+    onBackground = DarkAppColors.fg,
+    onSurface = DarkAppColors.fg,
+    onSurfaceVariant = DarkAppColors.fgSecondary,
+    outline = DarkAppColors.border,
+    accent = DarkAppColors.accent,
+    accentContainerAlpha = 0.28f,
+    error = DarkAppColors.destructive,
+    errorContainerAlpha = 0.28f,
+    onError = DarkAppColors.warmBg,
 )
 
 @Composable
@@ -69,13 +89,15 @@ fun AppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    // 当前仅实现浅色主题；深色主题保持结构占位。
-    val colorScheme = LightColorScheme
+    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val appColors = if (darkTheme) DarkAppColors else LightAppColors
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = AppTypography,
-        shapes = AppShapes,
-        content = content,
-    )
+    CompositionLocalProvider(LocalAppColors provides appColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = AppTypography,
+            shapes = AppShapes,
+            content = content,
+        )
+    }
 }

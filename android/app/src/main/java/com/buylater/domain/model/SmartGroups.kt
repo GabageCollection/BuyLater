@@ -34,7 +34,9 @@ fun getSmartGroups(
         groups.add(SmartGroup.IN_COOLING)
     }
 
-    // 3. THIS_WEEK_DECISION: 本周需要做出决定：
+    val today = LocalDate.ofInstant(now, ZoneId.systemDefault())
+
+    // 2. THIS_WEEK_DECISION: 本周需要做出决定：
     //    - 有效状态为 REVIEW_DUE 或 READY_TO_BUY
     //    - 提醒日期在7天内
     //    - 目标价已达成
@@ -43,12 +45,12 @@ fun getSmartGroups(
         effectiveStatus == ProductStatus.READY_TO_BUY ||
         (product.reminderDate != null && isWithinDays(product.reminderDate, now, 7)) ||
         product.isPriceReached ||
-        (product.festivalId != null && festivals.any { festival -> festival.id == product.festivalId && getDaysUntil(festival.date) in 0..7 })
+        (product.festivalId != null && festivals.any { festival -> festival.id == product.festivalId && getDaysUntil(festival.date, today) in 0..7 })
     ) {
         groups.add(SmartGroup.THIS_WEEK_DECISION)
     }
 
-    // 4. THIS_WEEK_REVIEW: 本周值得再想想：
+    // 3. THIS_WEEK_REVIEW: 本周值得再想想：
     //    - REVIEW_DUE 状态
     //    - COOLING 且冷静期在7天内结束
     if (effectiveStatus == ProductStatus.REVIEW_DUE ||
@@ -113,7 +115,7 @@ fun getGroupReason(product: Product, now: Instant = Instant.now(), festivals: Li
     if (festivalId != null && !product.isTerminal()) {
         val festival = festivals.find { it.id == festivalId }
         if (festival != null) {
-            val days = getDaysUntil(festival.date)
+            val days = getDaysUntil(festival.date, LocalDate.ofInstant(now, ZoneId.systemDefault()))
             if (days in 0..7) {
                 return "购物节快到了"
             }

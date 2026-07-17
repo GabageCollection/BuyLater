@@ -15,20 +15,12 @@ interface ProductDao {
     @Query("SELECT * FROM products WHERE id = :id")
     fun getProductById(id: String): Flow<ProductWithLists?>
 
-    @Query("SELECT * FROM products WHERE status = :status ORDER BY createdAt DESC")
-    fun getProductsByStatus(status: String): Flow<List<ProductEntity>>
-
-    @Query("SELECT * FROM products WHERE categoryId = :categoryId ORDER BY createdAt DESC")
-    fun getProductsByCategory(categoryId: String): Flow<List<ProductEntity>>
-
+    // query 需由调用方转义 % / _ / \（ESCAPE '\'），否则用户输入通配符会得到错误匹配
     @Transaction
     @Query(
-        "SELECT * FROM products WHERE title LIKE '%' || :query || '%' OR note LIKE '%' || :query || '%' ORDER BY createdAt DESC"
+        "SELECT * FROM products WHERE title LIKE '%' || :query || '%' ESCAPE '\\' OR note LIKE '%' || :query || '%' ESCAPE '\\' ORDER BY createdAt DESC"
     )
     fun searchProducts(query: String): Flow<List<ProductWithLists>>
-
-    @Query("SELECT * FROM products WHERE festivalId = :festivalId ORDER BY createdAt DESC")
-    fun getProductsByFestival(festivalId: String): Flow<List<ProductEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProduct(product: ProductEntity)
@@ -36,6 +28,22 @@ interface ProductDao {
     @Update
     suspend fun updateProduct(product: ProductEntity)
 
+    /** 仅更新状态（后台每日刷新用），不触碰 updatedAt，避免污染"最近编辑"排序 */
+    @Query("UPDATE products SET status = :status, lastActionAt = :lastActionAt WHERE id = :id")
+    suspend fun updateStatus(id: String, status: String, lastActionAt: Long?)
+
     @Delete
     suspend fun deleteProduct(product: ProductEntity)
+
+    /** 根据清单 ID 查询商品（SQL JOIN） */
+    @Transaction
+    @Query(
+        """
+        SELECT p.* FROM products p
+        INNER JOIN product_list_cross_ref ref ON p.id = ref.productId
+        WHERE ref.listId = :listId
+        ORDER BY p.createdAt DESC
+        """
+    )
+    fun getProductsByListId(listId: String): Flow<List<ProductWithLists>>
 }

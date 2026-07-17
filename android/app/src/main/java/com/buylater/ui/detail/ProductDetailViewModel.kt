@@ -2,13 +2,16 @@ package com.buylater.ui.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.buylater.data.repository.ProductRepository
+import com.buylater.domain.repository.FestivalRepository
+import com.buylater.domain.repository.ProductRepository
+import com.buylater.domain.repository.ShoppingListRepository
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductAction
-import com.buylater.domain.model.ProductStatus
-import com.buylater.domain.model.PurchaseStrategy
+import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.ShoppingList
-import com.buylater.domain.model.getAvailableActions
+import com.buylater.domain.usecase.DetermineProductStatusUseCase
+import com.buylater.domain.usecase.ExecuteProductActionUseCase
+import com.buylater.domain.usecase.SaveProductUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -18,18 +21,23 @@ import javax.inject.Inject
 data class ProductDetailUiState(
     val product: Product? = null,
     val availableLists: List<ShoppingList> = emptyList(),
+    val availableFestivals: List<ShoppingFestival> = emptyList(),
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
     val editMode: Boolean = false,
     val showDeleteConfirm: Boolean = false,
     val showAbandonDialog: Boolean = false,
-    val selectedAction: ProductAction? = null,
+    val showBuyDialog: Boolean = false,
 )
-
 
 @HiltViewModel
 class ProductDetailViewModel @Inject constructor(
     private val productRepository: ProductRepository,
+    private val shoppingListRepository: ShoppingListRepository,
+    private val festivalRepository: FestivalRepository,
+    private val executeProductActionUseCase: ExecuteProductActionUseCase,
+    private val determineProductStatusUseCase: DetermineProductStatusUseCase,
+    private val saveProductUseCase: SaveProductUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProductDetailUiState())
@@ -37,8 +45,12 @@ class ProductDetailViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            productRepository.getAllLists()
+            shoppingListRepository.getAllLists()
                 .collect { lists -> _uiState.update { it.copy(availableLists = lists) } }
+        }
+        viewModelScope.launch {
+            festivalRepository.loadPresetFestivalsFlow()
+                .collect { festivals -> _uiState.update { it.copy(availableFestivals = festivals) } }
         }
     }
 
@@ -55,10 +67,7 @@ class ProductDetailViewModel @Inject constructor(
         }
     }
 
-    /** 获取当前商品可用的操作列表。 */
-    val availableActions: List<com.buylater.domain.model.ProductActionItem>
-        get() = _uiState.value.product?.let { getAvailableActions(it) } ?: emptyList()
-
+    /** 切换编辑模式（打开/关闭编辑条件表单）。 */
     fun toggleEditMode() {
         _uiState.update { it.copy(editMode = !it.editMode) }
     }
@@ -75,139 +84,67 @@ class ProductDetailViewModel @Inject constructor(
         _uiState.update { it.copy(showAbandonDialog = !it.showAbandonDialog) }
     }
 
+    fun toggleBuyDialog() {
+        _uiState.update { it.copy(showBuyDialog = !it.showBuyDialog) }
+    }
+
     /** 执行指定操作。 */
     fun executeAction(action: ProductAction) {
         when (action) {
-            ProductAction.MarkAsBought -> markAsBought(null)
+            ProductAction.MarkAsBought, ProductAction.BuyEarly -> toggleBuyDialog()
             ProductAction.Abandon -> toggleAbandonDialog()
-            ProductAction.CoolAgain -> coolAgain(7)
-            ProductAction.WaitForPrice -> waitForPrice()
-            ProductAction.WaitForFestival -> waitForFestival()
-            ProductAction.ContinueWaiting -> continueWaiting()
-            ProductAction.SkipCooling -> skipCooling()
-            ProductAction.EditConditions -> enterEditMode()
-            ProductAction.BuyEarly -> markAsBought(null)
-            ProductAction.ReCapture -> reCapture()
             ProductAction.DeleteProduct -> toggleDeleteConfirm()
+            ProductAction.EditConditions -> enterEditMode()
+            else -> applyAction(action)
         }
     }
 
-    /** 重新想买：将已购/已放弃的商品恢复为已记录状态。 */
-    fun reCapture() {
+    /** 执行操作并持久化（用于不需要额外输入的操作）。 */
+    private fun applyAction(action: ProductAction) {
         val product = _uiState.value.product ?: return
-        val updated = product.copy(
-            status = ProductStatus.CAPTURED,
-            purchasedAt = null,
-            purchasedPrice = null,
-            abandonedReason = null,
-            festivalId = null,
-            targetPrice = null,
-            reminderDate = null,
-            coolingStartAt = null,
-            coolingEndAt = null,
-            updatedAt = Instant.now(),
-        )
-        viewModelScope.launch { productRepository.updateProduct(updated) }
-    }
-
-    fun updateProduct(product: Product) {
-        viewModelScope.launch {
-            productRepository.updateProduct(product.copy(updatedAt = Instant.now()))
-            _uiState.update { it.copy(editMode = false) }
+        val updated = executeProductActionUseCase(product, action)
+        if (updated != product) {
+            viewModelScope.launch { saveProductUseCase.update(updated) }
         }
     }
 
+    /** 标记已购买，可输入实际成交价。 */
     fun markAsBought(actualPrice: Double?) {
         val product = _uiState.value.product ?: return
-        val updated = product.copy(
-            status = ProductStatus.BOUGHT,
-            purchasedPrice = actualPrice ?: product.currentPrice,
-            purchasedAt = Instant.now(),
-            updatedAt = Instant.now(),
+        val updated = executeProductActionUseCase(
+            product = product,
+            action = ProductAction.MarkAsBought,
+            actualPrice = actualPrice,
         )
-        viewModelScope.launch { productRepository.updateProduct(updated) }
+        viewModelScope.launch {
+            saveProductUseCase.update(updated)
+            _uiState.update { it.copy(showBuyDialog = false) }
+        }
     }
 
+    /** 标记已放弃。 */
     fun markAbandoned(reason: String? = null) {
         val product = _uiState.value.product ?: return
-        val updated = product.copy(
-            status = ProductStatus.ABANDONED,
-            abandonedReason = reason,
-            updatedAt = Instant.now(),
+        val updated = executeProductActionUseCase(
+            product = product,
+            action = ProductAction.Abandon,
+            abandonReason = reason,
         )
-        viewModelScope.launch { productRepository.updateProduct(updated) }
+        viewModelScope.launch { saveProductUseCase.update(updated) }
     }
 
-    /** 再冷静：重置冷静期。 */
-    fun coolAgain(days: Int = 7) {
-        val product = _uiState.value.product ?: return
-        val now = Instant.now()
-        val updated = product.copy(
-            status = ProductStatus.COOLING,
-            coolingStartAt = now,
-            coolingEndAt = now.plusSeconds(days * 24L * 60L * 60L),
-            updatedAt = now,
-        )
-        viewModelScope.launch { productRepository.updateProduct(updated) }
-    }
-
-    /** 继续等待：回到已记录状态，清空所有临时条件。 */
-    fun continueWaiting() {
-        val product = _uiState.value.product ?: return
-        val updated = product.copy(
-            status = ProductStatus.CAPTURED,
-            coolingStartAt = null,
-            coolingEndAt = null,
-            festivalId = null,
-            targetPrice = null,
-            reminderDate = null,
-            updatedAt = Instant.now(),
-        )
-        viewModelScope.launch { productRepository.updateProduct(updated) }
-    }
-
-    /** 跳过冷静期：直接进入待复盘。 */
-    fun skipCooling() {
-        val product = _uiState.value.product ?: return
-        val updated = product.copy(
-            status = ProductStatus.REVIEW_DUE,
-            coolingStartAt = null,
-            coolingEndAt = null,
-            updatedAt = Instant.now(),
-        )
-        viewModelScope.launch { productRepository.updateProduct(updated) }
-    }
-
-    /** 设置为等降价状态。 */
-    fun waitForPrice() {
-        val product = _uiState.value.product ?: return
-        val updated = product.copy(
-            status = ProductStatus.WAITING_PRICE,
-            updatedAt = Instant.now(),
-        )
-        viewModelScope.launch { productRepository.updateProduct(updated) }
-    }
-
-    /** 设置为等购物节状态。 */
-    fun waitForFestival() {
-        val product = _uiState.value.product ?: return
-        val updated = product.copy(
-            status = ProductStatus.WAITING_FESTIVAL,
-            updatedAt = Instant.now(),
-        )
-        viewModelScope.launch { productRepository.updateProduct(updated) }
-    }
-
-    /** 设置目标购物节。 */
-    fun setTargetFestival(festivalId: String) {
-        val product = _uiState.value.product ?: return
-        val updated = product.copy(
-            festivalId = festivalId,
-            status = ProductStatus.WAITING_FESTIVAL,
-            purchaseStrategy = product.purchaseStrategy + PurchaseStrategy.WAIT_FESTIVAL,
-            updatedAt = Instant.now(),
-        )
-        viewModelScope.launch { productRepository.updateProduct(updated) }
+    /**
+     * 保存编辑后的商品：按 AddProductViewModel 的既有模式，
+     * 用内置 + 自定义合并购物节列表重算状态后持久化。
+     */
+    fun updateProduct(product: Product) {
+        viewModelScope.launch {
+            val now = Instant.now()
+            val finalStatus = determineProductStatusUseCase(product, now, festivalRepository.loadPresetFestivals())
+            val finalProduct = product.copy(status = finalStatus, updatedAt = now)
+            saveProductUseCase.update(finalProduct)
+            _uiState.update { it.copy(editMode = false) }
+        }
     }
 
     fun deleteProduct() {
@@ -218,4 +155,3 @@ class ProductDetailViewModel @Inject constructor(
         }
     }
 }
-

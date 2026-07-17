@@ -2,9 +2,9 @@ package com.buylater.ui.festival
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.buylater.data.local.CustomFestivalEntry
-import com.buylater.data.repository.FestivalRepository
-import com.buylater.data.repository.ProductRepository
+import com.buylater.domain.model.CustomFestivalEntry
+import com.buylater.domain.repository.FestivalRepository
+import com.buylater.domain.repository.ProductRepository
 import com.buylater.domain.model.*
 import com.buylater.domain.usecase.FestivalStats
 import com.buylater.domain.usecase.FestivalStatsUseCase
@@ -16,10 +16,7 @@ import javax.inject.Inject
 
 private const val DAYS_IN_WEEK = 7
 
-enum class FestivalViewMode { FESTIVAL }
-
 data class FestivalPlanUiState(
-    val viewMode: FestivalViewMode = FestivalViewMode.FESTIVAL,
     val festivalGroups: List<FestivalGroup> = emptyList(),
     val reviewStats: ReviewStats = ReviewStats(),
 )
@@ -94,15 +91,21 @@ class FestivalPlanViewModel @Inject constructor(
         }
     }
 
-    fun setViewMode(mode: FestivalViewMode) {
-        _uiState.update { it.copy(viewMode = mode) }
-    }
-
-    fun addCustomFestival(name: String, date: String, emoji: String, color: Long) {
+    fun addCustomFestival(name: String, date: String, color: Long) {
         val id = "custom_${System.currentTimeMillis()}"
         festivalRepository.addCustomFestival(
-            CustomFestivalEntry(id, name, date, emoji, color)
+            CustomFestivalEntry(id, name, date, color)
         )
+        buildState(productsState.value)
+    }
+
+    fun updateFestivalDate(festivalId: String, date: String) {
+        festivalRepository.updateFestivalDate(festivalId, date)
+        buildState(productsState.value)
+    }
+
+    fun deleteFestival(festivalId: String) {
+        festivalRepository.deleteFestival(festivalId)
         buildState(productsState.value)
     }
 }

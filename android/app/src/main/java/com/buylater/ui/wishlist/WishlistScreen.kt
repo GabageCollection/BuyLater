@@ -72,19 +72,22 @@ fun WishlistScreen(
                 selectedTab = uiState.selectedTab,
                 onTabSelected = viewModel::onTabSelected,
             )
-            IconButton(
-                onClick = viewModel::showAddSheet,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(AppSubtleBg),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "新建清单",
-                    tint = AppFg,
-                    modifier = Modifier.size(22.dp),
-                )
+            // 新建清单入口只在清单 tab 下显示，避免在"全部商品"下语义混淆
+            if (uiState.selectedTab == WishlistTab.LISTS) {
+                IconButton(
+                    onClick = viewModel::showAddSheet,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(AppSubtleBg),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "新建清单",
+                        tint = AppFg,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
         }
 
@@ -125,7 +128,8 @@ fun WishlistScreen(
                     viewModel.createList(name, color, budget, sortRuleId, desc)
                 }
             },
-            onDelete = editing?.let { { viewModel.deleteList(it); viewModel.dismissSheet() } },
+            // 默认清单不可删除（数据层另有保护，这里隐藏 UI 入口）
+            onDelete = editing?.takeIf { it.id != "default" }?.let { { viewModel.deleteList(it); viewModel.dismissSheet() } },
         )
     }
 
@@ -310,7 +314,7 @@ private fun AllProductsView(
         if (!hasProducts) {
             EmptyState(
                 icon = "🔍",
-                message = if (uiState.allProducts.isEmpty()) "还没有添加想法" else "没有匹配的商品",
+                message = if (uiState.allProducts.isEmpty()) "还没有添加想法\n点击右下角 + 开始记录" else "没有匹配的商品",
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
@@ -339,9 +343,10 @@ private fun AllProductsView(
                     }
 
                     if (expanded) {
+                        // key 加分组前缀：同一商品可同时属于多个智能分组，避免展开多个分组时 key 重复崩溃
                         items(
                             items = products,
-                            key = { it.id },
+                            key = { "${group.name}_${it.id}" },
                         ) { product ->
                             ProductRow(
                                 product = product,
@@ -477,17 +482,22 @@ private fun ListCard(
                         .background(listColor.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("📝", fontSize = 22.sp)
+                    Text(
+                        text = list.name.take(1),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = listColor,
+                    )
                 }
                 IconButton(
                     onClick = onEdit,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
                         contentDescription = "编辑清单",
                         tint = AppFgMuted,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }

@@ -17,15 +17,18 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,16 +47,19 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.theme.*
-import com.buylater.domain.model.PRESET_FESTIVALS
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.ProductCategory
+import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.ShoppingList
+import com.buylater.ui.wishlist.parseColorHex
 
 private val SheetTopCorner = SheetCorner
 private val InputCorner = PillCorner
 private val ButtonCorner = 20.dp
-private val StepDotActive = AppFg
-private val StepDotInactive = AppBorderSubtle
+private val StepDotActive: Color
+    @Composable @ReadOnlyComposable get() = AppFg
+private val StepDotInactive: Color
+    @Composable @ReadOnlyComposable get() = AppBorderSubtle
 
 @Composable
 fun AddProductSheet(
@@ -63,6 +69,7 @@ fun AddProductSheet(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showDiscardConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(defaultListId) {
         if (defaultListId != null) {
@@ -79,7 +86,13 @@ fun AddProductSheet(
     }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            if (uiState.hasInput()) {
+                showDiscardConfirm = true
+            } else {
+                onDismiss()
+            }
+        },
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = SheetTopCorner, topEnd = SheetTopCorner),
         dragHandle = {
@@ -140,17 +153,22 @@ fun AddProductSheet(
                         name = uiState.name,
                         onNameChange = viewModel::onNameChange,
                         onNext = viewModel::goForward,
+                        onQuickSave = viewModel::saveQuick,
                     )
                     AddProductStep.REASON -> StepReason(
                         reason = uiState.reason,
                         onReasonChange = viewModel::onReasonChange,
                         onNext = viewModel::goForward,
+                        onSkip = viewModel::goForward,
                     )
                     AddProductStep.CONDITION -> StepCondition(
                         currentPrice = uiState.currentPrice,
                         targetPrice = uiState.targetPrice,
+                        currentPriceError = uiState.currentPriceError,
+                        targetPriceError = uiState.targetPriceError,
                         reminderDate = uiState.reminderDate,
                         selectedFestivalId = uiState.targetFestivalId,
+                        festivals = uiState.availableFestivals,
                         onCurrentPriceChange = viewModel::onCurrentPriceChange,
                         onTargetPriceChange = viewModel::onTargetPriceChange,
                         onReminderDateChange = viewModel::onReminderDateChange,
@@ -165,6 +183,9 @@ fun AddProductSheet(
                         onCoolingDaysChange = viewModel::onCoolingDaysChange,
                         onTagsChange = viewModel::onTagsChange,
                         onSeriesNameChange = viewModel::onSeriesNameChange,
+                        onPlatformChange = viewModel::onPlatformChange,
+                        onUrlChange = viewModel::onUrlChange,
+                        onNoteChange = viewModel::onNoteChange,
                         onToggleList = viewModel::toggleListSelection,
                         onSave = viewModel::save,
                         isSaving = uiState.isSaving,
@@ -172,6 +193,28 @@ fun AddProductSheet(
                 }
             }
         }
+    }
+
+    if (showDiscardConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirm = false },
+            title = { Text("放弃编辑？") },
+            text = { Text("当前内容尚未保存，确定要放弃吗？") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardConfirm = false
+                    viewModel.reset()
+                    onDismiss()
+                }) {
+                    Text("放弃", color = AppAccentStrong)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardConfirm = false }) {
+                    Text("继续编辑")
+                }
+            },
+        )
     }
 }
 
@@ -264,46 +307,64 @@ private fun ClaudeTextField(
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else 6,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    isError: Boolean = false,
+    errorText: String? = null,
+    readOnly: Boolean = false,
+    trailingIcon: @Composable (() -> Unit)? = null,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .clip(RoundedCornerShape(InputCorner))
-            .background(AppCardBg)
-            .border(1.dp, AppBorder, RoundedCornerShape(InputCorner))
-            .padding(horizontal = 20.dp, vertical = 4.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        TextField(
-            value = value,
-            onValueChange = onValueChange,
-            placeholder = {
-                Text(
-                    placeholder,
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .clip(RoundedCornerShape(InputCorner))
+                .background(AppCardBg)
+                .border(1.dp, if (isError) AppAccentStrong else AppBorder, RoundedCornerShape(InputCorner))
+                .padding(horizontal = 20.dp, vertical = 4.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            TextField(
+                value = value,
+                onValueChange = onValueChange,
+                placeholder = {
+                    Text(
+                        placeholder,
+                        fontSize = 16.sp,
+                        color = AppFgMuted,
+                    )
+                },
+                singleLine = singleLine,
+                minLines = minLines,
+                maxLines = maxLines,
+                keyboardOptions = keyboardOptions,
+                isError = isError,
+                readOnly = readOnly,
+                trailingIcon = trailingIcon,
+                colors = TextFieldDefaults.colors(
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                    errorIndicatorColor = Color.Transparent,
+                ),
+                textStyle = LocalTextStyle.current.copy(
                     fontSize = 16.sp,
-                    color = AppFgMuted,
-                )
-            },
-            singleLine = singleLine,
-            minLines = minLines,
-            maxLines = maxLines,
-            keyboardOptions = keyboardOptions,
-            colors = TextFieldDefaults.colors(
-                unfocusedContainerColor = Color.Transparent,
-                focusedContainerColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent,
-                disabledIndicatorColor = Color.Transparent,
-                errorIndicatorColor = Color.Transparent,
-            ),
-            textStyle = LocalTextStyle.current.copy(
-                fontSize = 16.sp,
-                color = AppFg,
-                lineHeight = 24.sp,
-            ),
-            modifier = Modifier.fillMaxWidth(),
-        )
+                    color = AppFg,
+                    lineHeight = 24.sp,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (isError && errorText != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = errorText,
+                fontSize = 12.sp,
+                color = AppAccentStrong,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
     }
 }
 
@@ -355,6 +416,7 @@ private fun StepName(
     name: String,
     onNameChange: (String) -> Unit,
     onNext: () -> Unit,
+    onQuickSave: () -> Unit,
 ) {
     val canNext = name.isNotBlank()
 
@@ -378,11 +440,25 @@ private fun StepName(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        PrimaryButton(
-            text = "继续",
-            onClick = onNext,
-            enabled = canNext,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PrimaryButton(
+                text = "继续",
+                onClick = onNext,
+                enabled = canNext,
+            )
+            OutlinedButton(
+                onClick = onQuickSave,
+                enabled = canNext,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(ButtonCorner),
+                border = androidx.compose.foundation.BorderStroke(1.dp, AppBorder),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = AppFgSecondary,
+                ),
+            ) {
+                Text("直接完成", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            }
+        }
     }
 }
 
@@ -391,9 +467,8 @@ private fun StepReason(
     reason: String,
     onReasonChange: (String) -> Unit,
     onNext: () -> Unit,
+    onSkip: () -> Unit,
 ) {
-    val canNext = reason.isNotBlank()
-
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -416,11 +491,24 @@ private fun StepReason(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        PrimaryButton(
-            text = "继续",
-            onClick = onNext,
-            enabled = canNext,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PrimaryButton(
+                text = "继续",
+                onClick = onNext,
+                enabled = true,
+            )
+            OutlinedButton(
+                onClick = onSkip,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(ButtonCorner),
+                border = androidx.compose.foundation.BorderStroke(1.dp, AppBorder),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = AppFgSecondary,
+                ),
+            ) {
+                Text("跳过", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            }
+        }
     }
 }
 
@@ -428,14 +516,20 @@ private fun StepReason(
 private fun StepCondition(
     currentPrice: String,
     targetPrice: String,
+    currentPriceError: String?,
+    targetPriceError: String?,
     reminderDate: String,
     selectedFestivalId: String?,
+    festivals: List<ShoppingFestival>,
     onCurrentPriceChange: (String) -> Unit,
     onTargetPriceChange: (String) -> Unit,
     onReminderDateChange: (String) -> Unit,
     onFestivalChange: (String?) -> Unit,
     onNext: () -> Unit,
 ) {
+    var showDatePicker by remember { mutableStateOf(false) }
+    val datePickerState = rememberDatePickerState()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -467,6 +561,8 @@ private fun StepCondition(
                             keyboardType = KeyboardType.Number,
                             imeAction = ImeAction.Next,
                         ),
+                        isError = currentPriceError != null,
+                        errorText = currentPriceError,
                     )
                     ClaudeTextField(
                         value = targetPrice,
@@ -477,6 +573,8 @@ private fun StepCondition(
                             keyboardType = KeyboardType.Number,
                             imeAction = ImeAction.Next,
                         ),
+                        isError = targetPriceError != null,
+                        errorText = targetPriceError,
                     )
                 }
             }
@@ -492,14 +590,18 @@ private fun StepCondition(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    PRESET_FESTIVALS.take(6).forEach { festival ->
+                    festivals.forEach { festival ->
                         val selected = selectedFestivalId == festival.id
                         SelectablePill(
                             selected = selected,
                             onClick = { onFestivalChange(if (selected) null else festival.id) },
                         ) {
-                            Text(festival.emoji, fontSize = 14.sp)
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .background(Color(festival.color), CircleShape)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = festival.name,
                                 fontSize = 13.sp,
@@ -520,9 +622,18 @@ private fun StepCondition(
                 )
                 ClaudeTextField(
                     value = reminderDate,
-                    onValueChange = onReminderDateChange,
-                    placeholder = "格式：2026-12-31",
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    onValueChange = {},
+                    placeholder = "选择日期",
+                    readOnly = true,
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = "选择日期",
+                            tint = AppFgMuted,
+                            modifier = Modifier.clickable { showDatePicker = true },
+                        )
+                    },
+                    modifier = Modifier.clickable { showDatePicker = true },
                 )
             }
         }
@@ -533,6 +644,30 @@ private fun StepCondition(
             text = "继续",
             onClick = onNext,
         )
+    }
+
+    if (showDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            // selectedDateMillis 是 UTC 零点毫秒，必须用 UTC 解读，否则负时区少一天
+                            val instant = java.time.Instant.ofEpochMilli(millis)
+                            val localDate = instant.atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                            onReminderDateChange(localDate.toString())
+                        }
+                        showDatePicker = false
+                    }
+                ) { Text("确定") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("取消") }
+            },
+        ) {
+            DatePicker(state = datePickerState)
+        }
     }
 }
 
@@ -545,6 +680,9 @@ private fun StepOptions(
     onCoolingDaysChange: (Int?) -> Unit,
     onTagsChange: (String) -> Unit,
     onSeriesNameChange: (String) -> Unit,
+    onPlatformChange: (String) -> Unit,
+    onUrlChange: (String) -> Unit,
+    onNoteChange: (String) -> Unit,
     onToggleList: (String) -> Unit,
     onSave: () -> Unit,
     isSaving: Boolean,
@@ -582,8 +720,6 @@ private fun StepOptions(
                             selected = selected,
                             onClick = { onCategoryChange(category) },
                         ) {
-                            Text(category.emoji, fontSize = 14.sp)
-                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = category.displayName,
                                 fontSize = 13.sp,
@@ -683,12 +819,17 @@ private fun StepOptions(
                     ) {
                         state.availableLists.forEach { list ->
                             val selected = list.id in state.selectedListIds
+                            val listColor = parseColorHex(list.colorHex)
                             SelectablePill(
                                 selected = selected,
                                 onClick = { onToggleList(list.id) },
                             ) {
-                                Text("📝", fontSize = 14.sp)
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .background(listColor, CircleShape)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = list.name,
                                     fontSize = 13.sp,
@@ -726,6 +867,50 @@ private fun StepOptions(
                     value = state.seriesName,
                     onValueChange = onSeriesNameChange,
                     placeholder = "如：塞尔达系列、Apple 生态",
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "购买平台",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = AppFg,
+                )
+                ClaudeTextField(
+                    value = state.platform,
+                    onValueChange = onPlatformChange,
+                    placeholder = "如：淘宝、京东、Steam",
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "商品链接",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = AppFg,
+                )
+                ClaudeTextField(
+                    value = state.url,
+                    onValueChange = onUrlChange,
+                    placeholder = "https://...",
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "备注",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = AppFg,
+                )
+                ClaudeTextField(
+                    value = state.note,
+                    onValueChange = onNoteChange,
+                    placeholder = "其他想记录的信息...",
+                    singleLine = false,
+                    minLines = 3,
                 )
             }
         }
