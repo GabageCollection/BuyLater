@@ -8,6 +8,12 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+data class FestivalDateSnapshot(
+    val customDates: Map<String, String> = emptyMap(),
+    val customFestivals: List<CustomFestivalEntry> = emptyList(),
+    val deletedPresetIds: Set<String> = emptySet(),
+)
+
 /**
  * 购物节存储：自定义日期 + 自定义购物节 + 内置购物节软删除标记。
  * - 内置购物节的日期修改存在 key=festival_id → value=date 的 String 映射中
@@ -89,6 +95,28 @@ class FestivalDateStore(context: Context) {
         prefs.edit()
             .putStringSet(KEY_DELETED_PRESETS, getDeletedPresetIds() - festivalId)
             .apply()
+    }
+
+    /** 导出与购物节有关的全部用户配置。 */
+    fun snapshot(): FestivalDateSnapshot {
+        val all = prefs.all
+        val customDates = all
+            .filter { (key, value) -> !key.startsWith("__") && value is String }
+            .mapValues { it.value as String }
+        val customEntries = try {
+            json.decodeFromString<List<CustomFestivalEntry>>(prefs.getString(KEY_CUSTOM, "[]") ?: "[]")
+        } catch (_: SerializationException) {
+            emptyList()
+        }
+        return FestivalDateSnapshot(customDates, customEntries, getDeletedPresetIds())
+    }
+
+    fun restore(snapshot: FestivalDateSnapshot) {
+        prefs.edit().clear().apply {
+            snapshot.customDates.forEach { (id, date) -> putString(id, date) }
+            putString(KEY_CUSTOM, json.encodeToString(snapshot.customFestivals))
+            putStringSet(KEY_DELETED_PRESETS, snapshot.deletedPresetIds)
+        }.apply()
     }
 
     companion object {

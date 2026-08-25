@@ -21,8 +21,8 @@ import com.buylater.data.local.entity.ShoppingListEntity
         ShoppingListEntity::class,
         ProductListCrossRef::class,
     ],
-    version = 7,
-    exportSchema = false,
+    version = 9,
+    exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun productDao(): ProductDao
@@ -40,11 +40,80 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "buylater.db"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                    .addMigrations(
+                        MIGRATION_2_3,
+                        MIGRATION_3_4,
+                        MIGRATION_4_5,
+                        MIGRATION_5_6,
+                        MIGRATION_6_7,
+                        MIGRATION_7_8,
+                        MIGRATION_8_9,
+                    )
+                    // 新装设备直接创建最新 schema，不会经过 MIGRATION_3_4，
+                    // 需要兜底插入默认清单，否则外键约束下新增商品关联会写入失败
+                    .addCallback(object : RoomDatabase.Callback() {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
+                            super.onCreate(db)
+                            db.execSQL(DEFAULT_LIST_INSERT_SQL)
+                        }
+                    })
                     .build()
                     .also { INSTANCE = it }
             }
         }
+    }
+}
+
+/**
+ * 默认清单插入语句（onCreate 回调与 MIGRATION_8_9 共用）。
+ * 列与 MIGRATION_6_7 之后（无 iconName）的 schema 一致。
+ */
+private const val DEFAULT_LIST_INSERT_SQL = """
+    INSERT OR IGNORE INTO shopping_lists (id, name, colorHex, budgetCap, sortRule, description)
+    VALUES ('default', '默认清单', '0xFF0A84FF', NULL, 'created_desc', NULL)
+"""
+
+/**
+ * 修复缺失默认清单的历史数据库：
+ * v4 之后才首次安装的库不会经过 MIGRATION_3_4，shopping_lists 缺少 'default' 行，
+ * 配合 v8 给 product_list_cross_ref 加的外键约束，会导致新增商品时关联写入失败（FOREIGN KEY constraint failed）。
+ */
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(DEFAULT_LIST_INSERT_SQL)
+    }
+}
+
+/**
+ * 为商品-清单关联表补上外键与级联删除。迁移时只保留两端仍存在的数据，
+ * 自动清理历史版本可能遗留的孤儿关联记录。
+ */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE product_list_cross_ref_new (
+                productId TEXT NOT NULL,
+                listId TEXT NOT NULL,
+                PRIMARY KEY(productId, listId),
+                FOREIGN KEY(productId) REFERENCES products(id) ON DELETE CASCADE,
+                FOREIGN KEY(listId) REFERENCES shopping_lists(id) ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            INSERT INTO product_list_cross_ref_new (productId, listId)
+            SELECT ref.productId, ref.listId
+            FROM product_list_cross_ref ref
+            INNER JOIN products product ON product.id = ref.productId
+            INNER JOIN shopping_lists list ON list.id = ref.listId
+            """.trimIndent()
+        )
+        db.execSQL("DROP TABLE product_list_cross_ref")
+        db.execSQL("ALTER TABLE product_list_cross_ref_new RENAME TO product_list_cross_ref")
+        db.execSQL("CREATE INDEX index_product_list_cross_ref_listId ON product_list_cross_ref(listId)")
+        db.execSQL("CREATE INDEX index_product_list_cross_ref_productId ON product_list_cross_ref(productId)")
     }
 }
 

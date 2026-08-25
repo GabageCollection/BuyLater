@@ -5,6 +5,7 @@ import com.buylater.data.local.AppDatabase
 import com.buylater.data.local.dao.ProductDao
 import com.buylater.data.local.dao.ShoppingListDao
 import com.buylater.data.local.entity.ProductListCrossRef
+import com.buylater.data.local.entity.ShoppingListEntity
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.repository.ProductRepository
@@ -13,6 +14,17 @@ import kotlinx.coroutines.flow.map
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** 内置默认清单（与 MIGRATION_3_4 / MIGRATION_8_9 中创建的保持一致） */
+private const val DEFAULT_LIST_ID = "default"
+private val DEFAULT_LIST_ENTITY = ShoppingListEntity(
+    id = DEFAULT_LIST_ID,
+    name = "默认清单",
+    colorHex = "0xFF0A84FF",
+    budgetCap = null,
+    sortRule = "created_desc",
+    description = null,
+)
 
 @Singleton
 class ProductRepositoryImpl @Inject constructor(
@@ -51,7 +63,14 @@ class ProductRepositoryImpl @Inject constructor(
             // insertProduct 是 OnConflictStrategy.REPLACE，新增与更新通用
             productDao.insertProduct(product.toEntity())
             shoppingListDao.deleteCrossRefsForProduct(product.id)
-            product.listIds.distinct().forEach { listId ->
+            // product_list_cross_ref 自 v8 起有外键约束：
+            // 兜底确保默认清单存在（历史数据库可能缺失，见 MIGRATION_8_9），
+            // 并过滤掉已被删除的清单 ID，避免脏数据导致 FOREIGN KEY 写入失败
+            shoppingListDao.insertListIfAbsent(DEFAULT_LIST_ENTITY)
+            val existingIds = shoppingListDao.getAllListIdsOnce().toSet()
+            val validListIds = product.listIds.distinct().filter { it in existingIds }
+                .ifEmpty { listOf(DEFAULT_LIST_ID) }
+            validListIds.forEach { listId ->
                 shoppingListDao.insertCrossRef(ProductListCrossRef(productId = product.id, listId = listId))
             }
         }

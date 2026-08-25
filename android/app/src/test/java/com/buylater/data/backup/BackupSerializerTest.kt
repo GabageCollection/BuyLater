@@ -98,7 +98,7 @@ class BackupSerializerTest {
     @Test
     fun `三张表字段缺失时按空表处理`() {
         val data = BackupSerializer.fromMap(mapOf("version" to 1))
-        assertEquals(BackupData(emptyList(), emptyList(), emptyList()), data)
+        assertEquals(BackupData(emptyList(), emptyList(), emptyList(), preferencesIncluded = false), data)
     }
 
     @Test
@@ -206,5 +206,38 @@ class BackupSerializerTest {
         assertEquals(123L, p.createdAt)
         assertEquals(150000000000L, p.updatedAt)
         assertEquals(199.0, p.currentPrice!!, 0.0001)
+    }
+
+    @Test
+    fun `关联指向不存在的数据时拒绝恢复`() {
+        assertThrows(BackupFormatException::class.java) {
+            BackupSerializer.fromMap(
+                mapOf(
+                    "version" to BackupSerializer.BACKUP_VERSION,
+                    "products" to listOf(mapOf("id" to "p1", "title" to "商品")),
+                    "crossRefs" to listOf(mapOf("productId" to "p1", "listId" to "missing")),
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `非法价格和非法购物节日期时拒绝恢复`() {
+        assertThrows(BackupFormatException::class.java) {
+            BackupSerializer.fromMap(
+                mapOf(
+                    "version" to BackupSerializer.BACKUP_VERSION,
+                    "products" to listOf(mapOf("id" to "p1", "title" to "商品", "currentPrice" to -1)),
+                )
+            )
+        }
+        assertThrows(BackupFormatException::class.java) {
+            BackupSerializer.fromMap(
+                mapOf(
+                    "version" to BackupSerializer.BACKUP_VERSION,
+                    "festivalDates" to mapOf("customDates" to mapOf("double11" to "2026-99-99")),
+                )
+            )
+        }
     }
 }

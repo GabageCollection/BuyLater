@@ -68,6 +68,7 @@ data/ (Room Entity/DAO + Repo 实现 + Hilt DI)
 - `ProductMapper.kt` 中 `ProductEntity.toDomain()` 和 `Product.toEntity()` 做映射
 - 复杂标签/列表筛选在 Kotlin 层通过 `Flow.map {}` 二次过滤，不在 SQL 做 JSON 解析
 - Hilt 模块分两处：`data/di/DataModule.kt` 提供 Repository 与数据库依赖；顶层 `di/` 下的模块提供 ViewModel/UseCase 绑定
+- WorkManager Worker 一律使用 `@HiltWorker` + `@AssistedInject` 注入依赖（见 `core/notification/`），禁止在 Worker 内手动 `AppDatabase.getInstance()` 或 new Repository；`BuyLaterApplication` 通过 `Configuration.Provider` 提供 `HiltWorkerFactory`
 
 ## 主题与 CSS 令牌映射
 
@@ -123,7 +124,7 @@ data/ (Room Entity/DAO + Repo 实现 + Hilt DI)
 
 核心实体在 `domain/model/`：
 - `Product` — 商品（title, categoryId, status, priority, purchaseStrategy, tags, currentPrice, targetPrice, platform, url, festivalId, reminderDate, coolingStartAt, coolingEndAt, seriesName, budgetGroupId, listIds, note, createdAt, updatedAt, purchasedAt, purchasedPrice, abandonedReason）
-- `ProductStatus` — 枚举：WANT/COOLING/PENDING_DECISION/PURCHASED/ABANDONED
+- `ProductStatus` — 枚举：CAPTURED（已记录）/COOLING（冷静中）/REVIEW_DUE（待复盘）/WAITING_PRICE（等降价）/WAITING_FESTIVAL（等购物节）/READY_TO_BUY（可购买）/BOUGHT（已购买）/ABANDONED（已放弃）。WANT/PENDING_DECISION/PURCHASED 为已废弃别名，`fromId()` 兼容旧 id
 - `Priority` — 枚举：MUST_BUY/OPTIONAL/CASUAL（对应 5/3/1 星）
 - `ProductCategory` — 枚举：GAME_CART/DIGITAL_GAME/DLC/GAME_CONSOLE/GAME_ACCESSORY/DIGITAL/PERIPHERAL/COLLECTIBLE/DAILY/FOOD/OTHER
 - `ShoppingFestival` — 购物节（name, date, isCustom）
@@ -141,17 +142,24 @@ Room 实体在 `data/local/entity/`，通过 `ProductMapper.kt` 的扩展函数�
 
 ## 数据库迁移
 
-当前数据库版本为 **4**。`MIGRATION_3_4` 做了：
+当前数据库版本为 **9**（`MIGRATION_2_3` 至 `MIGRATION_8_9` 共 7 个手写迁移，均定义在 `AppDatabase.kt`）。关键迁移：`MIGRATION_3_4` 做了：
 - 创建 `shopping_lists` 表
 - 创建 `product_list_cross_ref` 关联表
 - 插入默认清单
 - 将现有商品全部关联到默认清单
 
+后续迁移要点：
+- `MIGRATION_4_5`：products 增加 `reason` 列
+- `MIGRATION_5_6`：增加 `lastActionAt`，旧状态 id 重命名为新 8 状态 id
+- `MIGRATION_6_7`：shopping_lists 删除 `iconName` 列（重建表，兼容 SQLite < 3.35）
+- `MIGRATION_7_8`：product_list_cross_ref 补外键与级联删除，清理孤儿关联
+- `MIGRATION_8_9`：修复 v4 之后新装设备缺失默认清单的问题（`onCreate` 回调也会兜底插入）
+
 **重要教训**：如果 `@Entity` 声明了 `indices`，migration 中的 `CREATE TABLE` 必须同时创建同名索引。Room 会在打开数据库时严格校验 schema，索引缺失会抛出 `IllegalStateException: Migration didn't properly handle ...`。`fallbackToDestructiveMigration()` 只在缺少 migration 时触发，不会覆盖写错的 migration。
 
 ## 想买清单筛选状态持久化
 
-`WishlistViewModel` 初始化时从 `FilterPreferences`（SharedPreferences）读取筛选状态，并用 `valueOf()` 还原枚举：
+`WishlistViewModel` 初始化时从 `FilterPreferences`（DataStore）异步恢复筛选状态，并用 `valueOf()` 还原枚举：
 - `WishlistTab`（LISTS / ALL_PRODUCTS）
 - `QuickTag`（ALL / UNLISTED / RECENTLY_EDITED）
 - `PriceRangeFilter`（ALL / UNDER_100 / ...）
@@ -168,15 +176,30 @@ Room 实体在 `data/local/entity/`，通过 `ProductMapper.kt` 的扩展函数�
 
 ViewModel 测试模式：mock Repository → 创建 ViewModel → 用 Turbine 的 `test {}` 收集 StateFlow → 验证发射的值。
 
+## 持久化方案
+
+- **Room**：商品、清单、关联表（见"数据库迁移"）
+- **DataStore Preferences**：`SettingsPreferences`（主题/通知/引导）、`FilterPreferences`（清单页筛选）。首次读取自动从旧版 SharedPreferences 迁移；读写均为挂起函数，ViewModel 中需在 `viewModelScope.launch` 内调用，持久化状态恢复改为"默认值 → 异步恢复"模式
+- **SharedPreferences**：仅 `FestivalDateStore`（购物节用户数据，动态键设计且纳入 JSON 备份）与 `ReminderDeliveryStore`（通知投递去重记录）
+
 ## 依赖版本
 
-- Kotlin: 1.9.24
-- Compose BOM: 2024.06.00
+- Kotlin: 2.0.21（Compose 编译器走 `org.jetbrains.kotlin.plugin.compose` 插件，不再用 composeOptions）
+- Compose BOM: 2024.12.01
 - Room: 2.6.1
 - Hilt: 2.50
-- Navigation Compose: 2.7.7
+- Navigation Compose: 2.8.5（预测性返回手势，`enableOnBackInvokedCallback=true`）
 - Coil: 2.6.0（图片加载）
-- WorkManager: 2.9.0（提醒调度）
+- WorkManager: 2.9.0（提醒调度，Worker 经 HiltWorkerFactory 注入）`n- DataStore Preferences: 1.1.1
+
+## 动画与共享元素约定
+
+- 所有动画时长/缓动走 `core/design/animation/AnimationTokens`；`motionScale` 由 MainActivity 同步系统"移除动画"设置，为 0 时全局动画瞬时完成
+- 卡片/胶囊点击统一用 `Modifier.pressableClickable()`（按压缩放 + 触觉反馈），替代裸 `clickable`
+- 列表项用 `items(key = ...)` + `Modifier.animateItem()` 获得重排动画
+- 共享元素：`core/design/SharedTransition.kt` 提供 `LocalSharedTransitionScope`/`LocalNavAnimatedVisibilityScope` 与 `Modifier.sharedProductIcon(productId)`（商品图标 列表→详情）；MainScaffold 负责提供 scope，非导航场景自动退化
+- 状态色走 `core/theme/StatusColors.kt`（深浅两套），domain 的 `ProductStatus.color` 已废弃
+- 骨架屏：`core/design/Skeletons.kt` 的 `SkeletonRows`，加载态替代转圈/白屏
 
 ## 设计参考
 

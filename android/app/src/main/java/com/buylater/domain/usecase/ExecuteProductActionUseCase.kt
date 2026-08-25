@@ -58,12 +58,8 @@ class ExecuteProductActionUseCase @Inject constructor() {
         )
 
         ProductAction.ContinueWaiting -> product.copy(
-            status = ProductStatus.CAPTURED,
-            coolingStartAt = null,
-            coolingEndAt = null,
-            festivalId = null,
-            targetPrice = null,
-            reminderDate = null,
+            // “继续等待”不应悄悄删除用户已经设置的目标价、购物节或提醒日期。
+            // 清除条件可在“编辑条件”中由用户显式完成。
             updatedAt = now,
             lastActionAt = now,
         )

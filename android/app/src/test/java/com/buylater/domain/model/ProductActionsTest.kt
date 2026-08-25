@@ -62,24 +62,26 @@ class ProductActionsTest {
             coolingEndAt = Instant.now().minusSeconds(1) // 已过期
         )
         val actions = getAvailableActions(product)
-        assertEquals(4, actions.size)
+        assertEquals(5, actions.size)
         assertEquals(ProductAction.MarkAsBought, actions[0].action)
         assertEquals(true, actions[0].isPrimary)
         assertEquals(ProductAction.Abandon, actions[1].action)
-        assertEquals(ProductAction.ContinueWaiting, actions[2].action)
-        assertEquals(ProductAction.DeleteProduct, actions[3].action)
+        assertEquals(ProductAction.CoolAgain, actions[2].action)
+        assertEquals(ProductAction.ContinueWaiting, actions[3].action)
+        assertEquals(ProductAction.DeleteProduct, actions[4].action)
     }
 
     @Test
     fun `review_due 状态返回正确操作`() {
         val product = makeProduct(status = ProductStatus.REVIEW_DUE)
         val actions = getAvailableActions(product)
-        assertEquals(4, actions.size)
+        assertEquals(5, actions.size)
         assertEquals(ProductAction.MarkAsBought, actions[0].action)
         assertEquals(true, actions[0].isPrimary)
         assertEquals(ProductAction.Abandon, actions[1].action)
-        assertEquals(ProductAction.ContinueWaiting, actions[2].action)
-        assertEquals(ProductAction.DeleteProduct, actions[3].action)
+        assertEquals(ProductAction.CoolAgain, actions[2].action)
+        assertEquals(ProductAction.ContinueWaiting, actions[3].action)
+        assertEquals(ProductAction.DeleteProduct, actions[4].action)
     }
 
     @Test
@@ -109,11 +111,12 @@ class ProductActionsTest {
     fun `ready_to_buy 状态返回标记已购买主按钮`() {
         val product = makeProduct(status = ProductStatus.READY_TO_BUY)
         val actions = getAvailableActions(product)
-        assertEquals(3, actions.size)
+        assertEquals(4, actions.size)
         assertEquals(ProductAction.MarkAsBought, actions[0].action)
         assertEquals(true, actions[0].isPrimary)
-        assertEquals(ProductAction.ContinueWaiting, actions[1].action)
-        assertEquals(ProductAction.Abandon, actions[2].action)
+        assertEquals(ProductAction.CoolAgain, actions[1].action)
+        assertEquals(ProductAction.ContinueWaiting, actions[2].action)
+        assertEquals(ProductAction.Abandon, actions[3].action)
     }
 
     @Test

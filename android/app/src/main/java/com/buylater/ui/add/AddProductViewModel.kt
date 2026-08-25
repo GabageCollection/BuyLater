@@ -1,5 +1,6 @@
 package com.buylater.ui.add
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.buylater.domain.repository.FestivalRepository
@@ -13,6 +14,7 @@ import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.PurchaseStrategy
 import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.ShoppingList
+import com.buylater.core.notification.ExactReminderPlanner
 import com.buylater.domain.usecase.DetermineProductStatusUseCase
 import com.buylater.domain.usecase.SaveProductUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -40,6 +42,8 @@ data class AddProductUiState(
     val currentStep: AddProductStep = AddProductStep.NAME,
     val isSaving: Boolean = false,
     val saved: Boolean = false,
+    /** 保存失败提示（写入异常时兜底，不为 null 时在最后一步展示） */
+    val saveError: String? = null,
 
     // 步骤 1：名称
     val name: String = "",
@@ -102,6 +106,7 @@ class AddProductViewModel @Inject constructor(
     private val festivalRepository: FestivalRepository,
     private val determineProductStatusUseCase: DetermineProductStatusUseCase,
     private val saveProductUseCase: SaveProductUseCase,
+    private val exactReminderPlanner: ExactReminderPlanner,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AddProductUiState())
@@ -267,79 +272,91 @@ class AddProductViewModel @Inject constructor(
     private fun saveProduct(state: AddProductUiState) {
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }
-            val now = Instant.now()
-
-            // 解析标签
-            val tagsList = state.tags.split(",").map { it.trim() }.filter { it.isNotBlank() }
-
-            // 解析提醒日期
-            val reminderDateInstant = state.reminderDate.takeIf { it.isNotBlank() }?.let {
-                try {
-                    LocalDate.parse(it).atStartOfDay(ZoneId.systemDefault()).toInstant()
-                } catch (e: DateTimeParseException) {
-                    null
-                }
+            try {
+                saveProductInternal(state)
+                _uiState.update { it.copy(isSaving = false, saved = true) }
+            } catch (e: Exception) {
+                // 写入失败（如数据库约束异常）不应直接崩溃，保留 sheet 让用户可以重试
+                Log.e("AddProductViewModel", "保存商品失败", e)
+                _uiState.update { it.copy(isSaving = false, saveError = "保存失败，请重试") }
             }
-
-            val currentPrice = state.currentPrice.toDoubleOrNull()
-            val targetPrice = state.targetPrice.toDoubleOrNull()
-
-            val purchaseStrategy = buildList {
-                if (state.targetFestivalId != null) add(PurchaseStrategy.WAIT_FESTIVAL)
-                if (targetPrice != null) add(PurchaseStrategy.WAIT_PRICE_DROP)
-                if (reminderDateInstant != null) add(PurchaseStrategy.REMINDER_DATE)
-                if (state.seriesName.isNotBlank()) add(PurchaseStrategy.SERIES_COMPLETE)
-            }
-
-            val coolingStartAt = if (state.coolingDays != null && state.coolingDays > 0) now else null
-            val coolingEndAt = if (state.coolingDays != null && state.coolingDays > 0) {
-                now.plusSeconds(state.coolingDays * 24L * 60L * 60L)
-            } else null
-
-            val categoryId = state.customCategory.takeIf { it.isNotBlank() }?.let { "custom_${it.trim()}" }
-                ?: state.category.id
-
-            val product = Product(
-                id = UUID.randomUUID().toString(),
-                title = state.name.trim(),
-                reason = state.reason.takeIf { it.isNotBlank() },
-                categoryId = categoryId,
-                status = ProductStatus.CAPTURED,
-                priority = state.priority,
-                purchaseStrategy = purchaseStrategy,
-                tags = tagsList,
-                currentPrice = currentPrice,
-                targetPrice = targetPrice,
-                platform = state.platform.takeIf { it.isNotBlank() },
-                url = state.url.takeIf { it.isNotBlank() },
-                festivalId = state.targetFestivalId,
-                reminderDate = reminderDateInstant,
-                coolingStartAt = coolingStartAt,
-                coolingEndAt = coolingEndAt,
-                seriesName = state.seriesName.takeIf { it.isNotBlank() },
-                budgetGroupId = null,
-                listIds = state.selectedListIds,
-                note = state.note.takeIf { it.isNotBlank() },
-                createdAt = now,
-                updatedAt = now,
-                lastActionAt = now,
-                purchasedAt = null,
-                purchasedPrice = null,
-                abandonedReason = null,
-            )
-
-            // 使用 UseCase 确定最终应持久化的状态（购物节用内置 + 自定义合并列表，
-            // 否则绑定自定义节日或改过日期的商品初始状态会被算错）
-            val finalStatus = determineProductStatusUseCase(product, now, festivalRepository.loadPresetFestivals())
-            val finalProduct = if (finalStatus != product.status) {
-                product.copy(status = finalStatus)
-            } else {
-                product
-            }
-
-            saveProductUseCase.insert(finalProduct)
-            _uiState.update { it.copy(isSaving = false, saved = true) }
         }
+    }
+
+    private suspend fun saveProductInternal(state: AddProductUiState) {
+        val now = Instant.now()
+
+        // 解析标签
+        val tagsList = state.tags.split(",").map { it.trim() }.filter { it.isNotBlank() }
+
+        // 解析提醒日期
+        val reminderDateInstant = state.reminderDate.takeIf { it.isNotBlank() }?.let {
+            try {
+                LocalDate.parse(it).atStartOfDay(ZoneId.systemDefault()).toInstant()
+            } catch (e: DateTimeParseException) {
+                null
+            }
+        }
+
+        val currentPrice = state.currentPrice.toDoubleOrNull()
+        val targetPrice = state.targetPrice.toDoubleOrNull()
+
+        val purchaseStrategy = buildList {
+            if (state.targetFestivalId != null) add(PurchaseStrategy.WAIT_FESTIVAL)
+            if (targetPrice != null) add(PurchaseStrategy.WAIT_PRICE_DROP)
+            if (reminderDateInstant != null) add(PurchaseStrategy.REMINDER_DATE)
+            if (state.seriesName.isNotBlank()) add(PurchaseStrategy.SERIES_COMPLETE)
+        }
+
+        val coolingStartAt = if (state.coolingDays != null && state.coolingDays > 0) now else null
+        val coolingEndAt = if (state.coolingDays != null && state.coolingDays > 0) {
+            now.plusSeconds(state.coolingDays * 24L * 60L * 60L)
+        } else null
+
+        val categoryId = state.customCategory.takeIf { it.isNotBlank() }?.let { "custom_${it.trim()}" }
+            ?: state.category.id
+
+        val product = Product(
+            id = UUID.randomUUID().toString(),
+            title = state.name.trim(),
+            reason = state.reason.takeIf { it.isNotBlank() },
+            categoryId = categoryId,
+            status = ProductStatus.CAPTURED,
+            priority = state.priority,
+            purchaseStrategy = purchaseStrategy,
+            tags = tagsList,
+            currentPrice = currentPrice,
+            targetPrice = targetPrice,
+            platform = state.platform.takeIf { it.isNotBlank() },
+            url = state.url.takeIf { it.isNotBlank() },
+            festivalId = state.targetFestivalId,
+            reminderDate = reminderDateInstant,
+            coolingStartAt = coolingStartAt,
+            coolingEndAt = coolingEndAt,
+            seriesName = state.seriesName.takeIf { it.isNotBlank() },
+            budgetGroupId = null,
+            listIds = state.selectedListIds,
+            note = state.note.takeIf { it.isNotBlank() },
+            createdAt = now,
+            updatedAt = now,
+            lastActionAt = now,
+            purchasedAt = null,
+            purchasedPrice = null,
+            abandonedReason = null,
+        )
+
+        // 使用 UseCase 确定最终应持久化的状态（购物节用内置 + 自定义合并列表，
+        // 否则绑定自定义节日或改过日期的商品初始状态会被算错）
+        val finalStatus = determineProductStatusUseCase(product, now, festivalRepository.loadPresetFestivals())
+        val finalProduct = if (finalStatus != product.status) {
+            product.copy(status = finalStatus)
+        } else {
+            product
+        }
+
+        saveProductUseCase.insert(finalProduct)
+        // 安排冷静期/提醒日期的精确一次性提醒（周期任务仅作兜底）
+        exactReminderPlanner.planFor(finalProduct)
     }
 
     fun reset() { _uiState.value = AddProductUiState() }

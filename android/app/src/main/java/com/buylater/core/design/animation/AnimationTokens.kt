@@ -7,6 +7,16 @@ import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween
 
 object AnimationTokens {
+    /**
+     * 全局动效缩放：1f 正常，0f 关闭。
+     * 由 MainActivity 同步系统"移除动画"（ANIMATOR_DURATION_SCALE）设置；
+     * 为 0 时所有 tween 时长归零，动画瞬时完成。
+     */
+    @Volatile
+    var motionScale: Float = 1f
+
+    private fun duration(ms: Int): Int = (ms * motionScale).toInt()
+
     /** 微交互：按压反馈，单位：毫秒 */
     const val DurationFast = 150
 
@@ -42,17 +52,17 @@ object AnimationTokens {
     const val NavIconScale = 1.15f
 
     fun <T> tweenStandard(durationMillis: Int = DurationNormal): TweenSpec<T> =
-        tween(durationMillis, easing = EasingStandard)
+        tween(duration(durationMillis), easing = EasingStandard)
 
     fun <T> tweenEmphasized(durationMillis: Int = DurationSlow): TweenSpec<T> =
-        tween(durationMillis, easing = EaseOutSoft)
+        tween(duration(durationMillis), easing = EaseOutSoft)
 
     fun <T> tweenFast(durationMillis: Int = DurationFast): TweenSpec<T> =
-        tween(durationMillis, easing = EasingStandard)
+        tween(duration(durationMillis), easing = EasingStandard)
 
     fun <T> fadeIn(durationMillis: Int = DurationNormal): TweenSpec<T> =
-        tween(durationMillis, easing = EaseOutSoft)
+        tween(duration(durationMillis), easing = EaseOutSoft)
 
     fun <T> enter(durationMillis: Int = DurationSlow): TweenSpec<T> =
-        tween(durationMillis, easing = EaseOut)
+        tween(duration(durationMillis), easing = EaseOut)
 }

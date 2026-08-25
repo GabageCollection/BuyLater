@@ -1,7 +1,13 @@
 package com.buylater.ui.shared.navigation
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.runtime.CompositionLocalProvider
+import com.buylater.core.design.LocalNavAnimatedVisibilityScope
+import com.buylater.core.design.LocalSharedTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -22,6 +28,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,9 +89,18 @@ private fun AnimatedContentTransitionScope<*>.slideOutToRight(): ExitTransition 
         .plus(fadeOut(tween(AnimationTokens.DurationNormal)))
 
 @Composable
-fun MainScaffold() {
+@OptIn(ExperimentalSharedTransitionApi::class)
+fun MainScaffold(notificationProductId: String? = null) {
     val navController = rememberNavController()
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(notificationProductId) {
+        notificationProductId?.let { productId ->
+            navController.navigate(Screen.ProductDetail.createRoute(productId)) {
+                launchSingleTop = true
+            }
+        }
+    }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -125,6 +141,8 @@ fun MainScaffold() {
             }
         },
     ) { innerPadding ->
+        SharedTransitionLayout {
+        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
         NavHost(
             navController = navController,
             startDestination = Screen.Home.route,
@@ -137,19 +155,21 @@ fun MainScaffold() {
                 popEnterTransition = { fadeInTransition() },
                 popExitTransition = { fadeOutTransition() },
             ) {
-                HomeScreen(
-                    onProductClick = { id ->
-                        navController.navigate(Screen.ProductDetail.createRoute(id))
-                    },
-                    onViewAllRecent = {
-                        navController.navigate(Screen.Wishlist.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                    onSettingsClick = { navController.navigate(Screen.Settings.route) },
-                )
+                WithNavScope {
+                    HomeScreen(
+                        onProductClick = { id ->
+                            navController.navigate(Screen.ProductDetail.createRoute(id))
+                        },
+                        onViewAllRecent = {
+                            navController.navigate(Screen.Wishlist.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        onSettingsClick = { navController.navigate(Screen.Settings.route) },
+                    )
+                }
             }
             composable(
                 Screen.Wishlist.route,
@@ -158,14 +178,16 @@ fun MainScaffold() {
                 popEnterTransition = { fadeInTransition() },
                 popExitTransition = { fadeOutTransition() },
             ) {
-                WishlistScreen(
-                    onListClick = { id ->
-                        navController.navigate(Screen.ListDetail.createRoute(id))
-                    },
-                    onProductClick = { id ->
-                        navController.navigate(Screen.ProductDetail.createRoute(id))
-                    },
-                )
+                WithNavScope {
+                    WishlistScreen(
+                        onListClick = { id ->
+                            navController.navigate(Screen.ListDetail.createRoute(id))
+                        },
+                        onProductClick = { id ->
+                            navController.navigate(Screen.ProductDetail.createRoute(id))
+                        },
+                    )
+                }
             }
             composable(
                 route = Screen.ListDetail.route,
@@ -174,15 +196,15 @@ fun MainScaffold() {
                 exitTransition = { slideOutToLeft() },
                 popEnterTransition = { slideInFromLeft() },
                 popExitTransition = { slideOutToRight() },
-            ) { backStackEntry ->
-                val listId = backStackEntry.arguments?.getString("listId") ?: return@composable
-                ListDetailScreen(
-                    listId = listId,
-                    onBack = { navController.popBackStack() },
-                    onProductClick = { id ->
-                        navController.navigate(Screen.ProductDetail.createRoute(id))
-                    },
-                )
+            ) {
+                WithNavScope {
+                    ListDetailScreen(
+                        onBack = { navController.popBackStack() },
+                        onProductClick = { id ->
+                            navController.navigate(Screen.ProductDetail.createRoute(id))
+                        },
+                    )
+                }
             }
             composable(
                 Screen.FestivalPlan.route,
@@ -190,7 +212,7 @@ fun MainScaffold() {
                 exitTransition = { fadeOutTransition() },
                 popEnterTransition = { fadeInTransition() },
                 popExitTransition = { fadeOutTransition() },
-            ) { FestivalPlanScreen() }
+            ) { WithNavScope { FestivalPlanScreen() } }
             composable(
                 route = Screen.ProductDetail.route,
                 arguments = listOf(navArgument("productId") { type = NavType.StringType }),
@@ -200,10 +222,12 @@ fun MainScaffold() {
                 popExitTransition = { slideOutToRight() },
             ) { backStackEntry ->
                 val productId = backStackEntry.arguments?.getString("productId") ?: return@composable
-                ProductDetailScreen(
-                    productId = productId,
-                    onBack = { navController.popBackStack() },
-                )
+                WithNavScope {
+                    ProductDetailScreen(
+                        productId = productId,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
             }
             composable(
                 Screen.Settings.route,
@@ -212,10 +236,12 @@ fun MainScaffold() {
                 popEnterTransition = { slideInFromLeft() },
                 popExitTransition = { slideOutToRight() },
             ) {
-                SettingsScreen(
-                    onBack = { navController.popBackStack() },
-                    onAboutClick = { navController.navigate(Screen.About.route) },
-                )
+                WithNavScope {
+                    SettingsScreen(
+                        onBack = { navController.popBackStack() },
+                        onAboutClick = { navController.navigate(Screen.About.route) },
+                    )
+                }
             }
             composable(
                 Screen.About.route,
@@ -224,8 +250,12 @@ fun MainScaffold() {
                 popEnterTransition = { slideInFromLeft() },
                 popExitTransition = { slideOutToRight() },
             ) {
-                AboutScreen(onBack = { navController.popBackStack() })
+                WithNavScope {
+                    AboutScreen(onBack = { navController.popBackStack() })
+                }
             }
+        }
+        }
         }
     }
 
@@ -330,5 +360,15 @@ private fun ClaudeBottomBar(navController: NavHostController) {
                 }
             }
         }
+    }
+}
+/**
+ * 把导航目的地的 AnimatedVisibilityScope 提供给子树，
+ * 供共享元素过渡（列表 → 详情）使用；非导航场景（预览/测试）自动无动画。
+ */
+@Composable
+private fun AnimatedVisibilityScope.WithNavScope(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+        content()
     }
 }

@@ -1,5 +1,8 @@
 package com.buylater.ui.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.content.ContextCompat
 import com.buylater.BuildConfig
 import com.buylater.core.theme.*
 import com.buylater.data.local.SettingsPreferences
@@ -55,7 +59,12 @@ fun SettingsScreen(
     ) { uri -> uri?.let(viewModel::exportBackup) }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
-    ) { uri -> uri?.let(viewModel::importBackup) }
+    ) { uri -> uri?.let(viewModel::prepareImport) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) viewModel.setNotificationsEnabled(false)
+    }
 
     // ViewModel 一次性提示（导出/恢复/重置结果）
     LaunchedEffect(Unit) {
@@ -110,7 +119,14 @@ fun SettingsScreen(
                     label = "每日提醒",
                     subtitle = "在合适的时间提醒你回顾购物决策",
                     checked = uiState.notificationsEnabled,
-                    onCheckedChange = viewModel::setNotificationsEnabled,
+                    onCheckedChange = { enabled ->
+                        viewModel.setNotificationsEnabled(enabled)
+                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    },
                 )
             }
 
@@ -150,6 +166,25 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+
+    uiState.restorePreview?.let { preview ->
+        AlertDialog(
+            onDismissRequest = viewModel::cancelImport,
+            title = { Text("确认恢复备份") },
+            text = {
+                Text(
+                    "将用备份中的 ${preview.productCount} 件商品、${preview.listCount} 个清单" +
+                        "和 ${preview.festivalCount} 个自定义购物节覆盖当前数据。此操作无法撤销。"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmImport) { Text("确认覆盖") }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::cancelImport) { Text("取消") }
+            },
+        )
     }
 }
 

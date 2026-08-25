@@ -13,6 +13,7 @@ import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.PurchaseStrategy
 import com.buylater.domain.model.ShoppingList
 import com.buylater.domain.usecase.DetermineProductStatusUseCase
+import com.buylater.core.notification.ExactReminderPlanner
 import com.buylater.domain.usecase.SaveProductUseCase
 import io.mockk.*
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +34,7 @@ class AddProductViewModelTest {
     private lateinit var shoppingListRepository: ShoppingListRepository
     private lateinit var festivalRepository: FestivalRepository
     private lateinit var saveProductUseCase: SaveProductUseCase
+    private lateinit var exactReminderPlanner: ExactReminderPlanner
     private val testDispatcher = StandardTestDispatcher()
 
     @Before
@@ -42,6 +44,7 @@ class AddProductViewModelTest {
         shoppingListRepository = mockk(relaxed = true)
         festivalRepository = mockk(relaxed = true)
         saveProductUseCase = mockk(relaxed = true)
+        exactReminderPlanner = mockk(relaxed = true)
         every { shoppingListRepository.getAllLists() } returns MutableStateFlow(
             listOf(
                 ShoppingList("default", "默认", "0xFF0A84FF", null, ListSortRule.CREATED_DESC, null)
@@ -56,6 +59,7 @@ class AddProductViewModelTest {
             festivalRepository = festivalRepository,
             determineProductStatusUseCase = DetermineProductStatusUseCase(),
             saveProductUseCase = saveProductUseCase,
+            exactReminderPlanner = exactReminderPlanner,
         )
     }
 

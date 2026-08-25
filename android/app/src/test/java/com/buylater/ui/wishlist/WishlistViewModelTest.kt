@@ -47,13 +47,13 @@ class WishlistViewModelTest {
 
         every { getListsUseCase.invoke() } returns listsFlow
         every { productRepository.getAllProducts() } returns productsFlow
-        every { filterPreferences.getSelectedTab() } returns "LISTS"
-        every { filterPreferences.getQuickTag() } returns "ALL"
-        every { filterPreferences.getSelectedListIds() } returns emptySet()
-        every { filterPreferences.getActiveStatus() } returns null
-        every { filterPreferences.getActivePriority() } returns null
-        every { filterPreferences.getActivePriceRange() } returns "ALL"
-        every { filterPreferences.getActiveFestival() } returns null
+        coEvery { filterPreferences.getSelectedTab() } returns "LISTS"
+        coEvery { filterPreferences.getQuickTag() } returns "ALL"
+        coEvery { filterPreferences.getSelectedListIds() } returns emptySet()
+        coEvery { filterPreferences.getActiveStatus() } returns null
+        coEvery { filterPreferences.getActivePriority() } returns null
+        coEvery { filterPreferences.getActivePriceRange() } returns "ALL"
+        coEvery { filterPreferences.getActiveFestival() } returns null
     }
 
     @After
@@ -153,8 +153,9 @@ class WishlistViewModelTest {
         val viewModel = createViewModel()
         advanceUntilIdle()
         viewModel.onTabSelected(WishlistTab.ALL_PRODUCTS)
+        advanceUntilIdle()
 
-        verify { filterPreferences.saveSelectedTab("ALL_PRODUCTS") }
+        coVerify { filterPreferences.saveSelectedTab("ALL_PRODUCTS") }
     }
 
     @Test

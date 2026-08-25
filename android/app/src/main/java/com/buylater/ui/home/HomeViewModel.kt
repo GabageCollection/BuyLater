@@ -31,6 +31,7 @@ data class HomeUiState(
     val upcomingFestivals: List<com.buylater.domain.model.FestivalSummary> = emptyList(),
     val reviewStats: ReviewStats = ReviewStats(),
     val recent: List<Product> = emptyList(),
+    val isLoading: Boolean = true,
     val isSaving: Boolean = false,
 )
 
@@ -56,6 +57,7 @@ class HomeViewModel @Inject constructor(
                 val abandoned = products.filter { it.status == ProductStatus.ABANDONED }
 
                 HomeUiState(
+                    isLoading = false,
                     quickInput = _uiState.value.quickInput,
                     headerTitle = sections.headerTitle,
                     thisWeekReview = sections.thisWeekReview,

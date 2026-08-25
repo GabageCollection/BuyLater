@@ -1,5 +1,11 @@
 package com.buylater.ui.festival.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,7 +31,15 @@ fun ReviewStatItem(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = AppFg)
+        AnimatedContent(
+            targetState = value,
+            transitionSpec = {
+                (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut())
+            },
+            label = "reviewStatValue",
+        ) { v ->
+            Text(v, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = AppFg)
+        }
         Spacer(Modifier.height(3.dp))
         Text(label, fontSize = 12.sp, color = AppFgMuted)
         Spacer(Modifier.height(2.dp))

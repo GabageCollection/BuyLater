@@ -4,24 +4,27 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
 import com.buylater.data.local.AppDatabase
+import com.buylater.data.local.FestivalDateStore
+import com.buylater.data.local.SettingsPreferences
 import com.buylater.data.local.entity.ProductListCrossRef
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 
 /**
- * 备份管理：把 products / shopping_lists / product_list_cross_ref 三张表
- * 导出为 JSON 文件，或从 JSON 备份全量恢复。
- *
- * 数据库访问沿用 core/notification 下 Worker 的 `AppDatabase.getInstance(context)` 模式。
+ * 备份管理：导出商品、清单、购物节配置和应用设置，或从 JSON 全量恢复。
+ * 所有依赖均通过 Hilt 注入，与 App 内其他组件共享同一个数据库单例。
  */
 class BackupManager @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val db: AppDatabase,
+    private val festivalDateStore: FestivalDateStore,
+    private val settingsPreferences: SettingsPreferences,
 ) {
-    private val db: AppDatabase get() = AppDatabase.getInstance(context)
 
     /**
      * 导出三张表到用户选择的 [uri]（SAF CreateDocument）。
@@ -36,7 +39,15 @@ class BackupManager @Inject constructor(
         }
         val lists = db.shoppingListDao().getAllLists().first()
 
-        val json = BackupJson.toJson(BackupData(products, lists, crossRefs))
+        val json = BackupJson.toJson(
+            BackupData(
+                products = products,
+                shoppingLists = lists,
+                crossRefs = crossRefs,
+                festivalDates = festivalDateStore.snapshot(),
+                settings = settingsPreferences.snapshot(),
+            )
+        )
         context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
             out.write(json.toByteArray(Charsets.UTF_8))
         } ?: throw IOException("无法写入所选位置")
@@ -48,13 +59,16 @@ class BackupManager @Inject constructor(
      * @throws BackupFormatException 文件内容不合法（未写入任何数据）
      * @throws IOException 文件不可读时
      */
-    suspend fun importBackup(uri: Uri): BackupData = withContext(Dispatchers.IO) {
+    suspend fun readBackup(uri: Uri): BackupData = withContext(Dispatchers.IO) {
         val text = context.contentResolver.openInputStream(uri)?.use { input ->
-            input.readBytes().toString(Charsets.UTF_8)
+            input.readLimited(MAX_BACKUP_BYTES).toString(Charsets.UTF_8)
         } ?: throw IOException("无法读取所选文件")
 
-        // 先完整解析校验，通过后才触碰数据库
-        val data = BackupJson.fromJson(text)
+        BackupJson.fromJson(text)
+    }
+
+    /** 已由 [readBackup] 完整校验过的数据才会传入；恢复过程仍保持数据库事务。 */
+    suspend fun restoreBackup(data: BackupData) = withContext(Dispatchers.IO) {
 
         db.withTransaction {
             val sqlite = db.openHelper.writableDatabase
@@ -68,6 +82,28 @@ class BackupManager @Inject constructor(
             data.products.forEach { productDao.insertProduct(it) }
             data.crossRefs.forEach { listDao.insertCrossRef(it) }
         }
-        data
+        // v1 备份未包含偏好；保留当前设备的购物节与设置，避免“恢复旧备份”意外清空它们。
+        if (data.preferencesIncluded) {
+            festivalDateStore.restore(data.festivalDates)
+            settingsPreferences.restore(data.settings)
+        }
+    }
+
+    private fun java.io.InputStream.readLimited(maxBytes: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        while (true) {
+            val count = read(buffer)
+            if (count < 0) break
+            if (output.size() + count > maxBytes) {
+                throw BackupFormatException("备份文件无效：文件超过 10 MB 限制")
+            }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
+    private companion object {
+        const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
     }
 }

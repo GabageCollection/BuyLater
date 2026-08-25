@@ -13,6 +13,7 @@ import com.buylater.domain.model.ShoppingList
 import com.buylater.domain.model.getAvailableActions
 import com.buylater.domain.usecase.DetermineProductStatusUseCase
 import com.buylater.domain.usecase.ExecuteProductActionUseCase
+import com.buylater.core.notification.ExactReminderPlanner
 import com.buylater.domain.usecase.SaveProductUseCase
 import io.mockk.*
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,7 @@ class ProductDetailViewModelTest {
     private lateinit var shoppingListRepository: ShoppingListRepository
     private lateinit var festivalRepository: FestivalRepository
     private lateinit var saveProductUseCase: SaveProductUseCase
+    private lateinit var exactReminderPlanner: ExactReminderPlanner
 
     private val listsFlow = MutableStateFlow<List<ShoppingList>>(emptyList())
     private val productFlow = MutableStateFlow<Product?>(null)
@@ -47,6 +49,7 @@ class ProductDetailViewModelTest {
         shoppingListRepository = mockk(relaxed = true)
         festivalRepository = mockk(relaxed = true)
         saveProductUseCase = mockk(relaxed = true)
+        exactReminderPlanner = mockk(relaxed = true)
 
         every { shoppingListRepository.getAllLists() } returns listsFlow
         every { productRepository.getProductById(any()) } returns productFlow
@@ -193,7 +196,7 @@ class ProductDetailViewModelTest {
     }
 
     @Test
-    fun `继续等待回到已记录并清空条件`() = runTest {
+    fun `继续等待保留当前条件`() = runTest {
         val now = Instant.now()
         val product = createProduct(
             "p1", "测试商品",
@@ -211,9 +214,9 @@ class ProductDetailViewModelTest {
 
         coVerify {
             saveProductUseCase.update(match {
-                it.status == ProductStatus.CAPTURED &&
-                    it.coolingStartAt == null &&
-                    it.coolingEndAt == null
+                it.status == ProductStatus.COOLING &&
+                    it.coolingStartAt == now &&
+                    it.coolingEndAt == now.plusSeconds(7 * 24 * 60 * 60L)
             })
         }
     }
@@ -386,6 +389,7 @@ class ProductDetailViewModelTest {
             executeProductActionUseCase = ExecuteProductActionUseCase(),
             determineProductStatusUseCase = DetermineProductStatusUseCase(),
             saveProductUseCase = saveProductUseCase,
+            exactReminderPlanner = exactReminderPlanner,
         )
     }
 

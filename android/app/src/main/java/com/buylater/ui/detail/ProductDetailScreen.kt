@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.core.design.EmptyState
+import com.buylater.core.design.sharedProductIcon
 import com.buylater.core.design.InfoRow
 import com.buylater.core.design.SectionCard
 import com.buylater.core.design.StatusChip
@@ -37,9 +38,14 @@ import com.buylater.domain.model.ProductActionItem
 import com.buylater.domain.model.ProductCategory
 import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.getAvailableActions
+import com.buylater.ui.detail.components.DetailActionBar
+import com.buylater.ui.detail.components.DetailListChip
+import com.buylater.ui.detail.components.DetailTagChip
+import com.buylater.ui.detail.components.DecisionSummaryLine
 import com.buylater.ui.detail.components.ProductDetailSkeleton
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+
 @Composable
 fun ProductDetailScreen(
     productId: String,
@@ -59,6 +65,12 @@ fun ProductDetailScreen(
         animationSpec = AnimationTokens.tweenFast(),
         label = "topBarElevation",
     )
+
+    // 决策动作的 Snackbar 反馈
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { snackbarHostState.showSnackbar(it) }
+    }
 
     val product = uiState.product
     val actions = remember(product) { product?.let { getAvailableActions(it) } ?: emptyList() }
@@ -158,6 +170,7 @@ fun ProductDetailScreen(
                         ) {
                             Box(
                                 modifier = Modifier
+                                    .sharedProductIcon(product.id)
                                     .size(52.dp)
                                     .background(AppSubtleBg, RoundedCornerShape(16.dp)),
                                 contentAlignment = Alignment.Center,
@@ -343,6 +356,14 @@ fun ProductDetailScreen(
                 )
             }
         }
+
+        // 决策反馈 Snackbar（购买/放弃等操作后从底部浮出）
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 96.dp),
+        )
     }
 
     // 编辑购买条件表单（顶部"编辑"按钮与"编辑条件"操作共用入口）
@@ -466,156 +487,3 @@ fun ProductDetailScreen(
 }
 
 // ===== 底部动态操作栏 =====
-@Composable
-private fun DetailActionBar(
-    actions: List<ProductActionItem>,
-    onAction: (ProductAction) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val primaryAction = actions.firstOrNull { it.isPrimary }?.action
-    val secondaryActions = actions.filter { !it.isPrimary }.map { it.action }
-
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shadowElevation = 0.dp,
-        color = AppCardBg,
-        tonalElevation = 0.dp,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(AppCardBg)
-                .border(
-                    width = 1.dp,
-                    color = AppBorder,
-                    shape = RoundedCornerShape(
-                        topStart = 20.dp,
-                        topEnd = 20.dp,
-                    ),
-                )
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            // 主按钮
-            if (primaryAction != null) {
-                Button(
-                    onClick = { onAction(primaryAction) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AppFg,
-                        contentColor = AppCardBg,
-                    ),
-                ) {
-                    Text(
-                        primaryAction.label,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = AppCardBg,
-                    )
-                }
-            }
-
-            // 次按钮：横向滚动，避免过多时换行导致高度过大
-            if (secondaryActions.isNotEmpty()) {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    items(secondaryActions.size) { index ->
-                        val action = secondaryActions[index]
-                        OutlinedButton(
-                            onClick = { onAction(action) },
-                            modifier = Modifier.height(42.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, AppBorder),
-                            contentPadding = PaddingValues(horizontal = 14.dp),
-                        ) {
-                            Text(
-                                action.label,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = AppFgSecondary,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ===== 一句话决策总结 =====
-@Composable
-private fun DecisionSummaryLine(product: Product, modifier: Modifier = Modifier) {
-    val (title, subtitle) = when {
-        product.status == ProductStatus.BOUGHT ->
-            "已购买" to "这件商品已经购买完成"
-        product.status == ProductStatus.ABANDONED ->
-            "已放弃" to (product.abandonedReason ?: "已经决定不买")
-        product.isPriceReached ->
-            "可以考虑购买" to "当前价格已达到或低于目标价"
-        calculateCooling(product.coolingStartAt, product.coolingEndAt)?.expired == false ->
-            "还在冷静期" to "先不急着决定，等冷静期结束再评估"
-        product.targetPrice != null && product.currentPrice != null && product.currentPrice > product.targetPrice ->
-            "再等等" to "还没达到目标价，可以继续关注价格"
-        product.festivalId != null ->
-            "等购物节" to "可以等到购物节再决定"
-        product.reminderDate != null ->
-            "已设提醒" to "到提醒日期再来看"
-        else ->
-            "暂无明确条件" to "可以设置目标价或提醒日期，帮助自己做决定"
-    }
-
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(10.dp)
-                .background(AppAccentStrong, RoundedCornerShape(50)),
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = AppFg,
-            )
-            Text(
-                subtitle,
-                fontSize = 12.sp,
-                color = AppFgMuted,
-            )
-        }
-    }
-}
-
-@Composable
-private fun DetailTagChip(text: String) {
-    Text(
-        text = text,
-        fontSize = 12.sp,
-        color = AppFg,
-        modifier = Modifier
-            .background(AppSubtleBg, RoundedCornerShape(18.dp))
-            .padding(horizontal = 12.dp, vertical = 5.dp),
-    )
-}
-
-@Composable
-private fun DetailListChip(name: String) {
-    Text(
-        text = name,
-        fontSize = 12.sp,
-        color = AppFgSecondary,
-        modifier = Modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(AppSubtleBg)
-            .padding(horizontal = 12.dp, vertical = 5.dp),
-    )
-}

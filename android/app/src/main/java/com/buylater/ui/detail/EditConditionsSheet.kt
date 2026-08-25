@@ -45,6 +45,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
 
+
+import com.buylater.ui.detail.components.EditField
+import com.buylater.ui.detail.components.EditPill
+import com.buylater.ui.detail.components.EditSaveButton
+
 /**
  * 编辑购买条件表单（底部弹层）：当前价、目标价、购物节、提醒日期、备注。
  *
@@ -321,125 +326,4 @@ private fun validatePriceInput(input: String): String? {
     // 避免出现单独的 "."
     if (input == ".") return null
     return input
-}
-
-@Composable
-private fun EditField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    modifier: Modifier = Modifier,
-    singleLine: Boolean = true,
-    minLines: Int = 1,
-    maxLines: Int = if (singleLine) 1 else 6,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    isError: Boolean = false,
-    errorText: String? = null,
-    trailingIcon: @Composable (() -> Unit)? = null,
-) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .clip(RoundedCornerShape(PillCorner))
-                .background(AppCardBg)
-                .border(1.dp, if (isError) AppAccentStrong else AppBorder, RoundedCornerShape(PillCorner))
-                .padding(horizontal = 20.dp, vertical = 4.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            TextField(
-                value = value,
-                onValueChange = onValueChange,
-                placeholder = {
-                    Text(
-                        placeholder,
-                        fontSize = 16.sp,
-                        color = AppFgMuted,
-                    )
-                },
-                singleLine = singleLine,
-                minLines = minLines,
-                maxLines = maxLines,
-                keyboardOptions = keyboardOptions,
-                isError = isError,
-                trailingIcon = trailingIcon,
-                colors = TextFieldDefaults.colors(
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent,
-                    errorIndicatorColor = Color.Transparent,
-                ),
-                textStyle = LocalTextStyle.current.copy(
-                    fontSize = 16.sp,
-                    color = AppFg,
-                    lineHeight = 24.sp,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (isError && errorText != null) {
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = errorText,
-                fontSize = 12.sp,
-                color = AppAccentStrong,
-                modifier = Modifier.padding(start = 4.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun EditPill(
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit,
-) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) AppFg else AppCardBg)
-            .border(1.dp, if (selected) AppFg else AppBorder, RoundedCornerShape(16.dp))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-        content = content,
-    )
-}
-
-@Composable
-private fun EditSaveButton(
-    text: String,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-    modifier: Modifier = Modifier,
-) {
-    val containerColor = if (enabled) AppFg else AppBorderSubtle
-    val contentColor = if (enabled) AppCardBg else AppFgMuted
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(containerColor)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
-            color = contentColor,
-        )
-    }
 }

@@ -19,6 +19,7 @@ private const val DAYS_IN_WEEK = 7
 data class FestivalPlanUiState(
     val festivalGroups: List<FestivalGroup> = emptyList(),
     val reviewStats: ReviewStats = ReviewStats(),
+    val monthlyReview: MonthlyDecisionReview = MonthlyDecisionReview(),
 )
 
 data class ReviewStats(
@@ -87,6 +88,7 @@ class FestivalPlanViewModel @Inject constructor(
                 }.filter { it.stats.itemCount > 0 || !it.hasEnded }
                     .sortedBy { it.daysUntil },
                 reviewStats = reviewStats,
+                monthlyReview = getMonthlyDecisionReview(products),
             )
         }
     }

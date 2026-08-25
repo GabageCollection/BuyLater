@@ -14,6 +14,14 @@ interface ShoppingListDao {
     @Query("SELECT * FROM shopping_lists WHERE id = :id")
     fun getListById(id: String): Flow<ShoppingListEntity?>
 
+    /** 一次性查询所有清单 ID（写入关联前校验外键用） */
+    @Query("SELECT id FROM shopping_lists")
+    suspend fun getAllListIdsOnce(): List<String>
+
+    /** 仅当清单不存在时插入（用于默认清单兜底，不会覆盖用户改过的名字） */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertListIfAbsent(list: ShoppingListEntity)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertList(list: ShoppingListEntity)
 

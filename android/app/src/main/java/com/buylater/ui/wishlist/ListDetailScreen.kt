@@ -39,7 +39,6 @@ import com.buylater.domain.model.getSmartGroups
 
 @Composable
 fun ListDetailScreen(
-    listId: String,
     onBack: () -> Unit,
     onProductClick: (String) -> Unit,
     viewModel: ListDetailViewModel = hiltViewModel(),

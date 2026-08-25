@@ -1,9 +1,15 @@
 package com.buylater.domain.model
 
 /**
- * 商品状态
+ * 商品状态。
+ * @property color 已废弃：表现层颜色不应留在 domain。UI 一律通过主题（core/theme/StatusColors）取状态色。
  */
-enum class ProductStatus(val id: String, val displayName: String, val color: Long) {
+enum class ProductStatus(
+    val id: String,
+    val displayName: String,
+    @Deprecated("状态色请从主题获取（core/theme/StatusColors）", level = DeprecationLevel.WARNING)
+    val color: Long,
+) {
     CAPTURED("captured", "已记录", 0xFF0071E3),
     COOLING("cooling", "冷静中", 0xFF8B5CF6),
     REVIEW_DUE("review_due", "待复盘", 0xFFF59E0B),

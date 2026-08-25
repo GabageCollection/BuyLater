@@ -140,12 +140,17 @@ class ExecuteProductActionUseCaseTest {
     }
 
     @Test
-    fun `继续等待清空条件`() {
-        val product = makeProduct(ProductStatus.WAITING_PRICE)
+    fun `继续等待保留购买条件`() {
+        val product = makeProduct(ProductStatus.WAITING_PRICE).copy(
+            targetPrice = 80.0,
+            festivalId = "double11",
+            reminderDate = now.plusSeconds(86400),
+        )
         val result = useCase(product, com.buylater.domain.model.ProductAction.ContinueWaiting, now)
-        assertEquals(ProductStatus.CAPTURED, result.status)
-        assertNull(result.targetPrice)
-        assertNull(result.reminderDate)
+        assertEquals(ProductStatus.WAITING_PRICE, result.status)
+        assertEquals(80.0, result.targetPrice)
+        assertEquals("double11", result.festivalId)
+        assertEquals(product.reminderDate, result.reminderDate)
     }
 
     @Test

@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.buylater.core.design.animation.pressableClickable
 import com.buylater.core.theme.*
 import com.buylater.core.util.formatPrice
 import com.buylater.core.util.getCategoryEmoji
@@ -41,8 +42,8 @@ private val CardPadding = 16.dp
 fun ProductRow(
     product: Product,
     onClick: () -> Unit,
-    showDivider: Boolean = true,
     modifier: Modifier = Modifier,
+    showDivider: Boolean = true,
 ) {
     Column(
         modifier = modifier.animateContentSize(
@@ -58,13 +59,16 @@ fun ProductRow(
                 .clip(RoundedCornerShape(CardCornerRadius))
                 .border(1.dp, AppBorder, RoundedCornerShape(CardCornerRadius))
                 .background(AppCardBg)
-                .clickable(onClick = onClick)
+                .pressableClickable(onClick = onClick)
                 .semantics { role = Role.Button }
                 .padding(CardPadding),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            StatusDotWithIcon(product.status, product.categoryId)
+            // 分类图标与详情页头部共享元素过渡（预览/无导航场景自动退化）
+            Box(modifier = Modifier.sharedProductIcon(product.id)) {
+                StatusDotWithIcon(product.status, product.categoryId)
+            }
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(

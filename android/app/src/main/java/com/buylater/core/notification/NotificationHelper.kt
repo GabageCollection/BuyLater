@@ -9,6 +9,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.buylater.BuyLaterApplication
+import com.buylater.R
 import com.buylater.MainActivity
 
 object NotificationHelper {
@@ -18,20 +19,21 @@ object NotificationHelper {
      * @param productId 关联的商品 id。传入时 notificationId 由"通知类型 + 商品"共同决定，
      *                  不同商品的同类提醒不会互相覆盖；不传则按标题聚合（如购物节汇总提醒）。
      */
-    fun showReminder(context: Context, title: String, body: String, productId: String? = null) {
+    fun showReminder(context: Context, title: String, body: String, productId: String? = null): Boolean {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED) return
+            != PackageManager.PERMISSION_GRANTED) return false
 
         val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            putExtra(EXTRA_PRODUCT_ID, productId)
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val pendingIntent = PendingIntent.getActivity(
-            context, 0, intent,
+            context, productId?.hashCode() ?: title.hashCode(), intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val notification = NotificationCompat.Builder(context, BuyLaterApplication.CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_stat_reminder)
             .setContentTitle(title)
             .setContentText(body)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -46,5 +48,8 @@ object NotificationHelper {
             title.hashCode()
         }
         NotificationManagerCompat.from(context).notify(notificationId, notification)
+        return true
     }
+
+    const val EXTRA_PRODUCT_ID = "com.buylater.extra.PRODUCT_ID"
 }

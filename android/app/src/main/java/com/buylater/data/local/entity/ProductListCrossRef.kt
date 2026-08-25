@@ -1,6 +1,7 @@
 package com.buylater.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 
 /**
@@ -9,6 +10,20 @@ import androidx.room.Index
 @Entity(
     tableName = "product_list_cross_ref",
     primaryKeys = ["productId", "listId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = ProductEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["productId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = ShoppingListEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["listId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
     indices = [
         Index(value = ["listId"]),
         Index(value = ["productId"]),

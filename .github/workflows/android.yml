@@ -1,0 +1,29 @@
+name: Android quality checks
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Run unit tests
+        run: java -jar gradle/wrapper/gradle-wrapper.jar testDebugUnitTest
+      - name: Run static analysis
+        run: java -jar gradle/wrapper/gradle-wrapper.jar lintDebug
+      - name: Assemble debug APK
+        run: java -jar gradle/wrapper/gradle-wrapper.jar assembleDebug
+      # Release 构建会执行 R8 混淆，验证 proguard-rules.pro 与 keep 规则是否完整
+      - name: Assemble release APK (R8 / ProGuard check)
+        run: java -jar gradle/wrapper/gradle-wrapper.jar assembleRelease

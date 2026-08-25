@@ -22,6 +22,7 @@ data class FestivalProductEntry(
  * @param now 当前时间（仅用于签名，实际逻辑不依赖 now）
  * @return 按购物节日期升序排列的聚合列表
  */
+@Suppress("UNUSED_PARAMETER") // now 保留在签名中：外部调用方与测试均按此 API 传参，逻辑本身不依赖当前时间
 fun getFestivalProductMap(
     products: List<Product>,
     festivals: List<ShoppingFestival>,

@@ -29,8 +29,8 @@ import com.buylater.core.theme.AppFgSecondary
 fun EmptyState(
     icon: String,
     message: String,
-    visible: Boolean = true,
     modifier: Modifier = Modifier,
+    visible: Boolean = true,
 ) {
     AnimatedVisibility(
         visible = visible,

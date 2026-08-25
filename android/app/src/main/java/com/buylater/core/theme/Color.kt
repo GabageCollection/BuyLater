@@ -47,6 +47,8 @@ data class AppColors(
     val success: Color,
     /** 破坏操作 */
     val destructive: Color,
+    /** 当前令牌集是否为深色主题（供状态色映射等按明暗取色） */
+    val isDark: Boolean,
 )
 
 // ---- 浅色原始值（仅用于构造 LightAppColors）----
@@ -116,6 +118,7 @@ val AppDarkStatusDot = Color(0xFF59524A)
 
 /** 浅色主题令牌集 */
 val LightAppColors = AppColors(
+    isDark = false,
     warmBg = LightWarmBg,
     cardBg = LightCardBg,
     subtleBg = LightSubtleBg,
@@ -138,6 +141,7 @@ val LightAppColors = AppColors(
 
 /** 深色主题令牌集 */
 val DarkAppColors = AppColors(
+    isDark = true,
     warmBg = AppDarkBg,
     cardBg = AppDarkCardBg,
     subtleBg = AppDarkSubtleBg,

@@ -2,6 +2,7 @@ package com.buylater.ui.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.buylater.core.notification.ExactReminderPlanner
 import com.buylater.domain.repository.FestivalRepository
 import com.buylater.domain.repository.ProductRepository
 import com.buylater.domain.repository.ShoppingListRepository
@@ -38,10 +39,15 @@ class ProductDetailViewModel @Inject constructor(
     private val executeProductActionUseCase: ExecuteProductActionUseCase,
     private val determineProductStatusUseCase: DetermineProductStatusUseCase,
     private val saveProductUseCase: SaveProductUseCase,
+    private val exactReminderPlanner: ExactReminderPlanner,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProductDetailUiState())
     val uiState: StateFlow<ProductDetailUiState> = _uiState.asStateFlow()
+
+    /** 决策动作的即时反馈事件（详情页用 Snackbar 展示） */
+    private val _events = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val events: SharedFlow<String> = _events.asSharedFlow()
 
     init {
         viewModelScope.launch {
@@ -104,7 +110,10 @@ class ProductDetailViewModel @Inject constructor(
         val product = _uiState.value.product ?: return
         val updated = executeProductActionUseCase(product, action)
         if (updated != product) {
-            viewModelScope.launch { saveProductUseCase.update(updated) }
+            viewModelScope.launch {
+                saveProductUseCase.update(updated)
+                exactReminderPlanner.planFor(updated)
+            }
         }
     }
 
@@ -118,6 +127,10 @@ class ProductDetailViewModel @Inject constructor(
         )
         viewModelScope.launch {
             saveProductUseCase.update(updated)
+            exactReminderPlanner.planFor(updated)
+            _events.tryEmit(
+                actualPrice?.let { "已标记购买，实付 ¥${formatEventPrice(it)}" } ?: "已标记购买"
+            )
             _uiState.update { it.copy(showBuyDialog = false) }
         }
     }
@@ -130,8 +143,20 @@ class ProductDetailViewModel @Inject constructor(
             action = ProductAction.Abandon,
             abandonReason = reason,
         )
-        viewModelScope.launch { saveProductUseCase.update(updated) }
+        viewModelScope.launch {
+            saveProductUseCase.update(updated)
+            exactReminderPlanner.planFor(updated)
+            // 正反馈：放弃一件商品 = 省下了它的价格
+            val savedPrice = product.currentPrice ?: product.targetPrice
+            _events.tryEmit(
+                savedPrice?.let { "已放弃，省下了 ¥${formatEventPrice(it)}" } ?: "已放弃，少了一件不必要的东西"
+            )
+        }
     }
+
+    /** 事件文案用的紧凑价格格式：去掉整数末尾的 .0 */
+    private fun formatEventPrice(price: Double): String =
+        if (price % 1.0 == 0.0) price.toLong().toString() else price.toString()
 
     /**
      * 保存编辑后的商品：按 AddProductViewModel 的既有模式，
@@ -143,6 +168,7 @@ class ProductDetailViewModel @Inject constructor(
             val finalStatus = determineProductStatusUseCase(product, now, festivalRepository.loadPresetFestivals())
             val finalProduct = product.copy(status = finalStatus, updatedAt = now)
             saveProductUseCase.update(finalProduct)
+            exactReminderPlanner.planFor(finalProduct)
             _uiState.update { it.copy(editMode = false) }
         }
     }
@@ -151,6 +177,7 @@ class ProductDetailViewModel @Inject constructor(
         val product = _uiState.value.product ?: return
         viewModelScope.launch {
             productRepository.deleteProduct(product)
+            exactReminderPlanner.cancelFor(product.id)
             _uiState.update { it.copy(showDeleteConfirm = false) }
         }
     }

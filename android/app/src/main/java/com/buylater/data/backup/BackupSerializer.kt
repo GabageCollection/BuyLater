@@ -3,6 +3,10 @@ package com.buylater.data.backup
 import com.buylater.data.local.entity.ProductEntity
 import com.buylater.data.local.entity.ProductListCrossRef
 import com.buylater.data.local.entity.ShoppingListEntity
+import com.buylater.data.local.FestivalDateSnapshot
+import com.buylater.data.local.SettingsSnapshot
+import com.buylater.domain.model.CustomFestivalEntry
+import java.time.LocalDate
 
 /**
  * 备份数据的纯 Kotlin 序列化/反序列化（BackupData ↔ Map 结构）。
@@ -10,14 +14,16 @@ import com.buylater.data.local.entity.ShoppingListEntity
  * 不依赖 org.json / Android SDK，因此可以在纯 JVM 单元测试中覆盖全部校验逻辑；
  * JSON 文本 ↔ Map 的桥接见 [BackupJson]。
  *
- * 备份格式（v1）：
+ * 备份格式（v2）：
  * ```json
  * {
  *   "version": 1,
  *   "exportedAt": 1752800000000,
  *   "products": [ { ...ProductEntity 全部字段, 可空字段为 null } ],
  *   "shoppingLists": [ { ...ShoppingListEntity 全部字段 } ],
- *   "crossRefs": [ { "productId": "...", "listId": "..." } ]
+ *   "crossRefs": [ { "productId": "...", "listId": "..." } ],
+ *   "festivalDates": { ... },
+ *   "settings": { ... }
  * }
  * ```
  *
@@ -26,7 +32,7 @@ import com.buylater.data.local.entity.ShoppingListEntity
  */
 object BackupSerializer {
 
-    const val BACKUP_VERSION = 1
+    const val BACKUP_VERSION = 2
 
     // 与数据库迁移中的既有默认保持一致
     private const val DEFAULT_CATEGORY_ID = "other"       // ProductCategory.OTHER.id
@@ -45,6 +51,8 @@ object BackupSerializer {
         "crossRefs" to data.crossRefs.map {
             mapOf("productId" to it.productId, "listId" to it.listId)
         },
+        "festivalDates" to festivalDatesToMap(data.festivalDates),
+        "settings" to settingsToMap(data.settings),
     )
 
     private fun productToMap(p: ProductEntity): Map<String, Any?> = mapOf(
@@ -100,11 +108,19 @@ object BackupSerializer {
             throw invalid("不支持的备份版本 v$version")
         }
 
-        return BackupData(
-            products = parseArray(root, "products") { item, i -> productFromMap(item, i, now) },
-            shoppingLists = parseArray(root, "shoppingLists") { item, i -> listFromMap(item, i) },
-            crossRefs = parseArray(root, "crossRefs") { item, i -> crossRefFromMap(item, i) },
+        val products = parseArray(root, "products") { item, i -> productFromMap(item, i, now) }
+        val lists = parseArray(root, "shoppingLists") { item, i -> listFromMap(item, i) }
+        val crossRefs = parseArray(root, "crossRefs") { item, i -> crossRefFromMap(item, i) }
+        val data = BackupData(
+            products = products,
+            shoppingLists = lists,
+            crossRefs = crossRefs,
+            festivalDates = festivalDatesFromMap(root["festivalDates"]),
+            settings = settingsFromMap(root["settings"]),
+            preferencesIncluded = version >= 2,
         )
+        validate(data)
+        return data
     }
 
     private fun productFromMap(raw: Any?, index: Int, now: Long): ProductEntity {
@@ -159,6 +175,94 @@ object BackupSerializer {
             productId = reqString(m, "productId", ctx),
             listId = reqString(m, "listId", ctx),
         )
+    }
+
+    private fun festivalDatesToMap(snapshot: FestivalDateSnapshot): Map<String, Any?> = mapOf(
+        "customDates" to snapshot.customDates,
+        "customFestivals" to snapshot.customFestivals.map {
+            mapOf("id" to it.id, "name" to it.name, "date" to it.date, "color" to it.color)
+        },
+        "deletedPresetIds" to snapshot.deletedPresetIds.toList(),
+    )
+
+    private fun festivalDatesFromMap(raw: Any?): FestivalDateSnapshot {
+        val map = raw as? Map<*, *> ?: return FestivalDateSnapshot()
+        val dates = (map["customDates"] as? Map<*, *>)
+            ?.mapNotNull { (id, date) ->
+                val key = id as? String
+                val value = date as? String
+                if (key.isNullOrBlank() || value.isNullOrBlank()) null else key to value
+            }?.toMap().orEmpty()
+        val custom = (map["customFestivals"] as? List<*>)?.mapIndexed { index, item ->
+            val entry = item as? Map<*, *> ?: throw invalid("第 ${index + 1} 个自定义购物节不是对象")
+            CustomFestivalEntry(
+                id = reqString(entry, "id", "第 ${index + 1} 个自定义购物节"),
+                name = reqString(entry, "name", "第 ${index + 1} 个自定义购物节"),
+                date = reqString(entry, "date", "第 ${index + 1} 个自定义购物节"),
+                color = (entry["color"] as? Number)?.toLong()
+                    ?: throw invalid("第 ${index + 1} 个自定义购物节缺少颜色"),
+            )
+        }.orEmpty()
+        val deleted = (map["deletedPresetIds"] as? List<*>)
+            ?.mapNotNull { it as? String }
+            ?.filter { it.isNotBlank() }
+            ?.toSet().orEmpty()
+        return FestivalDateSnapshot(dates, custom, deleted)
+    }
+
+    private fun settingsToMap(snapshot: SettingsSnapshot): Map<String, Any?> = mapOf(
+        "theme" to snapshot.theme,
+        "notificationsEnabled" to snapshot.notificationsEnabled,
+        "onboardingCompleted" to snapshot.onboardingCompleted,
+    )
+
+    private fun settingsFromMap(raw: Any?): SettingsSnapshot {
+        val map = raw as? Map<*, *> ?: return SettingsSnapshot()
+        return SettingsSnapshot(
+            theme = (map["theme"] as? String)?.takeIf { it in setOf("SYSTEM", "LIGHT", "DARK") }
+                ?: SettingsSnapshot().theme,
+            notificationsEnabled = map["notificationsEnabled"] as? Boolean ?: true,
+            onboardingCompleted = map["onboardingCompleted"] as? Boolean ?: false,
+        )
+    }
+
+    private fun validate(data: BackupData) {
+        fun duplicate(values: List<String>): String? = values.groupingBy { it }.eachCount()
+            .entries.firstOrNull { it.value > 1 }?.key
+
+        duplicate(data.products.map { it.id })?.let { throw invalid("商品 ID 重复：$it") }
+        duplicate(data.shoppingLists.map { it.id })?.let { throw invalid("清单 ID 重复：$it") }
+        duplicate(data.crossRefs.map { "${it.productId}\u0000${it.listId}" })
+            ?.let { throw invalid("商品与清单关联重复") }
+
+        val productIds = data.products.map { it.id }.toSet()
+        val listIds = data.shoppingLists.map { it.id }.toSet()
+        data.crossRefs.firstOrNull { it.productId !in productIds || it.listId !in listIds }?.let {
+            throw invalid("存在指向不存在商品或清单的关联")
+        }
+
+        val statuses = setOf("captured", "cooling", "review_due", "waiting_price", "waiting_festival", "ready_to_buy", "bought", "abandoned")
+        val priorities = setOf("must", "optional", "casual")
+        data.products.forEach { product ->
+            if (product.status !in statuses) throw invalid("商品「${product.title}」的状态无效")
+            if (product.priority !in priorities) throw invalid("商品「${product.title}」的优先级无效")
+            listOf(product.currentPrice, product.targetPrice, product.purchasedPrice).forEach { price ->
+                if (price != null && (!price.isFinite() || price < 0)) {
+                    throw invalid("商品「${product.title}」包含无效价格")
+                }
+            }
+        }
+        data.shoppingLists.forEach { list ->
+            if (list.budgetCap != null && (!list.budgetCap.isFinite() || list.budgetCap < 0)) {
+                throw invalid("清单「${list.name}」包含无效预算")
+            }
+        }
+        data.festivalDates.customDates.values.forEach { date -> validateDate(date, "购物节日期") }
+        data.festivalDates.customFestivals.forEach { festival -> validateDate(festival.date, "自定义购物节「${festival.name}」日期") }
+    }
+
+    private fun validateDate(value: String, context: String) {
+        runCatching { LocalDate.parse(value) }.getOrElse { throw invalid("$context 无效") }
     }
 
     // ---- 字段读取辅助（类型不符按缺失处理，属容错的一部分）----

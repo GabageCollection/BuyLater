@@ -40,16 +40,18 @@ import com.buylater.core.design.AppSearchBar
 import com.buylater.core.design.BudgetBar
 import com.buylater.core.design.EmptyState
 import com.buylater.core.design.ProductRow
+import com.buylater.core.design.SkeletonRows
 import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.theme.*
 import com.buylater.domain.model.PRESET_FESTIVALS
 import com.buylater.domain.model.ShoppingList
 import com.buylater.domain.model.SmartGroup
 
-private val TabCornerRadius = SmallPillCorner
-private val FilterChipCorner = SmallPillCorner
-private val GroupCardCorner = CardCorner
-private val ListCardCorner = CardCorner
+import com.buylater.ui.wishlist.components.FilterPill
+import com.buylater.ui.wishlist.components.GroupHeader
+import com.buylater.ui.wishlist.components.ListCard
+import com.buylater.ui.wishlist.components.ListsView
+import com.buylater.ui.wishlist.components.WishlistTabRow
 
 @Composable
 fun WishlistScreen(
@@ -153,90 +155,9 @@ fun WishlistScreen(
     }
 }
 
-@Composable
-private fun WishlistTabRow(
-    selectedTab: WishlistTab,
-    onTabSelected: (WishlistTab) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(TabCornerRadius))
-            .background(AppSubtleBg)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        WishlistTab.entries.forEach { tab ->
-            val selected = tab == selectedTab
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .border(
-                        1.dp,
-                        if (selected) AppBorder else Color.Transparent,
-                        RoundedCornerShape(10.dp),
-                    )
-                    .background(if (selected) AppCardBg else Color.Transparent)
-                    .clickable { onTabSelected(tab) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = tab.label,
-                    fontSize = 14.sp,
-                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                    color = if (selected) AppFg else AppFgMuted,
-                )
-            }
-        }
-    }
-}
 
 @Composable
-private fun ListsView(
-    uiState: WishlistUiState,
-    onListClick: (String) -> Unit,
-    onEditList: (ShoppingList) -> Unit,
-) {
-    if (uiState.isLoading) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            CircularProgressIndicator(color = AppFg)
-        }
-    } else if (uiState.lists.isEmpty()) {
-        EmptyState(
-            icon = "📋",
-            message = "还没有创建清单\n点右上角 + 创建一个吧",
-            modifier = Modifier.fillMaxSize(),
-        )
-    } else {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(
-                items = uiState.lists,
-                key = { it.id },
-            ) { list ->
-                val count = uiState.listProductCounts[list.id] ?: 0
-                ListCard(
-                    list = list,
-                    productCount = count,
-                    onClick = { onListClick(list.id) },
-                    onEdit = { onEditList(list) },
-                    modifier = Modifier.animateItemPlacement(),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AllProductsView(
+internal fun AllProductsView(
     uiState: WishlistUiState,
     onSearch: (String) -> Unit,
     onQuickTagSelected: (QuickTag) -> Unit,
@@ -311,7 +232,16 @@ private fun AllProductsView(
         val grouped = uiState.groupedProducts
         val hasProducts = grouped.values.any { it.isNotEmpty() }
 
-        if (!hasProducts) {
+        if (uiState.isLoading) {
+            // 冷启动加载：骨架屏避免白屏
+            SkeletonRows(
+                count = 5,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+        } else if (!hasProducts) {
             EmptyState(
                 icon = "🔍",
                 message = if (uiState.allProducts.isEmpty()) "还没有添加想法\n点击右下角 + 开始记录" else "没有匹配的商品",
@@ -352,6 +282,7 @@ private fun AllProductsView(
                                 product = product,
                                 onClick = { onProductClick(product.id) },
                                 showDivider = false,
+                                modifier = Modifier.animateItem(),
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                         }
@@ -366,169 +297,3 @@ private fun AllProductsView(
     }
 }
 
-@Composable
-private fun FilterPill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(FilterChipCorner))
-            .background(if (selected) AppFg else AppSubtleBg)
-            .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-    ) {
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            color = if (selected) AppCardBg else AppFgSecondary,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-        )
-    }
-}
-
-@Composable
-private fun GroupHeader(
-    group: SmartGroup,
-    count: Int,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-) {
-    val rotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = AnimationTokens.tweenFast(),
-        label = "groupArrowRotation",
-    )
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(GroupCardCorner))
-            .background(AppCardBg)
-            .border(1.dp, AppBorder, RoundedCornerShape(GroupCardCorner))
-            .clickable(onClick = onToggle)
-            .padding(horizontal = 16.dp, vertical = 13.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column {
-            Text(
-                text = group.title,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                color = AppFg,
-            )
-            Text(
-                text = "${count} 件 · ${group.description}",
-                fontSize = 12.sp,
-                color = AppFgMuted,
-            )
-        }
-        Icon(
-            imageVector = Icons.Default.KeyboardArrowDown,
-            contentDescription = if (expanded) "折叠" else "展开",
-            tint = AppFgMuted,
-            modifier = Modifier
-                .size(20.dp)
-                .rotate(rotation),
-        )
-    }
-
-    AnimatedVisibility(
-        visible = expanded,
-        enter = expandVertically(
-            animationSpec = AnimationTokens.tweenEmphasized(),
-        ) + fadeIn(AnimationTokens.fadeIn()),
-        exit = shrinkVertically(
-            animationSpec = AnimationTokens.tweenStandard(),
-        ) + fadeOut(AnimationTokens.tweenStandard()),
-    ) {
-        Spacer(modifier = Modifier.height(4.dp))
-    }
-}
-
-@Composable
-private fun ListCard(
-    list: ShoppingList,
-    productCount: Int,
-    onClick: () -> Unit,
-    onEdit: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val listColor = parseColorHex(list.colorHex)
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(ListCardCorner),
-        colors = CardDefaults.cardColors(containerColor = AppCardBg),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, AppBorder),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(listColor.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = list.name.take(1),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = listColor,
-                    )
-                }
-                IconButton(
-                    onClick = onEdit,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = "编辑清单",
-                        tint = AppFgMuted,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = list.name,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = AppFg,
-                    maxLines = 1,
-                )
-                Text(
-                    text = "$productCount 件商品",
-                    fontSize = 13.sp,
-                    color = AppFgMuted,
-                )
-            }
-
-            if (list.budgetCap != null) {
-                Text(
-                    text = "预算 ¥${String.format("%.0f", list.budgetCap)}",
-                    fontSize = 12.sp,
-                    color = listColor,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(listColor.copy(alpha = 0.1f))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
-            }
-        }
-    }
-}
