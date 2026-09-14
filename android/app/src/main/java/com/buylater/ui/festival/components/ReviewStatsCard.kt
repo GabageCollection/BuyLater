@@ -25,7 +25,7 @@ fun ReviewStatsCard(stats: ReviewStats, modifier: Modifier = Modifier) {
             .padding(18.dp),
     ) {
         ReviewStatItem("已购", stats.purchasedCount.toString(), "冲动购买 ${stats.purchasedCount} 件", Modifier.weight(1f))
-        ReviewStatItem("放弃", stats.abandonedCount.toString(), "避免支出估算 ¥${formatPrice(stats.abandonedTotalSaved)}", Modifier.weight(1f))
+        ReviewStatItem("放弃", stats.abandonedCount.toString(), "避免支出估算 ${formatPrice(stats.abandonedTotalSaved)}", Modifier.weight(1f))
         ReviewStatItem("达目标价", stats.priceReachedCount.toString(), "推荐关注", Modifier.weight(1f))
     }
 }

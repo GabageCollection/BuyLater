@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.core.design.EmptyState
+import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.design.ProductRow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -186,7 +187,7 @@ internal fun QuickRecordButton(
             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = "+ 快速记录",
+                text = "快速记录",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
             )
@@ -342,7 +343,7 @@ internal fun FestivalCard(festival: FestivalSummary, modifier: Modifier = Modifi
                 color = AppFg,
             )
             Text(
-                text = "${festival.totalCount} 件商品 · 目标 ¥${formatPrice(festival.products.sumOf { it.targetPrice ?: it.currentPrice ?: 0.0 })}",
+                text = "${festival.totalCount} 件商品 · 目标 ${formatPrice(festival.products.sumOf { it.targetPrice ?: it.currentPrice ?: 0.0 })}",
                 fontSize = 12.sp,
                 color = AppFgMuted,
             )
@@ -385,7 +386,7 @@ internal fun ReviewStatsSection(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             ReviewStat("已购", stats.purchasedCount.toString(), purchasedSubtext)
-            ReviewStat("放弃", stats.abandonedCount.toString(), "省下 ¥${formatPrice(stats.abandonedTotalSaved)}")
+            ReviewStat("放弃", stats.abandonedCount.toString(), "省下 ${formatPrice(stats.abandonedTotalSaved)}")
             ReviewStat("达目标价", stats.priceReachedCount.toString(), "推荐关注")
         }
     }
@@ -398,7 +399,8 @@ internal fun ReviewStat(label: String, value: String, subtext: String, modifier:
         AnimatedContent(
             targetState = value,
             transitionSpec = {
-                (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut())
+                (slideInVertically(animationSpec = AnimationTokens.enter()) { it / 2 } + fadeIn(AnimationTokens.fadeIn())) togetherWith
+                    (slideOutVertically(animationSpec = AnimationTokens.exit()) { -it / 2 } + fadeOut(AnimationTokens.tweenStandard()))
             },
             label = "reviewStatValue",
         ) { v ->

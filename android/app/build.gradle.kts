@@ -99,6 +99,9 @@ dependencies {
     ksp("androidx.hilt:hilt-compiler:1.2.0")
 
     implementation("io.coil-kt:coil-compose:2.6.0")
+    // backdrop blur（dock 毛玻璃）：1.0.0 基于 Kotlin 2.0 / Compose 1.7，与项目版本匹配；
+    // 更新版本需要 Kotlin 2.1+ 才能读取其元数据
+    implementation("dev.chrisbanes.haze:haze:1.0.0")
     implementation("androidx.work:work-runtime-ktx:2.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
     implementation("androidx.datastore:datastore-preferences:1.1.1")

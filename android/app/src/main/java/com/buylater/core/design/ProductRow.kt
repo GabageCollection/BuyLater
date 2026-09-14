@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.design.animation.pressableClickable
 import com.buylater.core.theme.*
 import com.buylater.core.util.formatPrice
@@ -47,10 +48,7 @@ fun ProductRow(
 ) {
     Column(
         modifier = modifier.animateContentSize(
-            animationSpec = androidx.compose.animation.core.tween(
-                durationMillis = com.buylater.core.design.animation.AnimationTokens.DurationSlow,
-                easing = com.buylater.core.design.animation.AnimationTokens.EaseOut,
-            ),
+            animationSpec = AnimationTokens.enter(),
         ),
     ) {
         Row(
@@ -109,7 +107,7 @@ fun ProductRow(
 private fun buildProductMeta(product: Product): String {
     val parts = mutableListOf<String>()
     parts.add(product.status.displayName)
-    product.currentPrice?.let { parts.add("¥${formatPrice(it)}") }
+    product.currentPrice?.let { parts.add(formatPrice(it)) }
     ProductCategory.fromId(product.categoryId).takeIf { it != ProductCategory.OTHER }?.let {
         parts.add(it.displayName)
     }

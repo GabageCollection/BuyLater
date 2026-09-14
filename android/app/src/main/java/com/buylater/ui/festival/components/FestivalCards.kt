@@ -156,7 +156,7 @@ internal fun FestivalGroupCard(
                     color = AppFg,
                 )
                 Text(
-                    if (group.stats.itemCount == 0) "暂无商品" else "${group.stats.itemCount} 件商品 · 目标 ¥${formatPrice(group.stats.targetTotal)}",
+                    if (group.stats.itemCount == 0) "暂无商品" else "${group.stats.itemCount} 件商品 · 目标 ${formatPrice(group.stats.targetTotal)}",
                     fontSize = 13.sp,
                     color = AppFgMuted,
                 )
@@ -222,12 +222,12 @@ internal fun FestivalGroupCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            "当前 ¥${formatPrice(group.stats.currentTotal)}",
+                            "当前 ${formatPrice(group.stats.currentTotal)}",
                             fontSize = 12.sp,
                             color = AppFgSecondary,
                         )
                         Text(
-                            "目标 ¥${formatPrice(group.stats.targetTotal)}",
+                            "目标 ${formatPrice(group.stats.targetTotal)}",
                             fontSize = 12.sp,
                             color = AppFgMuted,
                         )
@@ -253,7 +253,7 @@ internal fun FestivalGroupCard(
                         )
                         if (p.currentPrice != null) {
                             Text(
-                                "¥${formatPrice(p.currentPrice)}",
+                                "${formatPrice(p.currentPrice)}",
                                 fontSize = 12.sp,
                                 color = AppFgMuted,
                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,

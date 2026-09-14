@@ -4,7 +4,6 @@ package com.buylater.ui.add
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -133,14 +132,15 @@ fun AddProductSheet(
                 targetState = uiState.currentStep,
                 transitionSpec = {
                     val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                    // 半幅位移 + 入场减速/出场加速：步骤切换紧凑利落，不拖泥带水
                     (slideInHorizontally(
-                        animationSpec = tween(AnimationTokens.DurationNormal),
-                        initialOffsetX = { fullWidth -> fullWidth * direction },
-                    ) + fadeIn(tween(AnimationTokens.DurationNormal))).togetherWith(
+                        animationSpec = AnimationTokens.enter(),
+                        initialOffsetX = { fullWidth -> fullWidth / 2 * direction },
+                    ) + fadeIn(AnimationTokens.fadeIn())).togetherWith(
                         slideOutHorizontally(
-                            animationSpec = tween(AnimationTokens.DurationNormal),
-                            targetOffsetX = { fullWidth -> -fullWidth * direction },
-                        ) + fadeOut(tween(AnimationTokens.DurationNormal)),
+                            animationSpec = AnimationTokens.exit(),
+                            targetOffsetX = { fullWidth -> -fullWidth / 2 * direction },
+                        ) + fadeOut(AnimationTokens.tweenStandard()),
                     )
                 },
                 label = "stepContent",

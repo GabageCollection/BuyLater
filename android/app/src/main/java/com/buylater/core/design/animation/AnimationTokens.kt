@@ -3,7 +3,10 @@ package com.buylater.core.design.animation
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 
 object AnimationTokens {
@@ -29,6 +32,9 @@ object AnimationTokens {
     /** Sheet 弹窗展开，单位：毫秒 */
     const val DurationSheet = 220
 
+    /** 页面级导航过渡，单位：毫秒（整屏位移需要比元素淡入更从容） */
+    const val DurationScreen = 300
+
     /** 错列出现每项延迟，单位：毫秒 */
     const val StaggerDelay = 40
 
@@ -37,6 +43,9 @@ object AnimationTokens {
 
     /** 更克制的 ease-out：页面切换 */
     val EaseOut: Easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
+
+    /** 加速 ease-in：元素离场（起步慢、加速离开，避免"匀速滑出"的机械感） */
+    val EaseIn: Easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 
     /** Material 标准 easing */
     val EasingStandard: Easing = FastOutSlowInEasing
@@ -65,4 +74,25 @@ object AnimationTokens {
 
     fun <T> enter(durationMillis: Int = DurationSlow): TweenSpec<T> =
         tween(duration(durationMillis), easing = EaseOut)
+
+    /** 离场动画：加速滑出，与 [enter] 的减速入场配对使用 */
+    fun <T> exit(durationMillis: Int = DurationNormal): TweenSpec<T> =
+        tween(duration(durationMillis), easing = EaseIn)
+
+    /**
+     * 弹性"浮出"入场：轻微过冲（overshoot）后回稳，
+     * 用于 FAB、弹层等从屏幕边缘长出来的元素，避免纯 tween 的生硬感。
+     * motionScale 为 0（系统"移除动画"）时降级为瞬时完成。
+     */
+    fun <T> springPop(
+        dampingRatio: Float = 0.65f,
+        stiffness: Float = Spring.StiffnessMediumLow,
+    ): FiniteAnimationSpec<T> =
+        if (motionScale == 0f) tween(0) else spring(dampingRatio = dampingRatio, stiffness = stiffness)
+
+    /** 无弹跳弹簧：平滑趋近不回头，适合位移类入场（与 [springPop] 的缩放叠加） */
+    fun <T> springSettle(
+        stiffness: Float = Spring.StiffnessMediumLow,
+    ): FiniteAnimationSpec<T> =
+        if (motionScale == 0f) tween(0) else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = stiffness)
 }

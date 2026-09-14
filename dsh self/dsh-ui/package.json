@@ -1,0 +1,12 @@
+{
+  "name": "dsh-ui",
+  "version": "1.0.0",
+  "description": "Tiny zero-dependency UI kit: stat cards, sortable tables, bar charts, badges",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./styles.css": "./styles.css"
+  },
+  "license": "ISC"
+}

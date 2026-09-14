@@ -38,6 +38,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.core.design.AppSearchBar
 import com.buylater.core.design.BudgetBar
+import com.buylater.core.design.Dimens
 import com.buylater.core.design.EmptyState
 import com.buylater.core.design.ProductRow
 import com.buylater.core.design.SkeletonRows
@@ -290,7 +291,8 @@ internal fun AllProductsView(
                 }
 
                 item(key = "bottom_spacer") {
-                    Spacer(modifier = Modifier.height(80.dp))
+                    // 悬浮 dock 遮挡区留白（见 Dimens.BottomDockClearance）
+                    Spacer(modifier = Modifier.height(Dimens.BottomDockClearance))
                 }
             }
         }

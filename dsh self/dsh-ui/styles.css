@@ -1,0 +1,122 @@
+/* dsh-ui styles — dark dashboard theme, CSS custom properties for easy theming */
+:root {
+  --dsh-bg: #0f1420;
+  --dsh-panel: #171e30;
+  --dsh-panel-2: #1d2740;
+  --dsh-border: #2a3552;
+  --dsh-text: #e6ebf5;
+  --dsh-text-dim: #8a94ad;
+  --dsh-accent: #5b8cff;
+  --dsh-ok: #34d399;
+  --dsh-warn: #fbbf24;
+  --dsh-error: #f87171;
+  --dsh-radius: 12px;
+}
+
+.dsh-stat-card {
+  background: var(--dsh-panel);
+  border: 1px solid var(--dsh-border);
+  border-radius: var(--dsh-radius);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.dsh-stat-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.dsh-stat-card__title { color: var(--dsh-text-dim); font-size: 13px; }
+.dsh-stat-card__icon { font-size: 16px; }
+.dsh-stat-card__value { font-size: 28px; font-weight: 700; color: var(--dsh-text); }
+.dsh-stat-card__suffix { font-size: 13px; font-weight: 400; color: var(--dsh-text-dim); margin-left: 4px; }
+.dsh-stat-card__delta { font-size: 12px; }
+.dsh-stat-card__delta.is-up { color: var(--dsh-ok); }
+.dsh-stat-card__delta.is-down { color: var(--dsh-error); }
+.dsh-stat-card__delta-label { color: var(--dsh-text-dim); }
+
+.dsh-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.dsh-badge--ok    { color: var(--dsh-ok);    background: color-mix(in srgb, var(--dsh-ok) 14%, transparent); }
+.dsh-badge--warn  { color: var(--dsh-warn);  background: color-mix(in srgb, var(--dsh-warn) 14%, transparent); }
+.dsh-badge--error { color: var(--dsh-error); background: color-mix(in srgb, var(--dsh-error) 14%, transparent); }
+.dsh-badge--info  { color: var(--dsh-accent); background: color-mix(in srgb, var(--dsh-accent) 14%, transparent); }
+
+.dsh-table-wrap {
+  overflow-x: auto;
+  background: var(--dsh-panel);
+  border: 1px solid var(--dsh-border);
+  border-radius: var(--dsh-radius);
+}
+.dsh-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.dsh-table__th {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--dsh-border);
+  color: var(--dsh-text-dim);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dsh-table__th.is-right { text-align: right; }
+.dsh-table__th.is-center { text-align: center; }
+.dsh-table__sort {
+  all: unset;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  user-select: none;
+}
+.dsh-table__sort:hover { color: var(--dsh-text); }
+.dsh-table__th.is-sorted .dsh-table__sort { color: var(--dsh-accent); }
+.dsh-table__arrow { font-size: 11px; min-width: 12px; }
+.dsh-table__td {
+  padding: 10px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--dsh-border) 55%, transparent);
+  color: var(--dsh-text);
+  white-space: nowrap;
+}
+.dsh-table__td.is-right { text-align: right; font-variant-numeric: tabular-nums; }
+.dsh-table__td.is-center { text-align: center; }
+.dsh-table__row:last-child .dsh-table__td { border-bottom: none; }
+.dsh-table__row:hover .dsh-table__td { background: var(--dsh-panel-2); }
+
+.dsh-bars {
+  background: var(--dsh-panel);
+  border: 1px solid var(--dsh-border);
+  border-radius: var(--dsh-radius);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dsh-bars__title { color: var(--dsh-text-dim); font-size: 13px; margin-bottom: 2px; }
+.dsh-bars__row {
+  display: grid;
+  grid-template-columns: 140px 1fr 72px;
+  align-items: center;
+  gap: 12px;
+}
+.dsh-bars__label { color: var(--dsh-text); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-bars__track { background: var(--dsh-panel-2); border-radius: 6px; height: 14px; overflow: hidden; }
+.dsh-bars__fill {
+  height: 100%;
+  background: var(--dsh-accent);
+  border-radius: 6px;
+  transition: width 0.4s ease;
+}
+.dsh-bars__value { color: var(--dsh-text-dim); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+
+.dsh-section { display: flex; flex-direction: column; gap: 12px; }
+.dsh-section__head { display: flex; justify-content: space-between; align-items: center; }
+.dsh-section__title { margin: 0; font-size: 16px; color: var(--dsh-text); }
+.dsh-section__actions { display: flex; gap: 8px; }

@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.theme.AppAccentStrong
 import com.buylater.core.theme.AppCardBg
 import com.buylater.core.theme.AppFg
@@ -34,7 +35,8 @@ fun ReviewStatItem(
         AnimatedContent(
             targetState = value,
             transitionSpec = {
-                (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut())
+                (slideInVertically(animationSpec = AnimationTokens.enter()) { it / 2 } + fadeIn(AnimationTokens.fadeIn())) togetherWith
+                    (slideOutVertically(animationSpec = AnimationTokens.exit()) { -it / 2 } + fadeOut(AnimationTokens.tweenStandard()))
             },
             label = "reviewStatValue",
         ) { v ->

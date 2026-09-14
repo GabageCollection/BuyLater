@@ -50,7 +50,7 @@ fun MonthlyReviewCard(review: MonthlyDecisionReview, modifier: Modifier = Modifi
         if (review.abandonedCount > 0) {
             Spacer(Modifier.height(12.dp))
             Text(
-                "本月避免支出估算 ¥${formatPrice(review.avoidedSpendingEstimate)} · " +
+                "本月避免支出估算 ${formatPrice(review.avoidedSpendingEstimate)} · " +
                     "${review.coolingEffectRate}% 的放弃商品经历过冷静期",
                 style = MaterialTheme.typography.bodySmall,
                 color = AppFgMuted,

@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.core.design.BudgetBar
+import com.buylater.core.design.Dimens
 import com.buylater.core.design.EmptyState
 import com.buylater.core.design.StatusChip
 import com.buylater.core.design.animation.AnimationTokens
@@ -67,7 +68,7 @@ fun FestivalPlanScreen(viewModel: FestivalPlanViewModel = hiltViewModel()) {
         modifier = Modifier
             .fillMaxSize()
             .background(AppWarmBg),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 120.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 32.dp, bottom = Dimens.BottomDockClearance),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item(key = "title") {
