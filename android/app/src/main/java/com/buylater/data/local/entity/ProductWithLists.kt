@@ -21,19 +21,3 @@ data class ProductWithLists(
     val lists: List<ShoppingListEntity>,
 )
 
-/**
- * 清单与其包含商品的 Room 关系对象
- */
-data class ListWithProducts(
-    @Embedded val list: ShoppingListEntity,
-    @Relation(
-        parentColumn = "id",
-        entityColumn = "id",
-        associateBy = Junction(
-            value = ProductListCrossRef::class,
-            parentColumn = "listId",
-            entityColumn = "productId",
-        ),
-    )
-    val products: List<ProductEntity>,
-)

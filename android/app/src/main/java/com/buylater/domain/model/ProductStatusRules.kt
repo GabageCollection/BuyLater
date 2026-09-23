@@ -2,21 +2,24 @@ package com.buylater.domain.model
 
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 
 /**
  * 返回商品在当前时间下的有效状态（用于展示层）。
  *
  * 注意：此函数不修改数据库，仅用于展示层判断。
  */
-fun getProductStatus(product: Product, now: Instant = Instant.now()): ProductStatus {
+fun getProductStatus(
+    product: Product,
+    now: Instant = Instant.now(),
+    festivals: List<ShoppingFestival> = PRESET_FESTIVALS,
+): ProductStatus {
     // 终态不变
     if (product.status == ProductStatus.BOUGHT || product.status == ProductStatus.ABANDONED) {
         return product.status
     }
 
     // 任一购买条件已达成 → 可购买（优先于 COOLING 分支，与持久层 computePersistentStatus 保持一致）
-    if (product.isReadyConditionMet(now)) return ProductStatus.READY_TO_BUY
+    if (product.isReadyConditionMet(now, festivals)) return ProductStatus.READY_TO_BUY
 
     // COOLING 状态检查：到期后进入待复盘状态
     if (product.status == ProductStatus.COOLING) {
@@ -52,18 +55,8 @@ fun Product.isReadyConditionMet(now: Instant = Instant.now(), festivals: List<Sh
     if (reminderDate != null && !reminderDate.isAfter(now)) return true
 
     // 购物节日期已到
-    val festivalId = this.festivalId
-    if (festivalId != null) {
-        val festival = festivals.find { it.id == festivalId }
-        if (festival != null) {
-            val festivalDate = LocalDate.parse(festival.date)
-            val today = LocalDate.ofInstant(now, ZoneId.systemDefault())
-            if (!festivalDate.isAfter(today)) return true
-        }
-    }
-
-    // COOLING 到期
-    if (status == ProductStatus.COOLING && coolingEndAt != null && !coolingEndAt.isAfter(now)) return false
+    val festivalDate = boundFestivalDate(festivals)
+    if (festivalDate != null && !festivalDate.isAfter(today(now))) return true
 
     return false
 }
@@ -96,9 +89,10 @@ fun computePersistentStatus(
     // 任一购买条件达成 → READY_TO_BUY（优先于 COOLING 分支，与展示层 getProductStatus 保持一致）
     if (product.isReadyConditionMet(now, festivals)) return ProductStatus.READY_TO_BUY
 
-    // COOLING 到期 → 待复盘
-    val coolingEndAt = product.coolingEndAt
-    if (product.status == ProductStatus.COOLING && coolingEndAt != null && !coolingEndAt.isAfter(now)) {
+    // COOLING：未设置截止日期时保持 COOLING（与展示层一致，避免两侧口径分叉）；到期 → 待复盘
+    if (product.status == ProductStatus.COOLING) {
+        val coolingEndAt = product.coolingEndAt
+        if (coolingEndAt == null || coolingEndAt.isAfter(now)) return ProductStatus.COOLING
         return ProductStatus.REVIEW_DUE
     }
 
@@ -111,6 +105,8 @@ fun computePersistentStatus(
         return ProductStatus.WAITING_FESTIVAL
     }
 
+    val coolingEndAt = product.coolingEndAt
+
     // 设置了冷静期且未到期 → COOLING
     if (coolingEndAt != null && coolingEndAt.isAfter(now)) {
         return ProductStatus.COOLING
@@ -122,17 +118,16 @@ fun computePersistentStatus(
     }
 
     // 设置了购物节但尚未到达 → WAITING_FESTIVAL
-    val festivalId = product.festivalId
-    if (festivalId != null) {
-        val festival = festivals.find { it.id == festivalId }
-        if (festival != null) {
-            val festivalDate = LocalDate.parse(festival.date)
-            val today = LocalDate.ofInstant(now, ZoneId.systemDefault())
-            if (festivalDate.isAfter(today)) {
-                return ProductStatus.WAITING_FESTIVAL
-            }
-        }
+    val festivalDate = product.boundFestivalDate(festivals)
+    if (festivalDate != null && festivalDate.isAfter(today(now))) {
+        return ProductStatus.WAITING_FESTIVAL
     }
 
     return ProductStatus.CAPTURED
 }
+
+/** 关联购物节的日期；未绑定或节日不存在时返回 null */
+private fun Product.boundFestivalDate(festivals: List<ShoppingFestival>): LocalDate? =
+    festivals.find { it.id == festivalId }?.let { LocalDate.parse(it.date) }
+
+private fun today(now: Instant): LocalDate = now.toLocalDate()

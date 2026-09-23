@@ -4,6 +4,31 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [2.5.0] - 2026-09-23
+
+### 变更
+
+- **导航与页面结构重构**：底部导航改为「清单 / 商品 / 搜索」三 Tab；购物清单网格为首屏；新增全局搜索页（商品与清单内存搜索，含最近搜索历史）；商品概览页改为筛选面板 + 「本周需决策 / 其余」两层列表；原首页 / 想买清单 / 信息汇总页随之移除。
+- **预算功能移除**：`Budget` 领域模型与 `BudgetDao` 删除（`BudgetEntity` 表保留以兼容数据库 schema）。
+- **状态色简化**：删除 `StatusColors` 与 `ProductStatus.color`，`StatusChip` 统一按「是否需要关注」两档呈现。
+- **自定义购物节管理下线**：应用内不再提供新增 / 修改 / 删除自定义购物节的入口（已持久化的自定义节数据仍可读取并参与备份）。
+- **设计系统收敛**：`SelectablePill` 成为全项目唯一可选 pill；新增 `cardChrome()` 卡片外壳、`AppBottomSheet` 统一弹窗外壳、`GroupHeader` 折叠分区标题、`Dimens` 尺寸令牌等。
+- **文档体系整理**：`AGENTS.md` 作为唯一事实来源全面修订；重写 `README.md`；`doc/coding.md` 对照实际代码订正；清理过时文档与历史过程记录（移入或删除）。
+
+### 构建
+
+- 构建链升级以支持在 JDK 25 上编译（Android Studio 自带 jbr 可直接构建，无需另装 JDK）：
+  Gradle 8.7 → 9.1.0、AGP 8.3.2 → 8.13.0、Kotlin 2.0.21 → 2.2.20、KSP 2.0.21-1.0.28 → 2.2.20-2.0.4（KSP2）、
+  Compose BOM 2024.12.01 → 2025.06.00（compose 1.7.6 → 1.8.2）、
+  Room 2.6.1 → 2.8.5、Hilt 2.50 → 2.57.2、MockK 1.13.12 → 1.14.9。
+- `sharedElement` 参数 `state` 更名为 `sharedContentState`（Compose 1.8 API 变更）。
+- `jvmTarget` / `compileOptions` 保持 17 不变，产物字节码不变；CI 的 setup-java 同步升到 temurin 25。
+
+### 构建与测试
+
+- `assembleRelease`：构建成功（R8 混淆后 APK 约 2.2 MB）。
+- `testDebugUnitTest`：241 个单元测试全部通过。
+
 ## [2.3.0] - 2026-07-17
 
 ### 新增

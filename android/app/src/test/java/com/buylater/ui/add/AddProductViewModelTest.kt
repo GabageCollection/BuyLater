@@ -1,6 +1,5 @@
 package com.buylater.ui.add
 
-import app.cash.turbine.test
 import com.buylater.domain.repository.FestivalRepository
 import com.buylater.domain.repository.ProductRepository
 import com.buylater.domain.repository.ShoppingListRepository
@@ -10,9 +9,7 @@ import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductCategory
 import com.buylater.domain.model.ProductStatus
-import com.buylater.domain.model.PurchaseStrategy
 import com.buylater.domain.model.ShoppingList
-import com.buylater.domain.usecase.DetermineProductStatusUseCase
 import com.buylater.core.notification.ExactReminderPlanner
 import com.buylater.domain.usecase.SaveProductUseCase
 import io.mockk.*
@@ -24,7 +21,6 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
-import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddProductViewModelTest {
@@ -57,7 +53,6 @@ class AddProductViewModelTest {
             productRepository = productRepository,
             shoppingListRepository = shoppingListRepository,
             festivalRepository = festivalRepository,
-            determineProductStatusUseCase = DetermineProductStatusUseCase(),
             saveProductUseCase = saveProductUseCase,
             exactReminderPlanner = exactReminderPlanner,
         )
@@ -189,11 +184,12 @@ class AddProductViewModelTest {
 
         val captured = slot<Product>()
         coVerify { saveProductUseCase.insert(capture(captured)) }
-        val strategies = captured.captured.purchaseStrategy
-        assertTrue(PurchaseStrategy.WAIT_PRICE_DROP in strategies)
-        assertTrue(PurchaseStrategy.WAIT_FESTIVAL in strategies)
-        assertTrue(PurchaseStrategy.REMINDER_DATE in strategies)
-        assertTrue(PurchaseStrategy.SERIES_COMPLETE in strategies)
+        // purchaseStrategy 已从领域模型移除（可由下列条件推导），改为断言真正的购买条件
+        val saved = captured.captured
+        assertNotNull(saved.targetPrice)
+        assertNotNull(saved.festivalId)
+        assertNotNull(saved.reminderDate)
+        assertEquals("Series X", saved.seriesName)
     }
 
     @Test
@@ -228,15 +224,49 @@ class AddProductViewModelTest {
     }
 
     @Test
-    fun `canGoForward does not require reason in REASON step`() = runTest {
+    fun `navigation walks NAME to CONDITION to OPTIONS and back`() = runTest {
         viewModel.onNameChange("Test")
+
         viewModel.goForward()
+        assertEquals(AddProductStep.CONDITION, viewModel.uiState.value.currentStep)
 
-        viewModel.onReasonChange("")
-        assertTrue(viewModel.canGoForward())
+        viewModel.goForward()
+        assertEquals(AddProductStep.OPTIONS, viewModel.uiState.value.currentStep)
 
-        viewModel.onReasonChange("Because")
-        assertTrue(viewModel.canGoForward())
+        // OPTIONS 步再前进仍停在 OPTIONS
+        viewModel.goForward()
+        assertEquals(AddProductStep.OPTIONS, viewModel.uiState.value.currentStep)
+
+        viewModel.goBack()
+        assertEquals(AddProductStep.CONDITION, viewModel.uiState.value.currentStep)
+
+        viewModel.goBack()
+        assertEquals(AddProductStep.NAME, viewModel.uiState.value.currentStep)
+
+        // NAME 步再后退仍停在 NAME
+        viewModel.goBack()
+        assertEquals(AddProductStep.NAME, viewModel.uiState.value.currentStep)
+    }
+
+    @Test
+    fun `goForward blocked when name blank`() = runTest {
+        viewModel.onNameChange("")
+        viewModel.goForward()
+        assertEquals(AddProductStep.NAME, viewModel.uiState.value.currentStep)
+    }
+
+    @Test
+    fun `save in NAME step saves name and reason`() = runTest {
+        viewModel.onNameChange("Test Product")
+        viewModel.onReasonChange("旧键盘坏了")
+        viewModel.save()
+        advanceUntilIdle()
+
+        val captured = slot<Product>()
+        coVerify { saveProductUseCase.insert(capture(captured)) }
+        assertEquals("Test Product", captured.captured.title)
+        assertEquals("旧键盘坏了", captured.captured.reason)
+        assertEquals(ProductStatus.CAPTURED, captured.captured.status)
     }
 
     @Test

@@ -107,5 +107,3 @@ val AppTypography = Typography(
     ),
 )
 
-@Deprecated("使用 AppTypography", ReplaceWith("AppTypography"))
-val ClaudeTypography = AppTypography

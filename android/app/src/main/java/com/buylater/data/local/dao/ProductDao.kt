@@ -11,19 +11,23 @@ interface ProductDao {
     @Query("SELECT * FROM products ORDER BY createdAt DESC")
     fun getAllProducts(): Flow<List<ProductWithLists>>
 
+    /** 一次性读取（后台任务用）：不做清单关联，避免多余的 JOIN 与 Flow 订阅 */
+    @Query("SELECT * FROM products ORDER BY createdAt DESC")
+    suspend fun getAllProductsOnce(): List<ProductEntity>
+
     @Transaction
     @Query("SELECT * FROM products WHERE id = :id")
     fun getProductById(id: String): Flow<ProductWithLists?>
 
-    // query 需由调用方转义 % / _ / \（ESCAPE '\'），否则用户输入通配符会得到错误匹配
-    @Transaction
-    @Query(
-        "SELECT * FROM products WHERE title LIKE '%' || :query || '%' ESCAPE '\\' OR note LIKE '%' || :query || '%' ESCAPE '\\' ORDER BY createdAt DESC"
-    )
-    fun searchProducts(query: String): Flow<List<ProductWithLists>>
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProduct(product: ProductEntity)
+
+    /** 备份恢复用：批量插入，避免逐行 INSERT */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertProducts(products: List<ProductEntity>)
+
+    @Query("DELETE FROM products")
+    suspend fun deleteAllProducts()
 
     @Update
     suspend fun updateProduct(product: ProductEntity)

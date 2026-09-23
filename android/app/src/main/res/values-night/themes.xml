@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色：启动窗口背景与 AppWarmBg 深色值（0xFF1C1915）保持一致 -->
+    <style name="Theme.BuyLater" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#1C1915</item>
+    </style>
+
+    <!-- 启动画面（SplashScreen API）：背景与 AppWarmBg 一致，结束后切回应用主题 -->
+    <style name="Theme.BuyLater.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#1C1915</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.BuyLater</item>
+    </style>
+</resources>

@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.notification.NotificationHelper
@@ -20,17 +21,20 @@ import com.buylater.data.local.SettingsPreferences
 import com.buylater.ui.shared.navigation.MainScaffold
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    private val settingsPreferences by lazy { SettingsPreferences(this) }
+    @Inject
+    lateinit var settingsPreferences: SettingsPreferences
 
     private val notificationDestination = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // 系统栏样式在 LaunchedEffect 里按主题设置，这里不再重复调用 enableEdgeToEdge
         syncMotionScale()
         handleNotificationIntent(intent)
         setContent {
@@ -73,14 +77,18 @@ class MainActivity : ComponentActivity() {
         handleNotificationIntent(intent)
     }
 
-    /** 同步系统"移除动画"设置：ANIMATOR_DURATION_SCALE 为 0 时全局关闭动效 */
+    /** 同步系统"移除动画"设置：三个动画 scale 取最小值，全保真传给令牌（0 即关闭动效） */
     private fun syncMotionScale() {
-        val scale = Settings.Global.getFloat(
-            contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f,
-        )
-        AnimationTokens.motionScale = if (scale == 0f) 0f else 1f
+        val animator = getFloatSetting(Settings.Global.ANIMATOR_DURATION_SCALE)
+        val transition = getFloatSetting(Settings.Global.TRANSITION_ANIMATION_SCALE)
+        val window = getFloatSetting(Settings.Global.WINDOW_ANIMATION_SCALE)
+        AnimationTokens.motionScale = minOf(animator, transition, window)
+    }
+
+    private fun getFloatSetting(name: String): Float = try {
+        Settings.Global.getFloat(contentResolver, name, 1f)
+    } catch (e: Settings.SettingNotFoundException) {
+        1f
     }
 
     private fun handleNotificationIntent(intent: Intent?) {

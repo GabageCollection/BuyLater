@@ -3,6 +3,7 @@ package com.buylater.ui.detail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.buylater.core.notification.ExactReminderPlanner
+import com.buylater.core.util.formatEventPrice
 import com.buylater.domain.repository.FestivalRepository
 import com.buylater.domain.repository.ProductRepository
 import com.buylater.domain.repository.ShoppingListRepository
@@ -10,7 +11,7 @@ import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductAction
 import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.ShoppingList
-import com.buylater.domain.usecase.DetermineProductStatusUseCase
+import com.buylater.domain.model.computePersistentStatus
 import com.buylater.domain.usecase.ExecuteProductActionUseCase
 import com.buylater.domain.usecase.SaveProductUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,7 +38,6 @@ class ProductDetailViewModel @Inject constructor(
     private val shoppingListRepository: ShoppingListRepository,
     private val festivalRepository: FestivalRepository,
     private val executeProductActionUseCase: ExecuteProductActionUseCase,
-    private val determineProductStatusUseCase: DetermineProductStatusUseCase,
     private val saveProductUseCase: SaveProductUseCase,
     private val exactReminderPlanner: ExactReminderPlanner,
 ) : ViewModel() {
@@ -154,10 +154,6 @@ class ProductDetailViewModel @Inject constructor(
         }
     }
 
-    /** 事件文案用的紧凑价格格式：去掉整数末尾的 .0 */
-    private fun formatEventPrice(price: Double): String =
-        if (price % 1.0 == 0.0) price.toLong().toString() else price.toString()
-
     /**
      * 保存编辑后的商品：按 AddProductViewModel 的既有模式，
      * 用内置 + 自定义合并购物节列表重算状态后持久化。
@@ -165,7 +161,7 @@ class ProductDetailViewModel @Inject constructor(
     fun updateProduct(product: Product) {
         viewModelScope.launch {
             val now = Instant.now()
-            val finalStatus = determineProductStatusUseCase(product, now, festivalRepository.loadPresetFestivals())
+            val finalStatus = computePersistentStatus(product, now, festivalRepository.loadPresetFestivals())
             val finalProduct = product.copy(status = finalStatus, updatedAt = now)
             saveProductUseCase.update(finalProduct)
             exactReminderPlanner.planFor(finalProduct)

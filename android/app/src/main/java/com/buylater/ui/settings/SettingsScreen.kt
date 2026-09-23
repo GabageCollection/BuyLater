@@ -1,17 +1,12 @@
 package com.buylater.ui.settings
 
 import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -20,17 +15,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.core.content.ContextCompat
 import com.buylater.BuildConfig
+import com.buylater.core.design.Dimens
+import com.buylater.core.design.SelectablePill
+import com.buylater.core.design.animation.pressableClickable
+import com.buylater.core.design.cardChrome
 import com.buylater.core.theme.*
 import com.buylater.data.local.SettingsPreferences
 import java.text.SimpleDateFormat
@@ -38,9 +37,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * 设置页：主题、通知、数据管理、关于入口。
+ * 设置页：偏好（主题、每日提醒）、数据管理（导出/恢复、关于入口）。
  *
- * 颜色统一走 MaterialTheme.colorScheme，使主题选择（浅色/深色）在本页即时可见。
+ * 颜色统一走 App* 令牌，使主题选择（浅色/深色）在本页即时可见。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,8 +49,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val colorScheme = MaterialTheme.colorScheme
+    val snackbarHostState = remember { SnackbarHostState() }
 
     // 备份导出/恢复的文件选择器
     val exportLauncher = rememberLauncherForActivityResult(
@@ -66,9 +64,10 @@ fun SettingsScreen(
         if (!granted) viewModel.setNotificationsEnabled(false)
     }
 
-    // ViewModel 一次性提示（导出/恢复/重置结果）
+    // ViewModel 一次性提示（导出/恢复/重置结果）：用 Snackbar 而非 Toast，
+    // 与详情页保持一致，且可以在 Compose 测试里断言
     LaunchedEffect(Unit) {
-        viewModel.events.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+        viewModel.events.collect { snackbarHostState.showSnackbar(it) }
     }
 
     Scaffold(
@@ -77,53 +76,57 @@ fun SettingsScreen(
                 title = {
                     Text(
                         "设置",
-                        fontSize = 17.sp,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onBackground,
+                        color = AppFg,
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .pressableClickable(onClick = onBack, haptic = false),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "返回",
-                            tint = colorScheme.onBackground,
+                            modifier = Modifier.size(22.dp),
+                            tint = AppFg,
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colorScheme.background,
-                    scrolledContainerColor = colorScheme.background,
+                    containerColor = AppWarmBg,
+                    scrolledContainerColor = AppWarmBg,
                 ),
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colorScheme.background)
+                .background(AppWarmBg)
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            SettingsSection(title = "外观") {
+            SettingsSection(title = "偏好") {
                 ThemeSelector(
                     selected = uiState.themeMode,
                     onSelected = viewModel::setThemeMode,
                 )
-            }
-
-            SettingsSection(title = "通知") {
+                Spacer(modifier = Modifier.height(10.dp))
                 SettingsSwitchRow(
                     label = "每日提醒",
                     subtitle = "在合适的时间提醒你回顾购物决策",
                     checked = uiState.notificationsEnabled,
                     onCheckedChange = { enabled ->
                         viewModel.setNotificationsEnabled(enabled)
-                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                        ) {
+                        if (enabled && viewModel.shouldRequestNotificationPermission()) {
                             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
                     },
@@ -142,7 +145,7 @@ fun SettingsScreen(
                     )
                     SettingsActionRow(
                         label = "从备份恢复",
-                        subtitle = "选择 JSON 文件恢复数据（全量替换，先在原机导出备份）",
+                        subtitle = "从 JSON 备份恢复",
                         onClick = {
                             // 部分机型/文件管理器把 .json 标成 text/* 或 octet-stream，一并放行；
                             // 内容由 BackupSerializer 严格校验
@@ -150,20 +153,11 @@ fun SettingsScreen(
                         },
                     )
                     SettingsActionRow(
-                        label = "重置筛选偏好",
-                        subtitle = "清除清单页筛选状态，不会删除商品",
-                        onClick = viewModel::clearFilterPreferences,
-                        isDestructive = true,
+                        label = "关于 BuyLater",
+                        subtitle = "版本 ${BuildConfig.VERSION_NAME}",
+                        onClick = onAboutClick,
                     )
                 }
-            }
-
-            SettingsSection(title = "关于") {
-                SettingsActionRow(
-                    label = "关于 BuyLater",
-                    subtitle = "版本 ${BuildConfig.VERSION_NAME}",
-                    onClick = onAboutClick,
-                )
             }
         }
     }
@@ -179,7 +173,9 @@ fun SettingsScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = viewModel::confirmImport) { Text("确认覆盖") }
+                TextButton(onClick = viewModel::confirmImport) {
+                    Text("确认覆盖", color = AppAccentStrong)
+                }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::cancelImport) { Text("取消") }
@@ -197,9 +193,8 @@ private fun SettingsSection(
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = title,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium,
+            color = AppFgMuted,
             modifier = Modifier.padding(bottom = 10.dp),
         )
         content()
@@ -212,7 +207,6 @@ private fun ThemeSelector(
     onSelected: (SettingsPreferences.ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -224,23 +218,15 @@ private fun ThemeSelector(
                 SettingsPreferences.ThemeMode.DARK -> "深色"
             }
             val isSelected = mode == selected
-            Box(
+            SelectablePill(
+                label = label,
+                selected = isSelected,
+                onClick = { onSelected(mode) },
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (isSelected) colorScheme.primary else colorScheme.surface)
-                    .border(1.dp, if (isSelected) colorScheme.primary else colorScheme.outline, RoundedCornerShape(14.dp))
-                    .clickable { onSelected(mode) }
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    fontSize = 14.sp,
-                    fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-                    color = if (isSelected) colorScheme.onPrimary else colorScheme.onSurface,
-                )
-            }
+                    .semantics { this.selected = isSelected },
+                selectedContainerColor = AppAccent,
+            )
         }
     }
 }
@@ -253,30 +239,32 @@ private fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(CardCorner))
-            .background(colorScheme.surface)
-            .border(1.dp, colorScheme.outline, RoundedCornerShape(CardCorner))
-            .clickable { onCheckedChange(!checked) }
-            .padding(16.dp),
+            .cardChrome()
+            .pressableClickable(onClick = { onCheckedChange(!checked) }, haptic = false)
+            .padding(Dimens.CardPadding),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = colorScheme.onSurface)
-            Text(subtitle, fontSize = 12.sp, color = colorScheme.onSurfaceVariant, lineHeight = 17.sp)
+            Text(label, style = MaterialTheme.typography.titleMedium, color = AppFg)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Normal,
+                color = AppFgSecondary,
+            )
         }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = colorScheme.surface,
-                checkedTrackColor = colorScheme.primary,
-                uncheckedThumbColor = colorScheme.surface,
-                uncheckedTrackColor = colorScheme.outline,
+                checkedThumbColor = AppCardBg,
+                checkedTrackColor = AppAccent,
+                uncheckedThumbColor = AppCardBg,
+                uncheckedTrackColor = AppBorder,
             ),
         )
     }
@@ -290,36 +278,32 @@ private fun SettingsActionRow(
     modifier: Modifier = Modifier,
     isDestructive: Boolean = false,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(CardCorner))
-            .background(colorScheme.surface)
-            .border(1.dp, colorScheme.outline, RoundedCornerShape(CardCorner))
-            .clickable(onClick = onClick)
-            .padding(16.dp),
+            .cardChrome()
+            .pressableClickable(onClick = onClick, haptic = false)
+            .padding(Dimens.CardPadding),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 label,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (isDestructive) colorScheme.error else colorScheme.onSurface,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (isDestructive) AppAccentStrong else AppFg,
             )
             Text(
                 subtitle,
-                fontSize = 12.sp,
-                color = colorScheme.onSurfaceVariant,
-                lineHeight = 17.sp,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Normal,
+                color = AppFgSecondary,
             )
         }
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = colorScheme.onSurfaceVariant,
+            tint = AppFgMuted,
             modifier = Modifier.size(20.dp),
         )
     }

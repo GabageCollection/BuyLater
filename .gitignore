@@ -23,3 +23,8 @@ Thumbs.db
 
 # 本地签名配置（含密码，不入库）
 android/keystore.properties
+
+# 本地构建环境（JDK / Gradle home，不应提交）
+android/.toolchains/
+android/.gradle-user-home/
+android/.kotlin/

@@ -39,7 +39,7 @@ class BackupManager @Inject constructor(
         }
         val lists = db.shoppingListDao().getAllLists().first()
 
-        val json = BackupJson.toJson(
+        val json = BackupSerializer.toJson(
             BackupData(
                 products = products,
                 shoppingLists = lists,
@@ -54,9 +54,8 @@ class BackupManager @Inject constructor(
     }
 
     /**
-     * 从 [uri] 读取备份并在单个事务内全量替换三张表（先清后插，失败整体回滚）。
-     * @return 恢复的数据（供调用方展示统计信息）
-     * @throws BackupFormatException 文件内容不合法（未写入任何数据）
+     * 从 [uri] 读取备份并校验（未写入任何数据）。
+     * @throws BackupFormatException 文件内容不合法
      * @throws IOException 文件不可读时
      */
     suspend fun readBackup(uri: Uri): BackupData = withContext(Dispatchers.IO) {
@@ -64,25 +63,27 @@ class BackupManager @Inject constructor(
             input.readLimited(MAX_BACKUP_BYTES).toString(Charsets.UTF_8)
         } ?: throw IOException("无法读取所选文件")
 
-        BackupJson.fromJson(text)
+        BackupSerializer.fromJson(text)
     }
 
-    /** 已由 [readBackup] 完整校验过的数据才会传入；恢复过程仍保持数据库事务。 */
-    suspend fun restoreBackup(data: BackupData) = withContext(Dispatchers.IO) {
-
+    /**
+     * 已由 [readBackup] 完整校验过的数据才会传入；单事务全量替换（先清后插，失败整体回滚）。
+     * 清空与插入都走 DAO 批量接口：3 条语句完成，不再逐行 INSERT。
+     */
+    suspend fun restoreBackup(data: BackupData) {
         db.withTransaction {
-            val sqlite = db.openHelper.writableDatabase
-            sqlite.execSQL("DELETE FROM product_list_cross_ref")
-            sqlite.execSQL("DELETE FROM products")
-            sqlite.execSQL("DELETE FROM shopping_lists")
-
             val productDao = db.productDao()
             val listDao = db.shoppingListDao()
-            data.shoppingLists.forEach { listDao.insertList(it) }
-            data.products.forEach { productDao.insertProduct(it) }
-            data.crossRefs.forEach { listDao.insertCrossRef(it) }
+
+            listDao.deleteAllCrossRefs()
+            productDao.deleteAllProducts()
+            listDao.deleteAllLists()
+
+            listDao.insertLists(data.shoppingLists)
+            productDao.insertProducts(data.products)
+            listDao.insertCrossRefs(data.crossRefs)
         }
-        // v1 备份未包含偏好；保留当前设备的购物节与设置，避免“恢复旧备份”意外清空它们。
+        // v1 备份未包含偏好；保留当前设备的购物节与设置，避免"恢复旧备份"意外清空它们。
         if (data.preferencesIncluded) {
             festivalDateStore.restore(data.festivalDates)
             settingsPreferences.restore(data.settings)

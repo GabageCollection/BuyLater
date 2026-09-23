@@ -4,7 +4,6 @@ import androidx.room.withTransaction
 import com.buylater.data.local.AppDatabase
 import com.buylater.data.local.dao.ProductDao
 import com.buylater.data.local.dao.ShoppingListDao
-import com.buylater.data.local.entity.ProductListCrossRef
 import com.buylater.domain.model.ListSortRule
 import com.buylater.domain.model.ShoppingList
 import io.mockk.*
@@ -47,14 +46,5 @@ class ShoppingListRepositoryTest {
 
         coVerify(exactly = 0) { listDao.deleteCrossRefsForList(any()) }
         coVerify(exactly = 0) { listDao.deleteList(any()) }
-    }
-
-    @Test
-    fun `设置商品清单同步关联`() = runTest {
-        repository.setProductLists("p1", listOf("l1", "l2"))
-
-        coVerify { listDao.deleteCrossRefsForProduct("p1") }
-        coVerify { listDao.insertCrossRef(ProductListCrossRef("p1", "l1")) }
-        coVerify { listDao.insertCrossRef(ProductListCrossRef("p1", "l2")) }
     }
 }

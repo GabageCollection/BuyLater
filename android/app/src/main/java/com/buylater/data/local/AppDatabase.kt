@@ -6,7 +6,6 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.buylater.data.local.dao.BudgetDao
 import com.buylater.data.local.dao.ProductDao
 import com.buylater.data.local.dao.ShoppingListDao
 import com.buylater.data.local.entity.BudgetEntity
@@ -26,61 +25,49 @@ import com.buylater.data.local.entity.ShoppingListEntity
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun productDao(): ProductDao
-    abstract fun budgetDao(): BudgetDao
     abstract fun shoppingListDao(): ShoppingListDao
 
     companion object {
-        @Volatile
-        private var INSTANCE: AppDatabase? = null
-
-        fun getInstance(context: Context): AppDatabase {
-            return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    AppDatabase::class.java,
-                    "buylater.db"
+        /**
+         * 构建数据库实例。单例由 Hilt（DataModule 的 @Singleton provider）负责，
+         * 这里不做第二层缓存。
+         */
+        fun build(context: Context): AppDatabase {
+            return Room.databaseBuilder(
+                context.applicationContext,
+                AppDatabase::class.java,
+                "buylater.db"
+            )
+                .addMigrations(
+                    MIGRATION_2_3,
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                    MIGRATION_6_7,
+                    MIGRATION_7_8,
+                    MIGRATION_8_9,
                 )
-                    .addMigrations(
-                        MIGRATION_2_3,
-                        MIGRATION_3_4,
-                        MIGRATION_4_5,
-                        MIGRATION_5_6,
-                        MIGRATION_6_7,
-                        MIGRATION_7_8,
-                        MIGRATION_8_9,
-                    )
-                    // 新装设备直接创建最新 schema，不会经过 MIGRATION_3_4，
-                    // 需要兜底插入默认清单，否则外键约束下新增商品关联会写入失败
-                    .addCallback(object : RoomDatabase.Callback() {
-                        override fun onCreate(db: SupportSQLiteDatabase) {
-                            super.onCreate(db)
-                            db.execSQL(DEFAULT_LIST_INSERT_SQL)
-                        }
-                    })
-                    .build()
-                    .also { INSTANCE = it }
-            }
+                // 新装设备直接创建最新 schema，不会经过 MIGRATION_3_4，
+                // 需要兜底插入默认清单，否则外键约束下新增商品关联会写入失败
+                .addCallback(object : RoomDatabase.Callback() {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        super.onCreate(db)
+                        db.execSQL(DefaultList.INSERT_SQL)
+                    }
+                })
+                .build()
         }
     }
 }
 
 /**
- * 默认清单插入语句（onCreate 回调与 MIGRATION_8_9 共用）。
- * 列与 MIGRATION_6_7 之后（无 iconName）的 schema 一致。
- */
-private const val DEFAULT_LIST_INSERT_SQL = """
-    INSERT OR IGNORE INTO shopping_lists (id, name, colorHex, budgetCap, sortRule, description)
-    VALUES ('default', '默认清单', '0xFF0A84FF', NULL, 'created_desc', NULL)
-"""
-
-/**
- * 修复缺失默认清单的历史数据库：
+ * 修复缺失默认清单的历史数据库（纯数据迁移，v9 的 schema 与 v8 完全相同，不可并入其它迁移）：
  * v4 之后才首次安装的库不会经过 MIGRATION_3_4，shopping_lists 缺少 'default' 行，
  * 配合 v8 给 product_list_cross_ref 加的外键约束，会导致新增商品时关联写入失败（FOREIGN KEY constraint failed）。
  */
 val MIGRATION_8_9 = object : Migration(8, 9) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL(DEFAULT_LIST_INSERT_SQL)
+        db.execSQL(DefaultList.INSERT_SQL)
     }
 }
 

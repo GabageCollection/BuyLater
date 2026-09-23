@@ -1,20 +1,18 @@
 package com.buylater.ui.detail
 
-import app.cash.turbine.test
 import com.buylater.domain.repository.FestivalRepository
 import com.buylater.domain.repository.ProductRepository
 import com.buylater.domain.repository.ShoppingListRepository
-import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductAction
 import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.ShoppingList
 import com.buylater.domain.model.getAvailableActions
-import com.buylater.domain.usecase.DetermineProductStatusUseCase
 import com.buylater.domain.usecase.ExecuteProductActionUseCase
 import com.buylater.core.notification.ExactReminderPlanner
 import com.buylater.domain.usecase.SaveProductUseCase
+import com.buylater.testing.product
 import io.mockk.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -196,32 +194,6 @@ class ProductDetailViewModelTest {
     }
 
     @Test
-    fun `继续等待保留当前条件`() = runTest {
-        val now = Instant.now()
-        val product = createProduct(
-            "p1", "测试商品",
-            status = ProductStatus.COOLING,
-            coolingStartAt = now,
-            coolingEndAt = now.plusSeconds(7 * 24 * 60 * 60L),
-        )
-        productFlow.value = product
-
-        val viewModel = createViewModel()
-        viewModel.loadProduct("p1")
-        advanceUntilIdle()
-        viewModel.executeAction(ProductAction.ContinueWaiting)
-        advanceUntilIdle()
-
-        coVerify {
-            saveProductUseCase.update(match {
-                it.status == ProductStatus.COOLING &&
-                    it.coolingStartAt == now &&
-                    it.coolingEndAt == now.plusSeconds(7 * 24 * 60 * 60L)
-            })
-        }
-    }
-
-    @Test
     fun `跳过冷静期进入待复盘`() = runTest {
         val now = Instant.now()
         val product = createProduct(
@@ -307,7 +279,7 @@ class ProductDetailViewModelTest {
 
         val actions = getAvailableActions(viewModel.uiState.value.product!!)
         assertTrue(actions.isNotEmpty())
-        assertEquals(ProductAction.ContinueWaiting, actions.first().action)
+        assertEquals(ProductAction.SkipCooling, actions.first().action)
     }
 
     @Test
@@ -387,7 +359,6 @@ class ProductDetailViewModelTest {
             shoppingListRepository = shoppingListRepository,
             festivalRepository = festivalRepository,
             executeProductActionUseCase = ExecuteProductActionUseCase(),
-            determineProductStatusUseCase = DetermineProductStatusUseCase(),
             saveProductUseCase = saveProductUseCase,
             exactReminderPlanner = exactReminderPlanner,
         )
@@ -401,25 +372,14 @@ class ProductDetailViewModelTest {
         targetPrice: Double? = null,
         coolingStartAt: Instant? = null,
         coolingEndAt: Instant? = null,
-    ): Product = Product(
+    ): Product = product(
         id = id,
         title = title,
-        reason = null,
-        categoryId = "other",
         status = status,
-        priority = Priority.OPTIONAL,
-        purchaseStrategy = emptyList(),
-        tags = emptyList(),
         currentPrice = currentPrice,
         targetPrice = targetPrice,
-        platform = null,
-        url = null,
-        festivalId = null,
-        reminderDate = null,
         coolingStartAt = coolingStartAt,
         coolingEndAt = coolingEndAt,
-        seriesName = null,
-        budgetGroupId = null,
         listIds = listOf("default"),
         note = null,
         createdAt = Instant.now(),

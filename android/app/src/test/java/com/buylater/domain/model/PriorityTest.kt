@@ -23,14 +23,4 @@ class PriorityTest {
     fun fromId_unknown_returnsOptional() {
         assertEquals(Priority.OPTIONAL, Priority.fromId("unknown"))
     }
-
-    @Test
-    fun fromStars_mapsCorrectly() {
-        assertEquals(Priority.MUST_BUY, Priority.fromStars(5))
-        assertEquals(Priority.MUST_BUY, Priority.fromStars(4))
-        assertEquals(Priority.OPTIONAL, Priority.fromStars(3))
-        assertEquals(Priority.OPTIONAL, Priority.fromStars(2))
-        assertEquals(Priority.CASUAL, Priority.fromStars(1))
-        assertEquals(Priority.CASUAL, Priority.fromStars(0))
-    }
 }

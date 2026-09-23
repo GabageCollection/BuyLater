@@ -1,13 +1,15 @@
 package com.buylater.data.local
 
+import androidx.room.migration.Migration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
-import java.sql.Connection
 import java.sql.DriverManager
 
 /**
@@ -44,7 +46,7 @@ class AppDatabaseMigrationTest {
         insertProductV5(dbPath, "p8", "captured", now, null, null, null)
 
         // 运行 MIGRATION_5_6
-        executeMigration(dbPath)
+        runMigration(dbPath, MIGRATION_5_6)
 
         // 验证结果
         DriverManager.getConnection("jdbc:sqlite:$dbPath").use { conn ->
@@ -122,7 +124,7 @@ class AppDatabaseMigrationTest {
         val now = System.currentTimeMillis()
         insertProductV5(dbPath, "p1", "captured", now, null, null, null)
 
-        executeMigration(dbPath)
+        runMigration(dbPath, MIGRATION_5_6)
 
         DriverManager.getConnection("jdbc:sqlite:$dbPath").use { conn ->
             conn.createStatement().use { stmt ->
@@ -178,34 +180,10 @@ class AppDatabaseMigrationTest {
     /**
      * 执行 MIGRATION_5_6
      */
-    private fun executeMigration(dbPath: String) {
+    /** 执行生产环境的迁移对象（不再在测试里抄写 SQL，避免漂移后测试失真） */
+    private fun runMigration(dbPath: String, migration: Migration) {
         DriverManager.getConnection("jdbc:sqlite:$dbPath").use { conn ->
-            conn.createStatement().use { stmt ->
-                // 添加 lastActionAt 列
-                stmt.execute("ALTER TABLE products ADD COLUMN lastActionAt INTEGER")
-
-                // 重命名旧状态 id 为新 id
-                stmt.execute(
-                    """
-                    UPDATE products SET status = CASE status
-                        WHEN 'pending' THEN 'review_due'
-                        WHEN 'purchased' THEN 'bought'
-                        WHEN 'want' THEN CASE
-                            WHEN coolingEndAt IS NOT NULL AND coolingEndAt > strftime('%s','now') * 1000 THEN 'cooling'
-                            WHEN coolingEndAt IS NOT NULL AND coolingEndAt <= strftime('%s','now') * 1000 THEN 'review_due'
-                            WHEN reminderDate IS NOT NULL AND reminderDate <= strftime('%s','now') * 1000 THEN 'review_due'
-                            WHEN targetPrice IS NOT NULL AND currentPrice IS NOT NULL AND currentPrice > targetPrice THEN 'waiting_price'
-                            WHEN festivalId IS NOT NULL THEN 'waiting_festival'
-                            ELSE 'captured'
-                        END
-                        ELSE status
-                    END
-                    """.trimIndent()
-                )
-
-                // 已有数据 lastActionAt 默认填充为 updatedAt
-                stmt.execute("UPDATE products SET lastActionAt = updatedAt WHERE lastActionAt IS NULL")
-            }
+            migration.migrate(JdbcSupportDatabase.wrap(conn))
         }
     }
 
@@ -276,7 +254,7 @@ class AppDatabaseMigrationTest {
         insertProductV2(dbPath, "p3", priority = 1, link = null,
             actualPrice = null, coolingStart = null, coolingDays = 3, targetDate = null)
 
-        executeMigration2To3(dbPath)
+        runMigration(dbPath, MIGRATION_2_3)
 
         DriverManager.getConnection("jdbc:sqlite:$dbPath").use { conn ->
             conn.createStatement().use { stmt ->
@@ -327,7 +305,7 @@ class AppDatabaseMigrationTest {
         insertShoppingListV6(dbPath, "default", "默认清单", "list", withIconName = true)
         insertShoppingListV6(dbPath, "wish", "心愿单", "star", withIconName = true)
 
-        executeMigration6To7(dbPath)
+        runMigration(dbPath, MIGRATION_6_7)
 
         DriverManager.getConnection("jdbc:sqlite:$dbPath").use { conn ->
             conn.createStatement().use { stmt ->
@@ -361,7 +339,7 @@ class AppDatabaseMigrationTest {
         createV6ShoppingLists(dbPath, withIconName = false)
         insertShoppingListV6(dbPath, "default", "默认清单", null, withIconName = false)
 
-        executeMigration6To7(dbPath)
+        runMigration(dbPath, MIGRATION_6_7)
 
         DriverManager.getConnection("jdbc:sqlite:$dbPath").use { conn ->
             conn.createStatement().use { stmt ->
@@ -419,83 +397,6 @@ class AppDatabaseMigrationTest {
     /**
      * 执行 MIGRATION_2_3
      */
-    private fun executeMigration2To3(dbPath: String) {
-        DriverManager.getConnection("jdbc:sqlite:$dbPath").use { conn ->
-            conn.createStatement().use { stmt ->
-                stmt.execute(
-                    """
-                    CREATE TABLE products_new (
-                        id TEXT PRIMARY KEY NOT NULL,
-                        title TEXT NOT NULL,
-                        categoryId TEXT NOT NULL,
-                        status TEXT NOT NULL,
-                        priority TEXT NOT NULL,
-                        purchaseStrategy TEXT,
-                        tags TEXT,
-                        currentPrice REAL,
-                        targetPrice REAL,
-                        platform TEXT,
-                        url TEXT,
-                        festivalId TEXT,
-                        reminderDate INTEGER,
-                        coolingStartAt INTEGER,
-                        coolingEndAt INTEGER,
-                        seriesName TEXT,
-                        budgetGroupId TEXT,
-                        note TEXT,
-                        createdAt INTEGER NOT NULL,
-                        updatedAt INTEGER NOT NULL,
-                        purchasedAt INTEGER,
-                        purchasedPrice REAL,
-                        abandonedReason TEXT
-                    )
-                    """.trimIndent()
-                )
-                stmt.execute(
-                    """
-                    INSERT INTO products_new (
-                        id, title, categoryId, status, priority, purchaseStrategy, tags,
-                        currentPrice, targetPrice, platform, url, festivalId, reminderDate,
-                        coolingStartAt, coolingEndAt, seriesName, budgetGroupId, note,
-                        createdAt, updatedAt, purchasedAt, purchasedPrice, abandonedReason
-                    )
-                    SELECT
-                        id,
-                        name,
-                        category,
-                        status,
-                        CASE WHEN priority >= 4 THEN 'must'
-                             WHEN priority >= 2 THEN 'optional'
-                             ELSE 'casual' END,
-                        NULL,
-                        tags,
-                        currentPrice,
-                        targetPrice,
-                        NULL,
-                        link,
-                        NULL,
-                        targetDate,
-                        coolingStart,
-                        CASE WHEN coolingStart IS NOT NULL AND coolingDays IS NOT NULL
-                             THEN coolingStart + coolingDays * 86400000
-                             ELSE NULL END,
-                        series,
-                        NULL,
-                        note,
-                        createdAt,
-                        updatedAt,
-                        purchasedAt,
-                        actualPrice,
-                        NULL
-                    FROM products
-                    """.trimIndent()
-                )
-                stmt.execute("DROP TABLE products")
-                stmt.execute("ALTER TABLE products_new RENAME TO products")
-            }
-        }
-    }
-
     /**
      * 向 version 2 的 products 表插入数据
      */
@@ -603,33 +504,244 @@ class AppDatabaseMigrationTest {
         }
     }
 
-    /**
-     * 执行 MIGRATION_6_7
-     */
-    private fun executeMigration6To7(dbPath: String) {
+    // ==================== 其余迁移的回归覆盖 ====================
+    // 参考 schema：v3/v4/v5/v6 的 products 表（列随版本递增），
+    // shopping_lists 与 product_list_cross_ref 的形态见各用例说明。
+
+    private val productsDdlV3 = """
+        CREATE TABLE products (
+            id TEXT PRIMARY KEY NOT NULL,
+            title TEXT NOT NULL,
+            categoryId TEXT NOT NULL,
+            status TEXT NOT NULL,
+            priority TEXT NOT NULL,
+            purchaseStrategy TEXT,
+            tags TEXT,
+            currentPrice REAL,
+            targetPrice REAL,
+            platform TEXT,
+            url TEXT,
+            festivalId TEXT,
+            reminderDate INTEGER,
+            coolingStartAt INTEGER,
+            coolingEndAt INTEGER,
+            seriesName TEXT,
+            budgetGroupId TEXT,
+            note TEXT,
+            createdAt INTEGER NOT NULL,
+            updatedAt INTEGER NOT NULL,
+            purchasedAt INTEGER,
+            purchasedPrice REAL,
+            abandonedReason TEXT
+        )
+    """.trimIndent()
+
+    private val insertProductV3Sql = """
+        INSERT INTO products (id, title, categoryId, status, priority, createdAt, updatedAt)
+        VALUES (?, ?, 'other', 'captured', 'optional', 1, 1)
+    """.trimIndent()
+
+    private fun execSql(dbPath: String, vararg statements: String) {
         DriverManager.getConnection("jdbc:sqlite:$dbPath").use { conn ->
-            conn.createStatement().use { stmt ->
-                stmt.execute(
-                    """
-                    CREATE TABLE shopping_lists_new (
-                        id TEXT PRIMARY KEY NOT NULL,
-                        name TEXT NOT NULL,
-                        colorHex TEXT NOT NULL,
-                        budgetCap REAL,
-                        sortRule TEXT NOT NULL,
-                        description TEXT
-                    )
-                    """.trimIndent()
-                )
-                stmt.execute(
-                    """
-                    INSERT INTO shopping_lists_new (id, name, colorHex, budgetCap, sortRule, description)
-                    SELECT id, name, colorHex, budgetCap, sortRule, description FROM shopping_lists
-                    """.trimIndent()
-                )
-                stmt.execute("DROP TABLE shopping_lists")
-                stmt.execute("ALTER TABLE shopping_lists_new RENAME TO shopping_lists")
+            conn.createStatement().use { st -> statements.forEach { st.execute(it) } }
+        }
+    }
+
+    private fun insertProductV3(dbPath: String, id: String, title: String) {
+        DriverManager.getConnection("jdbc:sqlite:$dbPath").use { conn ->
+            conn.prepareStatement(insertProductV3Sql).use { st ->
+                st.setString(1, id)
+                st.setString(2, title)
+                st.executeUpdate()
             }
         }
+    }
+
+    private fun columnNames(dbPath: String, table: String): List<String> {
+        val columns = mutableListOf<String>()
+        DriverManager.getConnection("jdbc:sqlite:$dbPath").use { conn ->
+            conn.createStatement().use { st ->
+                st.executeQuery("PRAGMA table_info($table)").use { rs ->
+                    while (rs.next()) { columns.add(rs.getString("name")) }
+                }
+            }
+        }
+        return columns
+    }
+
+    @Test
+    fun `MIGRATION_3_4 创建清单表与关联表并兜底默认清单`() {
+        val dbPath = tempFolder.root.absolutePath + "/test_migration_3_4.db"
+        execSql(dbPath, productsDdlV3)
+        insertProductV3(dbPath, "p1", "商品1")
+        insertProductV3(dbPath, "p2", "商品2")
+
+        runMigration(dbPath, MIGRATION_3_4)
+
+        // 清单表建好（含当时的 iconName 列），并有默认清单
+        assertEquals(
+            listOf("id", "name", "iconName", "colorHex", "budgetCap", "sortRule", "description"),
+            columnNames(dbPath, "shopping_lists"),
+        )
+        DriverManager.getConnection("jdbc:sqlite:$dbPath").use { conn ->
+            conn.createStatement().use { st ->
+                st.executeQuery("SELECT name FROM shopping_lists WHERE id = 'default'").use { rs ->
+                    assertTrue(rs.next())
+                    assertEquals("默认清单", rs.getString("name"))
+                }
+                // 已有商品全部关联到默认清单
+                st.executeQuery("SELECT COUNT(*) AS c FROM product_list_cross_ref WHERE listId = 'default'").use { rs ->
+                    rs.next()
+                    assertEquals(2, rs.getInt("c"))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `MIGRATION_4_5 为 products 添加 reason 列且保留既有数据`() {
+        val dbPath = tempFolder.root.absolutePath + "/test_migration_4_5.db"
+        execSql(dbPath, productsDdlV3)
+        insertProductV3(dbPath, "p1", "商品1")
+
+        runMigration(dbPath, MIGRATION_4_5)
+
+        assertTrue("reason" in columnNames(dbPath, "products"))
+        DriverManager.getConnection("jdbc:sqlite:$dbPath").use { conn ->
+            conn.createStatement().use { st ->
+                st.executeQuery("SELECT title, reason FROM products WHERE id = 'p1'").use { rs ->
+                    assertTrue(rs.next())
+                    assertEquals("商品1", rs.getString("title"))
+                    assertNull(rs.getString("reason"))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `MIGRATION_7_8 补外键并清理孤儿关联`() {
+        val dbPath = tempFolder.root.absolutePath + "/test_migration_7_8.db"
+        execSql(
+            dbPath,
+            productsDdlV3,
+            "ALTER TABLE products ADD COLUMN reason TEXT",
+            "ALTER TABLE products ADD COLUMN lastActionAt INTEGER",
+            """
+            CREATE TABLE shopping_lists (
+                id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, colorHex TEXT NOT NULL,
+                budgetCap REAL, sortRule TEXT NOT NULL, description TEXT
+            )
+            """.trimIndent(),
+            """
+            CREATE TABLE product_list_cross_ref (
+                productId TEXT NOT NULL, listId TEXT NOT NULL, PRIMARY KEY(productId, listId)
+            )
+            """.trimIndent(),
+            "CREATE INDEX index_product_list_cross_ref_listId ON product_list_cross_ref(listId)",
+            "CREATE INDEX index_product_list_cross_ref_productId ON product_list_cross_ref(productId)",
+            "INSERT INTO shopping_lists VALUES ('default','默认清单','0xFF0A84FF',NULL,'created_desc',NULL)",
+            "INSERT INTO products (id,title,categoryId,status,priority,createdAt,updatedAt) VALUES ('p1','商品1','other','captured','optional',1,1)",
+            "INSERT INTO product_list_cross_ref VALUES ('p1','default')",
+            // 孤儿：商品已不存在
+            "INSERT INTO product_list_cross_ref VALUES ('ghost','default')",
+            // 孤儿：清单已不存在
+            "INSERT INTO product_list_cross_ref VALUES ('p1','ghost-list')",
+        )
+
+        runMigration(dbPath, MIGRATION_7_8)
+
+        // 索引仍然存在（Room 会严格校验索引）
+        assertTrue("index_product_list_cross_ref_listId" in indexNames(dbPath, "product_list_cross_ref"))
+        assertTrue("index_product_list_cross_ref_productId" in indexNames(dbPath, "product_list_cross_ref"))
+
+        // 外键已补上
+        assertEquals(2, foreignKeyCount(dbPath, "product_list_cross_ref"))
+
+        DriverManager.getConnection("jdbc:sqlite:$dbPath").use { conn ->
+            conn.createStatement().use { st ->
+                // 只剩有效关联
+                st.executeQuery("SELECT productId, listId FROM product_list_cross_ref").use { rs ->
+                    assertTrue(rs.next())
+                    assertEquals("p1", rs.getString("productId"))
+                    assertEquals("default", rs.getString("listId"))
+                    assertFalse(rs.next())
+                }
+                // 级联删除生效（需要显式开启外键约束，Room 打开数据库时默认开启）
+                st.execute("PRAGMA foreign_keys=ON")
+                st.execute("DELETE FROM products WHERE id = 'p1'")
+                st.executeQuery("SELECT COUNT(*) AS c FROM product_list_cross_ref").use { rs ->
+                    rs.next()
+                    assertEquals(0, rs.getInt("c"))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `MIGRATION_8_9 补齐缺失的默认清单`() {
+        val dbPath = tempFolder.root.absolutePath + "/test_migration_8_9.db"
+        execSql(
+            dbPath,
+            productsDdlV3,
+            "ALTER TABLE products ADD COLUMN reason TEXT",
+            "ALTER TABLE products ADD COLUMN lastActionAt INTEGER",
+            """
+            CREATE TABLE shopping_lists (
+                id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, colorHex TEXT NOT NULL,
+                budgetCap REAL, sortRule TEXT NOT NULL, description TEXT
+            )
+            """.trimIndent(),
+            """
+            CREATE TABLE product_list_cross_ref (
+                productId TEXT NOT NULL, listId TEXT NOT NULL, PRIMARY KEY(productId, listId),
+                FOREIGN KEY(productId) REFERENCES products(id) ON DELETE CASCADE,
+                FOREIGN KEY(listId) REFERENCES shopping_lists(id) ON DELETE CASCADE
+            )
+            """.trimIndent(),
+            "CREATE INDEX index_product_list_cross_ref_listId ON product_list_cross_ref(listId)",
+            "CREATE INDEX index_product_list_cross_ref_productId ON product_list_cross_ref(productId)",
+            // 缺失 default 行的历史库
+            "INSERT INTO shopping_lists VALUES ('custom','自定义清单','0xFF34C759',NULL,'created_desc',NULL)",
+        )
+
+        runMigration(dbPath, MIGRATION_8_9)
+
+        DriverManager.getConnection("jdbc:sqlite:$dbPath").use { conn ->
+            conn.createStatement().use { st ->
+                st.executeQuery("SELECT COUNT(*) AS c FROM shopping_lists WHERE id = 'default'").use { rs ->
+                    rs.next()
+                    assertEquals(1, rs.getInt("c"))
+                }
+                // 用户已有清单不受影响
+                st.executeQuery("SELECT COUNT(*) AS c FROM shopping_lists").use { rs ->
+                    rs.next()
+                    assertEquals(2, rs.getInt("c"))
+                }
+            }
+        }
+    }
+
+    private fun indexNames(dbPath: String, table: String): List<String> {
+        val names = mutableListOf<String>()
+        DriverManager.getConnection("jdbc:sqlite:$dbPath").use { conn ->
+            conn.createStatement().use { st ->
+                st.executeQuery("PRAGMA index_list($table)").use { rs ->
+                    while (rs.next()) { names.add(rs.getString("name")) }
+                }
+            }
+        }
+        return names
+    }
+
+    private fun foreignKeyCount(dbPath: String, table: String): Int {
+        var count = 0
+        DriverManager.getConnection("jdbc:sqlite:$dbPath").use { conn ->
+            conn.createStatement().use { st ->
+                st.executeQuery("PRAGMA foreign_key_list($table)").use { rs ->
+                    while (rs.next()) { count++ }
+                }
+            }
+        }
+        return count
     }
 }

@@ -1,12 +1,11 @@
 package com.buylater.ui.detail
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,25 +23,22 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.core.design.EmptyState
+import com.buylater.core.design.Dimens
 import com.buylater.core.design.sharedProductIcon
 import com.buylater.core.design.InfoRow
 import com.buylater.core.design.SectionCard
 import com.buylater.core.design.StatusChip
 import com.buylater.core.design.animation.AnimationTokens
+import com.buylater.core.design.animation.pressableClickable
 import com.buylater.core.theme.*
 import com.buylater.core.util.*
-import com.buylater.domain.model.Priority
-import com.buylater.domain.model.Product
-import com.buylater.domain.model.ProductAction
-import com.buylater.domain.model.ProductActionItem
 import com.buylater.domain.model.ProductCategory
 import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.getAvailableActions
 import com.buylater.ui.detail.components.DetailActionBar
-import com.buylater.ui.detail.components.DetailListChip
-import com.buylater.ui.detail.components.DetailTagChip
-import com.buylater.ui.detail.components.DecisionSummaryLine
+import com.buylater.ui.detail.components.DetailChip
 import com.buylater.ui.detail.components.ProductDetailSkeleton
+import com.buylater.ui.add.AppTextField
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
@@ -55,16 +51,6 @@ fun ProductDetailScreen(
     LaunchedEffect(productId) { viewModel.loadProduct(productId) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
-    val scrollProgress by remember {
-        derivedStateOf {
-            (scrollState.value / 20f).coerceIn(0f, 1f)
-        }
-    }
-    val topBarElevation by animateDpAsState(
-        targetValue = if (scrollProgress > 0f) 4.dp else 0.dp,
-        animationSpec = AnimationTokens.tweenFast(),
-        label = "topBarElevation",
-    )
 
     // 决策动作的 Snackbar 反馈
     val snackbarHostState = remember { SnackbarHostState() }
@@ -77,25 +63,16 @@ fun ProductDetailScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // ===== 顶部栏 =====
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shadowElevation = topBarElevation,
-                color = AppWarmBg,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 8.dp),
-                ) {
+            // ===== 顶部栏（与其余二级页统一：TopAppBar + 44dp 返回按钮） =====
+            TopAppBar(
+                // 标题留空：正文首行已是商品名，避免重复
+                title = {},
+                navigationIcon = {
                     Box(
                         modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .size(44.dp)
+                            .size(Dimens.TopActionSize)
                             .clip(CircleShape)
-                            .clickable(onClick = onBack),
+                            .pressableClickable(onClick = onBack, haptic = false),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -105,18 +82,12 @@ fun ProductDetailScreen(
                             tint = AppFg,
                         )
                     }
-                    Text(
-                        "商品详情",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AppFg,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
+                },
+                actions = {
                     Box(
                         modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .widthIn(min = 44.dp)
-                            .height(44.dp),
+                            .widthIn(min = Dimens.TopActionSize)
+                            .height(Dimens.TopActionSize),
                         contentAlignment = Alignment.Center,
                     ) {
                         TextButton(
@@ -125,37 +96,53 @@ fun ProductDetailScreen(
                         ) {
                             Text(
                                 if (uiState.editMode) "完成" else "编辑",
-                                fontSize = 15.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
                                 color = AppAccentStrong,
                             )
                         }
                     }
-                }
-            }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = AppWarmBg,
+                    scrolledContainerColor = AppWarmBg,
+                ),
+            )
 
             // ===== 可滚动内容 =====
-            if (uiState.isLoading) {
-                ProductDetailSkeleton(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .weight(1f),
-                )
-            } else if (uiState.errorMessage != null) {
-                EmptyState(
-                    icon = "🔍",
-                    message = uiState.errorMessage!!,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .weight(1f),
-                )
-            } else if (product != null) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(scrollState)
-                        .background(AppWarmBg),
-                ) {
+            val contentKey = when {
+                uiState.isLoading -> 0
+                uiState.errorMessage != null -> 1
+                product != null -> 2
+                else -> 1
+            }
+            // 加载 / 错误 / 内容三态淡入淡出，替代瞬时硬切
+            AnimatedContent(
+                targetState = contentKey,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                transitionSpec = {
+                    fadeIn(AnimationTokens.fadeIn()) togetherWith fadeOut(AnimationTokens.tweenStandard())
+                },
+                label = "detailContent",
+            ) { key ->
+                if (key == 0) {
+                    ProductDetailSkeleton(modifier = Modifier.fillMaxSize())
+                } else if (key == 1) {
+                    EmptyState(
+                        icon = "🔍",
+                        message = uiState.errorMessage ?: "找不到该商品",
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else if (product != null) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .verticalScroll(scrollState)
+                                .background(AppWarmBg),
+                        ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -172,12 +159,12 @@ fun ProductDetailScreen(
                                 modifier = Modifier
                                     .sharedProductIcon(product.id)
                                     .size(52.dp)
-                                    .background(AppSubtleBg, RoundedCornerShape(16.dp)),
+                                    .background(AppSubtleBg, RoundedCornerShape(IconTileCorner)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = product.title.take(1),
-                                    fontSize = 22.sp,
+                                    style = MaterialTheme.typography.displaySmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = AppFgSecondary,
                                 )
@@ -185,10 +172,9 @@ fun ProductDetailScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     product.title,
-                                    fontSize = 19.sp,
+                                    style = MaterialTheme.typography.headlineMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = AppFg,
-                                    lineHeight = 25.sp,
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Row(
@@ -197,8 +183,8 @@ fun ProductDetailScreen(
                                 ) {
                                     StatusChip(status = product.status)
                                     Text(
-                                        "${Priority.fromId(product.priority.id).displayName} · ${ProductCategory.fromId(product.categoryId).displayName}",
-                                        fontSize = 13.sp,
+                                        "${product.priority.displayName} · ${ProductCategory.fromId(product.categoryId).displayName}",
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = AppFgMuted,
                                     )
                                 }
@@ -210,7 +196,8 @@ fun ProductDetailScreen(
                             if (product.reason.isNullOrBlank()) {
                                 Text(
                                     "还没有记录购买动机。想一想：是什么让你想拥有它？",
-                                    fontSize = 14.sp,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Normal,
                                     color = AppFgMuted,
                                     lineHeight = 20.sp,
                                     modifier = Modifier.fillMaxWidth(),
@@ -218,7 +205,7 @@ fun ProductDetailScreen(
                             } else {
                                 Text(
                                     product.reason,
-                                    fontSize = 15.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = AppFg,
                                     lineHeight = 22.sp,
                                     modifier = Modifier.fillMaxWidth(),
@@ -226,19 +213,33 @@ fun ProductDetailScreen(
                             }
                         }
 
-                        // ===== 价格与购买条件（含一句话决策总结） =====
-                        SectionCard(title = "什么时候该买？") {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                DecisionSummaryLine(product = product)
-                                Spacer(modifier = Modifier.height(8.dp))
-                                InfoRow(
-                                    label = "当前价格",
-                                    value = if (product.currentPrice != null) formatPrice(product.currentPrice) else "未设置",
-                                )
-                                InfoRow(
-                                    label = "目标价格",
-                                    value = if (product.targetPrice != null) formatPrice(product.targetPrice) else "未设置",
-                                )
+                        // ===== 价格与购买条件（空值字段不渲染对应行，全部为空则整卡不渲染） =====
+                        val festival = product.festivalId?.let { fid ->
+                            uiState.availableFestivals.find { it.id == fid }
+                        }
+                        val cooling = calculateCooling(product.coolingStartAt, product.coolingEndAt)
+                        val hasBuyCondition = product.currentPrice != null ||
+                            product.targetPrice != null ||
+                            festival != null ||
+                            product.reminderDate != null ||
+                            cooling != null ||
+                            !product.platform.isNullOrBlank() ||
+                            !product.url.isNullOrBlank()
+                        if (hasBuyCondition) {
+                            SectionCard(title = "什么时候该买？") {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                product.currentPrice?.let { current ->
+                                    InfoRow(
+                                        label = "当前价格",
+                                        value = formatPrice(current),
+                                    )
+                                }
+                                product.targetPrice?.let { target ->
+                                    InfoRow(
+                                        label = "目标价格",
+                                        value = formatPrice(target),
+                                    )
+                                }
                                 val priceGap = product.priceGap
                                 if (priceGap != null && priceGap > 0) {
                                     InfoRow(
@@ -253,30 +254,32 @@ fun ProductDetailScreen(
                                         valueColor = AppAccentStrong,
                                     )
                                 }
-                                val festivalName = product.festivalId?.let { fid ->
-                                    uiState.availableFestivals.find { it.id == fid }?.name
+                                festival?.let {
+                                    InfoRow(
+                                        label = "购物节",
+                                        value = "${it.name} · ${formatFestivalDate(it.date)}",
+                                        valueColor = AppAccentStrong,
+                                    )
                                 }
-                                InfoRow(
-                                    label = "购物节",
-                                    value = festivalName ?: "未设置",
-                                    valueColor = if (festivalName != null) AppAccentStrong else AppFgMuted,
-                                )
-                                InfoRow(
-                                    label = "提醒日期",
-                                    value = formatDate(product.reminderDate),
-                                )
-                                val cooling = calculateCooling(product.coolingStartAt, product.coolingEndAt)
+                                product.reminderDate?.let { reminder ->
+                                    InfoRow(
+                                        label = "提醒日期",
+                                        value = formatDate(reminder),
+                                    )
+                                }
                                 if (cooling != null) {
                                     InfoRow(
                                         label = "冷静期",
-                                        value = if (cooling.expired) "已结束" else "剩余 ${cooling.days} 天 ${cooling.hours} 小时",
+                                        value = if (cooling.expired) "已结束" else "剩余 ${cooling.days} 天",
                                         valueColor = if (cooling.expired) AppAccentStrong else AppFgSecondary,
                                     )
                                 }
-                                InfoRow(
-                                    label = "购买平台",
-                                    value = product.platform ?: "未设置",
-                                )
+                                product.platform?.let { platform ->
+                                    InfoRow(
+                                        label = "购买平台",
+                                        value = platform,
+                                    )
+                                }
                                 if (!product.url.isNullOrBlank()) {
                                     InfoRow(
                                         label = "商品链接",
@@ -286,54 +289,59 @@ fun ProductDetailScreen(
                                 }
                             }
                         }
+                        }
 
-                        // ===== 所属清单 =====
+                        // ===== 清单与备注（三部分任一非空才渲染对应部分，全空则整卡不渲染） =====
                         val listNames = remember(product.listIds, uiState.availableLists) {
                             product.listIds.mapNotNull { id ->
                                 uiState.availableLists.find { it.id == id }
                             }
                         }
-                        if (listNames.isNotEmpty()) {
-                            SectionCard(title = "所属清单") {
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    listNames.forEach { list ->
-                                        DetailListChip(list.name)
+                        val hasTags = product.tags.isNotEmpty()
+                        val hasNote = !product.note.isNullOrBlank()
+                        if (listNames.isNotEmpty() || hasTags || hasNote) {
+                            SectionCard(title = "清单与备注") {
+                                if (listNames.isNotEmpty()) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        listNames.forEach { list ->
+                                            DetailChip(list.name, AppFgSecondary)
+                                        }
                                     }
                                 }
-                            }
-                        }
-
-                        // ===== 标签与备注 =====
-                        if (product.tags.isNotEmpty()) {
-                            SectionCard(title = "标签") {
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    product.tags.forEach { tag ->
-                                        DetailTagChip(tag)
+                                if (hasTags) {
+                                    if (listNames.isNotEmpty()) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                    }
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        product.tags.forEach { tag ->
+                                            DetailChip(tag, AppFg)
+                                        }
                                     }
                                 }
-                            }
-                        }
-                        if (product.note != null) {
-                            SectionCard(title = "备注") {
-                                Text(
-                                    product.note,
-                                    fontSize = 14.sp,
-                                    color = AppFg,
-                                    lineHeight = 20.sp,
-                                )
+                                product.note?.let { note ->
+                                    if (listNames.isNotEmpty() || hasTags) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                    }
+                                    Text(
+                                        note,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Normal,
+                                        color = AppFg,
+                                        lineHeight = 20.sp,
+                                    )
+                                }
                             }
                         }
 
                         // ===== 记录信息 =====
                         SectionCard(title = "记录") {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                InfoRow("创建时间", formatDate(product.createdAt))
                                 InfoRow("最后修改", relativeTime(product.updatedAt))
                                 if (product.status == ProductStatus.BOUGHT && product.purchasedAt != null) {
                                     InfoRow("购买时间", formatDate(product.purchasedAt))
@@ -349,11 +357,13 @@ fun ProductDetailScreen(
                     }
                 }
 
-                // ===== 底部动态操作栏 =====
-                DetailActionBar(
-                    actions = actions,
-                    onAction = viewModel::executeAction,
-                )
+                        // ===== 底部动态操作栏 =====
+                        DetailActionBar(
+                            actions = actions,
+                            onAction = viewModel::executeAction,
+                        )
+                    }
+                }
             }
         }
 
@@ -366,7 +376,7 @@ fun ProductDetailScreen(
         )
     }
 
-    // 编辑购买条件表单（顶部"编辑"按钮与"编辑条件"操作共用入口）
+    // 编辑购买条件表单（顶部"编辑"按钮入口）
     if (uiState.editMode && product != null) {
         EditConditionsSheet(
             product = product,
@@ -383,13 +393,10 @@ fun ProductDetailScreen(
             onDismissRequest = viewModel::toggleAbandonDialog,
             title = { Text("放弃原因（可选）") },
             text = {
-                OutlinedTextField(
+                AppTextField(
                     value = reason,
                     onValueChange = { reason = it },
-                    placeholder = { Text("如：价格太贵、不急需等", fontSize = 14.sp) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    placeholder = "如：价格太贵、不急需等",
                 )
             },
             confirmButton = {
@@ -400,11 +407,7 @@ fun ProductDetailScreen(
                     Text("确认放弃", color = AppAccentStrong)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = viewModel::toggleAbandonDialog) {
-                    Text("取消")
-                }
-            },
+            dismissButton = { CancelTextButton(onClick = viewModel::toggleAbandonDialog) },
         )
     }
 
@@ -419,27 +422,21 @@ fun ProductDetailScreen(
                 Column {
                     Text(
                         "请输入实际成交价（可选，默认为当前价格）",
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = AppFgMuted,
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
+                    AppTextField(
                         value = actualPriceText,
                         onValueChange = { input ->
                             val validated = input.takeIf { it.isBlank() } ?: input.toDoubleOrNull()?.toString()
                             priceError = if (validated == null && input.isNotBlank()) "请输入有效数字" else null
                             actualPriceText = input
                         },
-                        placeholder = { Text("例如：199.00", fontSize = 14.sp) },
+                        placeholder = "例如：199.00",
                         isError = priceError != null,
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        errorText = priceError,
                     )
-                    if (priceError != null) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(priceError!!, fontSize = 12.sp, color = AppAccentStrong)
-                    }
                 }
             },
             confirmButton = {
@@ -455,11 +452,7 @@ fun ProductDetailScreen(
                     Text("确认购买", color = AppAccentStrong)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = viewModel::toggleBuyDialog) {
-                    Text("取消")
-                }
-            },
+            dismissButton = { CancelTextButton(onClick = viewModel::toggleBuyDialog) },
         )
     }
 
@@ -477,13 +470,15 @@ fun ProductDetailScreen(
                     Text("删除", color = AppAccentStrong)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = viewModel::toggleDeleteConfirm) {
-                    Text("取消")
-                }
-            },
+            dismissButton = { CancelTextButton(onClick = viewModel::toggleDeleteConfirm) },
         )
     }
 }
 
-// ===== 底部动态操作栏 =====
+/** 三个确认弹窗共用的"取消"按钮 */
+@Composable
+private fun CancelTextButton(onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Text("取消")
+    }
+}

@@ -58,22 +58,20 @@ class ProductMapperTest {
         assertEquals(Instant.ofEpochMilli(1700000000000), domain.coolingStartAt)
         assertEquals(Instant.ofEpochMilli(1700100000000), domain.coolingEndAt)
         assertEquals("系列A", domain.seriesName)
-        assertEquals("group1", domain.budgetGroupId)
         assertEquals("备注", domain.note)
         assertEquals(Instant.ofEpochMilli(1699900000000), domain.createdAt)
         assertEquals(Instant.ofEpochMilli(1699950000000), domain.updatedAt)
         assertEquals(Instant.ofEpochMilli(1700200000000), domain.purchasedAt)
         assertEquals(89.0, domain.purchasedPrice ?: 0.0, 0.001)
         assertNull(domain.abandonedReason)
-        assertEquals(Instant.ofEpochMilli(1700300000000), domain.lastActionAt)
     }
 
     @Test
-    fun `toDomain 当 lastActionAt 为 null 时映射为 null`() {
+    fun `toDomain 不受实体 lastActionAt 列影响`() {
         val entity = baseEntity.copy(lastActionAt = null)
         val domain = entity.toDomain()
 
-        assertNull(domain.lastActionAt)
+        assertEquals("test-001", domain.id)
     }
 
     @Test
@@ -87,7 +85,8 @@ class ProductMapperTest {
         assertEquals(baseEntity.categoryId, entity.categoryId)
         assertEquals(baseEntity.status, entity.status)
         assertEquals(baseEntity.priority, entity.priority)
-        assertEquals(baseEntity.purchaseStrategy, entity.purchaseStrategy)
+        // purchaseStrategy 列保留（schema 兼容），但领域层已移除该派生字段，写出恒为 null
+        assertNull(entity.purchaseStrategy)
         assertEquals(baseEntity.tags, entity.tags)
         assertEquals(baseEntity.currentPrice ?: 0.0, entity.currentPrice ?: 0.0, 0.001)
         assertEquals(baseEntity.targetPrice ?: 0.0, entity.targetPrice ?: 0.0, 0.001)
@@ -98,31 +97,33 @@ class ProductMapperTest {
         assertEquals(baseEntity.coolingStartAt, entity.coolingStartAt)
         assertEquals(baseEntity.coolingEndAt, entity.coolingEndAt)
         assertEquals(baseEntity.seriesName, entity.seriesName)
-        assertEquals(baseEntity.budgetGroupId, entity.budgetGroupId)
+        // budgetGroupId 列保留（schema 兼容），领域层已移除，写出恒为 null
+        assertNull(entity.budgetGroupId)
         assertEquals(baseEntity.note, entity.note)
         assertEquals(baseEntity.createdAt, entity.createdAt)
         assertEquals(baseEntity.updatedAt, entity.updatedAt)
         assertEquals(baseEntity.purchasedAt, entity.purchasedAt)
         assertEquals(baseEntity.purchasedPrice ?: 0.0, entity.purchasedPrice ?: 0.0, 0.001)
         assertEquals(baseEntity.abandonedReason, entity.abandonedReason)
-        assertEquals(baseEntity.lastActionAt, entity.lastActionAt)
+        // lastActionAt 列保留（schema/备份兼容），领域层不再读，toEntity 写出恒定值 createdAt
+        assertEquals(baseEntity.createdAt, entity.lastActionAt)
     }
 
     @Test
-    fun `toEntity 当 lastActionAt 为 null 时映射为 null`() {
+    fun `toEntity 写恒定值 createdAt 与实体 lastActionAt 无关`() {
         val domain = baseEntity.copy(lastActionAt = null).toDomain()
         val entity = domain.toEntity()
 
-        assertNull(entity.lastActionAt)
+        assertEquals(baseEntity.createdAt, entity.lastActionAt)
     }
 
     @Test
-    fun `双向映射 lastActionAt 一致`() {
+    fun `双向映射 lastActionAt 回落为 createdAt`() {
         val original = baseEntity.copy(lastActionAt = 1700300000000)
         val domain = original.toDomain()
         val backToEntity = domain.toEntity()
 
-        assertEquals(original.lastActionAt, backToEntity.lastActionAt)
+        assertEquals(original.createdAt, backToEntity.lastActionAt)
     }
 
     @Test

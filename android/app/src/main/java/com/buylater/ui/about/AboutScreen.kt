@@ -1,11 +1,9 @@
 package com.buylater.ui.about
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -17,38 +15,33 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
 import com.buylater.BuildConfig
+import com.buylater.core.design.animation.pressableClickable
+import com.buylater.core.theme.*
 
-/** 反馈邮箱（占位地址，正式发布前替换为真实邮箱） */
-private const val FEEDBACK_EMAIL = "feedback@buylater.app"
-
-/** 主要开源依赖及其许可 */
+/** 主要开源依赖（均以 Apache License 2.0 发布） */
 private val OPEN_SOURCE_LIBS = listOf(
-    "Jetpack Compose" to "Apache License 2.0",
-    "Kotlin Coroutines" to "Apache License 2.0",
-    "Room" to "Apache License 2.0",
-    "Dagger Hilt" to "Apache License 2.0",
-    "Navigation" to "Apache License 2.0",
-    "WorkManager" to "Apache License 2.0",
-    "Coil" to "Apache License 2.0",
+    "Jetpack Compose",
+    "Kotlin Coroutines",
+    "Room",
+    "Dagger Hilt",
+    "Navigation",
+    "WorkManager",
+    "Coil",
 )
 
 /**
- * 关于页：应用信息、简介、反馈与开源许可入口。
+ * 关于页：应用信息、简介与开源许可入口。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutScreen(
     onBack: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val colorScheme = MaterialTheme.colorScheme
     var showLicensesDialog by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -57,23 +50,30 @@ fun AboutScreen(
                 title = {
                     Text(
                         "关于",
-                        fontSize = 17.sp,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onBackground,
+                        color = AppFg,
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .pressableClickable(onClick = onBack, haptic = false),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "返回",
-                            tint = colorScheme.onBackground,
+                            modifier = Modifier.size(22.dp),
+                            tint = AppFg,
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colorScheme.background,
-                    scrolledContainerColor = colorScheme.background,
+                    containerColor = AppWarmBg,
+                    scrolledContainerColor = AppWarmBg,
                 ),
             )
         },
@@ -81,69 +81,61 @@ fun AboutScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colorScheme.background)
+                .background(AppWarmBg)
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp, vertical = 40.dp),
+                .padding(horizontal = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                text = "BuyLater",
-                fontSize = 32.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = "v${BuildConfig.VERSION_NAME}",
-                fontSize = 14.sp,
-                color = colorScheme.onSurfaceVariant,
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 40.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(
+                    text = "BuyLater",
+                    style = MaterialTheme.typography.displayLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppFg,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = "v${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Normal,
+                    color = AppFgSecondary,
+                )
 
-            Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-            Text(
-                text = "BuyLater 是你的「反购物车」。",
-                fontSize = 16.sp,
-                color = colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-                lineHeight = 24.sp,
-            )
-            Text(
-                text = "记录那些「想买但暂时不买」的东西，在购物节、降价或提醒到来时，再冷静地决定要不要买。",
-                fontSize = 14.sp,
-                color = colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                lineHeight = 22.sp,
-            )
+                Text(
+                    text = "BuyLater 是你的「反购物车」。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppFg,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = "记录那些「想买但暂时不买」的东西，在购物节、降价或提醒到来时，再冷静地决定要不要买。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AppFgSecondary,
+                    textAlign = TextAlign.Center,
+                )
 
-            Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
-            AboutLinkRow(
-                label = "反馈与建议",
-                onClick = {
-                    val intent = Intent(Intent.ACTION_SENDTO).apply {
-                        data = "mailto:".toUri()
-                        putExtra(Intent.EXTRA_EMAIL, arrayOf(FEEDBACK_EMAIL))
-                        putExtra(Intent.EXTRA_SUBJECT, "BuyLater 用户反馈（v${BuildConfig.VERSION_NAME}）")
-                    }
-                    try {
-                        context.startActivity(intent)
-                    } catch (e: ActivityNotFoundException) {
-                        Toast.makeText(context, "未找到可用的邮件应用", Toast.LENGTH_SHORT).show()
-                    }
-                },
-            )
-            AboutLinkRow(label = "开源许可", onClick = { showLicensesDialog = true })
-
-            Spacer(modifier = Modifier.weight(1f))
+                AboutLinkRow(label = "开源许可", onClick = { showLicensesDialog = true })
+            }
 
             Text(
                 text = "Made with ❤️ for mindful shopping",
-                fontSize = 12.sp,
-                color = colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Normal,
+                color = AppFgMuted,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 40.dp),
             )
         }
     }
@@ -154,16 +146,15 @@ fun AboutScreen(
             title = { Text("开源许可") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OPEN_SOURCE_LIBS.forEach { (name, license) ->
-                        Column {
-                            Text(name, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text(
-                                license,
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                    OPEN_SOURCE_LIBS.forEach { name ->
+                        Text(name, style = MaterialTheme.typography.titleSmall)
                     }
+                    Text(
+                        "以上均以 Apache License 2.0 发布",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Normal,
+                        color = AppFgSecondary,
+                    )
                 }
             },
             confirmButton = {
@@ -187,9 +178,9 @@ private fun AboutLinkRow(
     ) {
         Text(
             label,
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.tertiary,
+            color = AppAccent,
         )
     }
 }

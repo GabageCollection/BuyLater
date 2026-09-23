@@ -6,6 +6,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import com.buylater.core.design.animation.AnimationTokens
 
 /**
  * 共享元素过渡的基础设施（列表 → 详情）。
@@ -27,8 +28,11 @@ fun Modifier.sharedProductIcon(productId: String): Modifier {
     return if (sharedScope != null && animScope != null) {
         with(sharedScope) {
             this@sharedProductIcon.sharedElement(
-                state = rememberSharedContentState(key = "product-icon-$productId"),
+                sharedContentState = rememberSharedContentState(key = "product-icon-$productId"),
                 animatedVisibilityScope = animScope,
+                // 默认 bounds spring 不经过 AnimationTokens，系统"移除动画"时仍会弹动；
+                // 换用令牌弹簧，motionScale=0 时降级为瞬时完成
+                boundsTransform = { _, _ -> AnimationTokens.springSettle() },
             )
         }
     } else {

@@ -2,30 +2,15 @@
 
 package com.buylater.ui.add
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -41,23 +26,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.core.design.animation.AnimationTokens
+import com.buylater.core.design.animation.pressableClickable
 import com.buylater.core.theme.*
-import com.buylater.domain.model.Priority
-import com.buylater.domain.model.ProductCategory
-import com.buylater.domain.model.ShoppingFestival
-import com.buylater.domain.model.ShoppingList
-import com.buylater.ui.wishlist.parseColorHex
 
-internal val SheetTopCorner = SheetCorner
-internal val InputCorner = PillCorner
-internal val ButtonCorner = 20.dp
 internal val StepDotActive: Color
     @Composable @ReadOnlyComposable get() = AppFg
 internal val StepDotInactive: Color
@@ -83,13 +56,14 @@ internal fun StepHeader(
                 contentDescription = "返回上一步",
                 tint = AppFgSecondary,
                 modifier = Modifier
-                    .size(24.dp)
-                    .clip(RoundedCornerShape(50))
-                    .clickable(onClick = onBack)
+                    // padding 在点击之后、size 之内：图标仍画 24dp，触控区放大到 32dp
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .pressableClickable(onClick = onBack, haptic = false)
                     .padding(4.dp),
             )
         } else {
-            Spacer(modifier = Modifier.width(24.dp))
+            Spacer(modifier = Modifier.width(32.dp))
         }
 
         Spacer(modifier = Modifier.weight(1f))
@@ -108,19 +82,35 @@ internal fun StepHeader(
                 Box(
                     modifier = Modifier
                         .size(if (isCurrent) 8.dp else 7.dp)
-                        .clip(RoundedCornerShape(50))
+                        .clip(CircleShape)
                         .background(dotColor)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            enabled = true,
-                        ) { onStepClick(step) },
+                        // 只允许点已走过的步骤回退；跳到未来步骤会被 ViewModel 拒绝，
+                        // 这里同步禁用，避免"点了没反应"的错觉
+                        .pressableClickable(
+                            onClick = { onStepClick(step) },
+                            haptic = false,
+                            enabled = isCurrent || isPast,
+                        ),
                 )
             }
         }
 
         Spacer(modifier = Modifier.weight(1f))
-        Spacer(modifier = Modifier.width(24.dp))
+        Spacer(modifier = Modifier.width(32.dp))
+    }
+}
+
+/** 表单字段块：统一样式的标签 + 8dp 间距 + 内容 */
+@Composable
+internal fun FieldBlock(label: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = AppFg,
+        )
+        content()
     }
 }
 
@@ -144,7 +134,7 @@ internal fun StepTitle(title: String, subtitle: String? = null) {
 }
 
 @Composable
-internal fun ClaudeTextField(
+internal fun AppTextField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
@@ -163,9 +153,9 @@ internal fun ClaudeTextField(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 64.dp)
-                .clip(RoundedCornerShape(InputCorner))
+                .clip(RoundedCornerShape(PillCorner))
                 .background(AppCardBg)
-                .border(1.dp, if (isError) AppAccentStrong else AppBorder, RoundedCornerShape(InputCorner))
+                .border(1.dp, if (isError) AppAccentStrong else AppBorder, RoundedCornerShape(PillCorner))
                 .padding(horizontal = 20.dp, vertical = 4.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -175,7 +165,8 @@ internal fun ClaudeTextField(
                 placeholder = {
                     Text(
                         placeholder,
-                        fontSize = 16.sp,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Normal,
                         color = AppFgMuted,
                     )
                 },
@@ -194,10 +185,9 @@ internal fun ClaudeTextField(
                     disabledIndicatorColor = Color.Transparent,
                     errorIndicatorColor = Color.Transparent,
                 ),
-                textStyle = LocalTextStyle.current.copy(
-                    fontSize = 16.sp,
+                textStyle = LocalTextStyle.current.merge(MaterialTheme.typography.titleMedium).copy(
                     color = AppFg,
-                    lineHeight = 24.sp,
+                    fontWeight = FontWeight.Normal,
                 ),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -206,7 +196,8 @@ internal fun ClaudeTextField(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = errorText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Normal,
                 color = AppAccentStrong,
                 modifier = Modifier.padding(start = 4.dp),
             )
@@ -221,75 +212,58 @@ internal fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) AnimationTokens.PressScale else 1f,
-        animationSpec = AnimationTokens.tweenFast(),
-        label = "primaryButtonScale",
-    )
-
-    val hasInput = enabled
-    val containerColor = if (hasInput) AppFg else AppDisabledBg
-    val contentColor = if (hasInput) AppCardBg else AppFgMuted
+    val containerColor = if (enabled) AppFg else AppDisabledBg
+    val contentColor = if (enabled) AppCardBg else AppFgMuted
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(ButtonCorner))
+            .clip(RoundedCornerShape(CardCorner))
             .background(containerColor)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                onClick = onClick,
-            ),
+            .pressableClickable(onClick = onClick, enabled = enabled),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.titleMedium,
+            color = contentColor,
+        )
+    }
+}
+
+/**
+ * 次要操作按钮（"直接完成"/"跳过"）：描边样式，但按压反馈与 [PrimaryButton] 一致。
+ * 用 M3 OutlinedButton 只有 ripple、没有按压缩放，与同屏主按钮观感不统一。
+ */
+@Composable
+internal fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val contentColor = if (enabled) AppFgSecondary else AppFgMuted
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(CardCorner))
+            .border(1.dp, AppBorder, RoundedCornerShape(CardCorner))
+            // 次要操作不触发触觉反馈，把"确认感"留给主按钮
+            .pressableClickable(onClick = onClick, enabled = enabled, haptic = false),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             color = contentColor,
         )
     }
 }
 
-
-@Composable
-internal fun SelectablePill(
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) AnimationTokens.PressScale else 1f,
-        animationSpec = AnimationTokens.tweenFast(),
-        label = "pillScale",
-    )
-
-    Row(
-        modifier = modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) AppFg else AppCardBg)
-            .border(1.dp, if (selected) AppFg else AppBorder, RoundedCornerShape(16.dp))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-        content = content,
-    )
-}
 
 /** 保存成功反馈：勾号弹性放大 + 引导文案，短暂展示后由调用方关闭 Sheet。 */
 @Composable
@@ -298,10 +272,7 @@ internal fun SaveSuccessContent(modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) { visible = true }
     val scale by animateFloatAsState(
         targetValue = if (visible) 1f else 0.4f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        animationSpec = AnimationTokens.springPop(),
         label = "successScale",
     )
     Column(
@@ -314,7 +285,7 @@ internal fun SaveSuccessContent(modifier: Modifier = Modifier) {
                 .size(64.dp)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
                 .clip(CircleShape)
-                .background(AppAccent.copy(alpha = 0.12f)),
+                .background(AppAccent.copy(alpha = 0.10f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -325,8 +296,8 @@ internal fun SaveSuccessContent(modifier: Modifier = Modifier) {
             )
         }
         Spacer(modifier = Modifier.height(16.dp))
-        Text("已记录，先别急", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = AppFg)
+        Text("已记录，先别急", style = MaterialTheme.typography.headlineMedium, color = AppFg)
         Spacer(modifier = Modifier.height(4.dp))
-        Text("到合适的时候再回来决定", fontSize = 13.sp, color = AppFgMuted)
+        Text("到合适的时候再回来决定", style = MaterialTheme.typography.bodySmall, color = AppFgMuted)
     }
 }

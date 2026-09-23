@@ -5,30 +5,27 @@ import java.time.Instant
 data class Product(
     val id: String,
     val title: String,
-    val reason: String?,                    // 新增：为什么想买
-    val categoryId: String,
-    val status: ProductStatus,
-    val priority: Priority,
-    val purchaseStrategy: List<PurchaseStrategy>,
-    val tags: List<String>,
-    val currentPrice: Double?,
-    val targetPrice: Double?,
-    val platform: String?,
-    val url: String?,
-    val festivalId: String?,
-    val reminderDate: Instant?,
-    val coolingStartAt: Instant?,
-    val coolingEndAt: Instant?,
-    val seriesName: String?,
-    val budgetGroupId: String?,
-    val listIds: List<String>,
-    val note: String?,
     val createdAt: Instant,
     val updatedAt: Instant,
-    val purchasedAt: Instant?,
-    val purchasedPrice: Double?,
-    val abandonedReason: String?,
-    val lastActionAt: Instant? = null,
+    val reason: String? = null,                    // 为什么想买
+    val categoryId: String = ProductCategory.OTHER.id,
+    val status: ProductStatus = ProductStatus.CAPTURED,
+    val priority: Priority = Priority.OPTIONAL,
+    val tags: List<String> = emptyList(),
+    val currentPrice: Double? = null,
+    val targetPrice: Double? = null,
+    val platform: String? = null,
+    val url: String? = null,
+    val festivalId: String? = null,
+    val reminderDate: Instant? = null,
+    val coolingStartAt: Instant? = null,
+    val coolingEndAt: Instant? = null,
+    val seriesName: String? = null,
+    val listIds: List<String> = emptyList(),
+    val note: String? = null,
+    val purchasedAt: Instant? = null,
+    val purchasedPrice: Double? = null,
+    val abandonedReason: String? = null,
 ) {
     /** 是否已达到目标价 */
     val isPriceReached: Boolean
@@ -38,11 +35,5 @@ data class Product(
     val priceGap: Double?
         get() = if (currentPrice != null && targetPrice != null && currentPrice > targetPrice) {
             currentPrice - targetPrice
-        } else null
-
-    /** 降价目标百分比 */
-    val priceDropPercent: Int?
-        get() = if (currentPrice != null && targetPrice != null && currentPrice > targetPrice) {
-            ((currentPrice - targetPrice) / currentPrice * 100).toInt()
         } else null
 }

@@ -25,9 +25,25 @@ class ProductStatusTest {
     }
 
     @Test
-    fun `Deprecated 别名指向正确的新状态`() {
-        assertEquals(ProductStatus.CAPTURED, ProductStatus.WANT)
-        assertEquals(ProductStatus.REVIEW_DUE, ProductStatus.PENDING_DECISION)
-        assertEquals(ProductStatus.BOUGHT, ProductStatus.PURCHASED)
+    fun `fromIdOrNull 不认识的 id 返回 null`() {
+        assertEquals(null, ProductStatus.fromIdOrNull("unknown"))
+        assertEquals(ProductStatus.CAPTURED, ProductStatus.fromIdOrNull("want"))
+    }
+
+    @Test
+    fun `fromId 不认识的 id 回退 CAPTURED`() {
+        assertEquals(ProductStatus.CAPTURED, ProductStatus.fromId("unknown"))
+    }
+
+    @Test
+    fun `simpleDisplayName 三档映射正确`() {
+        assertEquals("记录中", ProductStatus.CAPTURED.simpleDisplayName)
+        assertEquals("等待中", ProductStatus.COOLING.simpleDisplayName)
+        assertEquals("等待中", ProductStatus.WAITING_PRICE.simpleDisplayName)
+        assertEquals("等待中", ProductStatus.WAITING_FESTIVAL.simpleDisplayName)
+        assertEquals("该做决定了", ProductStatus.REVIEW_DUE.simpleDisplayName)
+        assertEquals("该做决定了", ProductStatus.READY_TO_BUY.simpleDisplayName)
+        assertEquals("已购买", ProductStatus.BOUGHT.simpleDisplayName)
+        assertEquals("已放弃", ProductStatus.ABANDONED.simpleDisplayName)
     }
 }

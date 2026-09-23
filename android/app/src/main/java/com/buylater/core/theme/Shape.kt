@@ -25,5 +25,9 @@ val PillCorner = 22.dp
 /** 小型 pill/Tab 圆角 */
 val SmallPillCorner = 14.dp
 
-@Deprecated("使用 AppShapes", ReplaceWith("AppShapes"))
-val ClaudeShapes = AppShapes
+/** 图标底色块（商品行/购物节图标等）的圆角 */
+val IconTileCorner = 14.dp
+
+/** 底部导航 dock 圆角 */
+val DockCorner = 32.dp
+

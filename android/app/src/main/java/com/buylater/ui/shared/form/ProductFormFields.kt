@@ -1,0 +1,410 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+
+package com.buylater.ui.shared.form
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.buylater.core.design.SelectablePill
+import com.buylater.core.design.animation.AnimationTokens
+import com.buylater.core.design.animation.pressableClickable
+import com.buylater.core.design.parseColorHex
+import com.buylater.core.theme.AppFg
+import com.buylater.core.theme.AppFgMuted
+import com.buylater.core.theme.AppFgSecondary
+import com.buylater.core.theme.AppShapes
+import com.buylater.core.util.formatFestivalDate
+import com.buylater.core.util.localDateFromPickerMillis
+import com.buylater.domain.model.Priority
+import com.buylater.domain.model.ProductCategory
+import com.buylater.domain.model.ShoppingFestival
+import com.buylater.domain.model.ShoppingList
+import com.buylater.ui.add.AppTextField
+import com.buylater.ui.add.FieldBlock
+
+/** 价格双字段（当前价格 / 目标价格），输入校验由调用方负责（见 core/util 的 validatePriceInput） */
+@Composable
+fun PriceFieldsBlock(
+    currentPrice: String,
+    targetPrice: String,
+    currentPriceError: String?,
+    targetPriceError: String?,
+    onCurrentPriceChange: (String) -> Unit,
+    onTargetPriceChange: (String) -> Unit,
+) {
+    FieldBlock("价格") {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AppTextField(
+                value = currentPrice,
+                onValueChange = onCurrentPriceChange,
+                placeholder = "当前价格",
+                modifier = Modifier.weight(1f),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Next,
+                ),
+                isError = currentPriceError != null,
+                errorText = currentPriceError,
+            )
+            AppTextField(
+                value = targetPrice,
+                onValueChange = onTargetPriceChange,
+                placeholder = "目标价格",
+                modifier = Modifier.weight(1f),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Next,
+                ),
+                isError = targetPriceError != null,
+                errorText = targetPriceError,
+            )
+        }
+    }
+}
+
+/** 目标购物节 pill 组，标签为"名称 · M月d日" */
+@Composable
+fun FestivalPillsBlock(
+    selectedFestivalId: String?,
+    festivals: List<ShoppingFestival>,
+    onFestivalChange: (String?) -> Unit,
+) {
+    FieldBlock("目标购物节") {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            festivals.forEach { festival ->
+                val selected = selectedFestivalId == festival.id
+                SelectablePill(
+                    label = "${festival.name} · ${formatFestivalDate(festival.date)}",
+                    selected = selected,
+                    onClick = { onFestivalChange(if (selected) null else festival.id) },
+                    leadingDotColor = Color(festival.color),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 提醒日期字段：只读输入框 + 日期选择对话框（UTC 解读只此一份实现），
+ * 值为 ISO 日期字符串（yyyy-MM-dd）。
+ */
+@Composable
+fun ReminderDateField(
+    reminderDate: String,
+    onReminderDateChange: (String) -> Unit,
+    showClear: Boolean = false,
+    initialSelectedDateMillis: Long? = null,
+) {
+    var showDatePicker by remember { mutableStateOf(false) }
+    val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialSelectedDateMillis)
+
+    FieldBlock("提醒日期") {
+        AppTextField(
+            value = reminderDate,
+            onValueChange = {},
+            placeholder = "选择日期",
+            readOnly = true,
+            trailingIcon = {
+                Icon(
+                    imageVector = Icons.Default.CalendarMonth,
+                    contentDescription = "选择日期",
+                    tint = AppFgMuted,
+                    modifier = Modifier.pressableClickable(
+                        onClick = { showDatePicker = true },
+                        haptic = false,
+                    ),
+                )
+            },
+            modifier = Modifier.pressableClickable(
+                onClick = { showDatePicker = true },
+                haptic = false,
+            ),
+        )
+        if (showClear) {
+            AnimatedVisibility(
+                visible = reminderDate.isNotBlank(),
+                enter = fadeIn(AnimationTokens.fadeIn()),
+                exit = fadeOut(AnimationTokens.tweenStandard()),
+            ) {
+                Text(
+                    text = "清除日期",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AppFgSecondary,
+                    modifier = Modifier
+                        .clip(AppShapes.extraSmall)
+                        .pressableClickable(onClick = { onReminderDateChange("") }, haptic = false)
+                        .padding(vertical = 4.dp),
+                )
+            }
+        }
+    }
+
+    if (showDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            onReminderDateChange(localDateFromPickerMillis(millis).toString())
+                        }
+                        showDatePicker = false
+                    },
+                ) { Text("确定") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("取消") }
+            },
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+}
+
+/**
+ * 商品类型字段：枚举 pill 组 + 可选自定义类型输入。
+ *
+ * @param selectedCategoryId 当前选中的类型 id（枚举 id 或自定义 id）
+ * @param visibleCategories 展示的枚举范围（添加流程只展示前 8 个，编辑弹窗全量）
+ * @param extraCategoryPills 枚举之外的附加 pill（id 到显示名），如编辑已有商品的自定义类型
+ * @param allowCustomInput 是否提供"自定义类型"输入（添加流程开启，编辑弹窗关闭）
+ */
+@Composable
+fun CategoryFieldBlock(
+    selectedCategoryId: String,
+    onCategorySelect: (String) -> Unit,
+    visibleCategories: List<ProductCategory> = ProductCategory.entries.toList(),
+    extraCategoryPills: List<Pair<String, String>> = emptyList(),
+    customCategoryName: String = "",
+    onCustomCategoryChange: (String) -> Unit = {},
+    allowCustomInput: Boolean = false,
+) {
+    var showCustomInput by remember { mutableStateOf(false) }
+
+    FieldBlock("商品类型") {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            visibleCategories.forEach { category ->
+                val selected = selectedCategoryId == category.id
+                SelectablePill(
+                    label = category.displayName,
+                    selected = selected,
+                    onClick = { onCategorySelect(category.id) },
+                )
+            }
+            extraCategoryPills.forEach { (id, name) ->
+                SelectablePill(
+                    label = name,
+                    selected = selectedCategoryId == id,
+                    onClick = { onCategorySelect(id) },
+                )
+            }
+        }
+        if (allowCustomInput) {
+            if (!showCustomInput && customCategoryName.isBlank()) {
+                Text(
+                    "+ 自定义类型",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AppFgSecondary,
+                    modifier = Modifier
+                        .clip(AppShapes.extraSmall)
+                        .pressableClickable(onClick = { showCustomInput = true }, haptic = false)
+                        .padding(vertical = 4.dp),
+                )
+            }
+            AnimatedVisibility(
+                visible = showCustomInput || customCategoryName.isNotBlank(),
+                enter = expandVertically(AnimationTokens.tweenEmphasized()) + fadeIn(AnimationTokens.fadeIn()),
+                exit = shrinkVertically(AnimationTokens.tweenStandard()) + fadeOut(AnimationTokens.tweenStandard()),
+            ) {
+                AppTextField(
+                    value = customCategoryName,
+                    onValueChange = onCustomCategoryChange,
+                    placeholder = "自定义类型",
+                )
+            }
+        }
+    }
+}
+
+/** 优先级 pill 组（高优先级 / 想要 / 只是看看，等宽平铺） */
+@Composable
+fun PriorityFieldBlock(
+    priority: Priority,
+    onPriorityChange: (Priority) -> Unit,
+) {
+    FieldBlock("优先级") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Priority.entries.forEach { entry ->
+                val selected = priority == entry
+                SelectablePill(
+                    label = entry.displayName,
+                    selected = selected,
+                    onClick = { onPriorityChange(entry) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** 冷静期 pill 组（不设置 / 3 / 7 / 14 / 30 天） */
+@Composable
+fun CoolingPeriodFieldBlock(
+    coolingDays: Int?,
+    onCoolingDaysChange: (Int?) -> Unit,
+) {
+    FieldBlock("冷静期") {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val coolingOptions = listOf(null, 3, 7, 14, 30)
+            coolingOptions.forEach { days ->
+                val selected = coolingDays == days
+                val label = if (days == null) "不设置" else "${days}天"
+                SelectablePill(
+                    label = label,
+                    selected = selected,
+                    onClick = { onCoolingDaysChange(days) },
+                )
+            }
+        }
+    }
+}
+
+/** 加入清单 pill 组（带清单颜色圆点） */
+@Composable
+fun ListSelectionFieldBlock(
+    lists: List<ShoppingList>,
+    selectedListIds: List<String>,
+    onToggleList: (String) -> Unit,
+) {
+    FieldBlock("加入清单") {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            lists.forEach { list ->
+                val selected = list.id in selectedListIds
+                SelectablePill(
+                    label = list.name,
+                    selected = selected,
+                    onClick = { onToggleList(list.id) },
+                    leadingDotColor = parseColorHex(list.colorHex),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * "更多字段"内容（标签 / 系列名称 / 购买平台 / 商品链接 / 备注），
+ * 供添加流程的折叠区与编辑弹窗直接平铺复用；标签、系列名称仅添加流程展示。
+ */
+@Composable
+fun MoreFieldsBlocks(
+    tags: String,
+    onTagsChange: (String) -> Unit,
+    seriesName: String,
+    onSeriesNameChange: (String) -> Unit,
+    platform: String,
+    onPlatformChange: (String) -> Unit,
+    url: String,
+    onUrlChange: (String) -> Unit,
+    note: String,
+    onNoteChange: (String) -> Unit,
+    showTagsAndSeries: Boolean = true,
+) {
+    if (showTagsAndSeries) {
+        FieldBlock("标签") {
+            AppTextField(
+                value = tags,
+                onValueChange = onTagsChange,
+                placeholder = "用逗号分隔，如：游戏, Steam, 限定版",
+            )
+        }
+
+        Spacer(modifier = Modifier.height(22.dp))
+
+        FieldBlock("系列名称") {
+            AppTextField(
+                value = seriesName,
+                onValueChange = onSeriesNameChange,
+                placeholder = "如：塞尔达系列、Apple 生态",
+            )
+        }
+
+        Spacer(modifier = Modifier.height(22.dp))
+    }
+
+    FieldBlock("购买平台") {
+        AppTextField(
+            value = platform,
+            onValueChange = onPlatformChange,
+            placeholder = "如：淘宝、京东、Steam",
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        )
+    }
+
+    Spacer(modifier = Modifier.height(22.dp))
+
+    FieldBlock("商品链接") {
+        AppTextField(
+            value = url,
+            onValueChange = onUrlChange,
+            placeholder = "https://...",
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        )
+    }
+
+    Spacer(modifier = Modifier.height(22.dp))
+
+    FieldBlock("备注") {
+        AppTextField(
+            value = note,
+            onValueChange = onNoteChange,
+            placeholder = "其他想记录的信息...",
+            singleLine = false,
+            minLines = 3,
+        )
+    }
+}

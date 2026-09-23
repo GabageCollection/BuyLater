@@ -2,10 +2,6 @@ package com.buylater.data.di
 
 import android.content.Context
 import com.buylater.data.local.AppDatabase
-import com.buylater.data.local.FestivalDateStore
-import com.buylater.data.local.FilterPreferences
-import com.buylater.data.local.SettingsPreferences
-import com.buylater.data.local.dao.BudgetDao
 import com.buylater.data.local.dao.ProductDao
 import com.buylater.data.local.dao.ShoppingListDao
 import com.buylater.domain.repository.FestivalRepository
@@ -21,6 +17,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
+/**
+ * 数据层 DI。偏好/存储类（SettingsPreferences、FilterPreferences、FestivalDateStore、
+ * ReminderDeliveryStore）均为 @Singleton @Inject constructor，由 Hilt 直接构造，无需在此声明。
+ */
 @Module
 @InstallIn(SingletonComponent::class)
 object DataModule {
@@ -28,16 +28,12 @@ object DataModule {
     @Provides
     @Singleton
     fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase {
-        return AppDatabase.getInstance(context)
+        return AppDatabase.build(context)
     }
 
     @Provides
     @Singleton
     fun provideProductDao(db: AppDatabase): ProductDao = db.productDao()
-
-    @Provides
-    @Singleton
-    fun provideBudgetDao(db: AppDatabase): BudgetDao = db.budgetDao()
 
     @Provides
     @Singleton
@@ -54,22 +50,4 @@ object DataModule {
     @Provides
     @Singleton
     fun provideFestivalRepository(impl: FestivalRepositoryImpl): FestivalRepository = impl
-
-    @Provides
-    @Singleton
-    fun provideFestivalDateStore(@ApplicationContext context: Context): FestivalDateStore {
-        return FestivalDateStore(context)
-    }
-
-    @Provides
-    @Singleton
-    fun provideFilterPreferences(@ApplicationContext context: Context): FilterPreferences {
-        return FilterPreferences(context)
-    }
-
-    @Provides
-    @Singleton
-    fun provideSettingsPreferences(@ApplicationContext context: Context): SettingsPreferences {
-        return SettingsPreferences(context)
-    }
 }

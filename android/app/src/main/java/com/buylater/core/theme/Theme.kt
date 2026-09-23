@@ -13,6 +13,9 @@ private fun baseColorScheme(
     background: Color,
     surface: Color,
     surfaceVariant: Color,
+    surfaceContainerLow: Color,
+    surfaceContainerHigh: Color,
+    surfaceContainerHighest: Color,
     onBackground: Color,
     onSurface: Color,
     onSurfaceVariant: Color,
@@ -32,6 +35,9 @@ private fun baseColorScheme(
     background = background,
     surface = surface,
     surfaceVariant = surfaceVariant,
+    surfaceContainerLow = surfaceContainerLow,
+    surfaceContainerHigh = surfaceContainerHigh,
+    surfaceContainerHighest = surfaceContainerHighest,
     onBackground = onBackground,
     onSurface = onSurface,
     onSurfaceVariant = onSurfaceVariant,
@@ -52,11 +58,24 @@ private fun baseColorScheme(
     onErrorContainer = error,
 )
 
+// M3 surfaceContainer 家族：读它的是 M3 组件自身（AlertDialog、DatePicker 等容器），
+// 业务代码仍用 AppCardBg/AppSubtleBg 等令牌。不映射会回落到 M3 默认的中性灰紫，与陶土暖色系冲突。
+private val LightSurfaceContainerLow = Color(0xFFFFFDF8)
+private val LightSurfaceContainerHigh = Color(0xFFFBF6EE)
+private val LightSurfaceContainerHighest = Color(0xFFF6F0E5)
+
+private val DarkSurfaceContainerLow = Color(0xFF26231E)
+private val DarkSurfaceContainerHigh = Color(0xFF2E2A24)
+private val DarkSurfaceContainerHighest = Color(0xFF37322A)
+
 private val LightColorScheme = baseColorScheme(
     dark = false,
     background = LightAppColors.warmBg,
     surface = LightAppColors.cardBg,
     surfaceVariant = LightAppColors.subtleBg,
+    surfaceContainerLow = LightSurfaceContainerLow,
+    surfaceContainerHigh = LightSurfaceContainerHigh,
+    surfaceContainerHighest = LightSurfaceContainerHighest,
     onBackground = LightAppColors.fg,
     onSurface = LightAppColors.fg,
     onSurfaceVariant = LightAppColors.fgSecondary,
@@ -73,6 +92,9 @@ private val DarkColorScheme = baseColorScheme(
     background = DarkAppColors.warmBg,
     surface = DarkAppColors.cardBg,
     surfaceVariant = DarkAppColors.subtleBg,
+    surfaceContainerLow = DarkSurfaceContainerLow,
+    surfaceContainerHigh = DarkSurfaceContainerHigh,
+    surfaceContainerHighest = DarkSurfaceContainerHighest,
     onBackground = DarkAppColors.fg,
     onSurface = DarkAppColors.fg,
     onSurfaceVariant = DarkAppColors.fgSecondary,

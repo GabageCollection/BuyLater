@@ -1,5 +1,6 @@
 package com.buylater.domain.model
 
+import com.buylater.testing.product
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -22,33 +23,19 @@ class ProductStatusRulesTest {
         currentPrice: Double? = null,
         targetPrice: Double? = null,
     ): Product {
-        return Product(
+        return product(
             id = "test-id",
             title = "Test Product",
-            reason = null,
             categoryId = "game",
             status = status,
             priority = Priority.MUST_BUY,
-            purchaseStrategy = emptyList(),
-            tags = emptyList(),
             currentPrice = currentPrice,
             targetPrice = targetPrice,
-            platform = null,
-            url = null,
             festivalId = festivalId,
             reminderDate = reminderDate,
-            coolingStartAt = null,
             coolingEndAt = coolingEndAt,
-            seriesName = null,
-            budgetGroupId = null,
-            listIds = emptyList(),
-            note = null,
             createdAt = now,
             updatedAt = now,
-            purchasedAt = null,
-            purchasedPrice = null,
-            abandonedReason = null,
-            lastActionAt = null,
         )
     }
 

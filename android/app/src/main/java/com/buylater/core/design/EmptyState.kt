@@ -13,6 +13,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -37,23 +39,30 @@ fun EmptyState(
         modifier = modifier,
         enter = fadeIn(AnimationTokens.fadeIn()) + scaleIn(
             initialScale = 0.96f,
-            animationSpec = AnimationTokens.fadeIn(),
+            animationSpec = AnimationTokens.tweenEmphasized(),
         ),
-        exit = fadeOut(AnimationTokens.tweenStandard()),
+        exit = fadeOut(AnimationTokens.exit()),
     ) {
-        val infiniteTransition = rememberInfiniteTransition()
-        val offsetY by infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = -3f,
-            animationSpec = infiniteRepeatable(
-                animation = keyframes {
-                    durationMillis = 3200
-                    0f at 0
-                    -3f at 1600
-                    0f at 3200
-                },
-            ),
-        )
+        // 系统"移除动画"时不启动图标浮动无限循环
+        val floatOffset by if (AnimationTokens.isMotionEnabled) {
+            val infiniteTransition = rememberInfiniteTransition(label = "emptyIconFloat")
+            val floatDuration = (3200 * AnimationTokens.motionScale).toInt()
+            infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = -3f,
+                animationSpec = infiniteRepeatable(
+                    animation = keyframes {
+                        durationMillis = floatDuration
+                        0f at 0
+                        -3f at floatDuration / 2
+                        0f at floatDuration
+                    },
+                ),
+                label = "emptyIconFloatY",
+            )
+        } else {
+            remember { mutableStateOf(0f) }
+        }
 
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -65,7 +74,7 @@ fun EmptyState(
                 Text(
                     text = icon,
                     fontSize = 44.sp,
-                    modifier = Modifier.graphicsLayer { translationY = offsetY },
+                    modifier = Modifier.graphicsLayer { translationY = floatOffset },
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(

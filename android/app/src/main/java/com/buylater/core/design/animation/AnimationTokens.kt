@@ -1,5 +1,6 @@
 package com.buylater.core.design.animation
 
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -8,15 +9,24 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 
 object AnimationTokens {
     /**
      * 全局动效缩放：1f 正常，0f 关闭。
-     * 由 MainActivity 同步系统"移除动画"（ANIMATOR_DURATION_SCALE）设置；
+     * 由 MainActivity 同步系统动画设置（animator/transition/window 三个 scale 取最小值）；
      * 为 0 时所有 tween 时长归零，动画瞬时完成。
+     * 注意：无限循环动画（infiniteRepeatable）不会自动归零，需用 [isMotionEnabled] 显式降级。
      */
     @Volatile
     var motionScale: Float = 1f
+
+    /** 系统"移除动画"（motionScale=0）时为 false；无限循环动画应据此降级为静态呈现 */
+    val isMotionEnabled: Boolean get() = motionScale != 0f
 
     private fun duration(ms: Int): Int = (ms * motionScale).toInt()
 
@@ -29,14 +39,8 @@ object AnimationTokens {
     /** 页面/卡片展开等稍慢的过渡，单位：毫秒 */
     const val DurationSlow = 220
 
-    /** Sheet 弹窗展开，单位：毫秒 */
-    const val DurationSheet = 220
-
     /** 页面级导航过渡，单位：毫秒（整屏位移需要比元素淡入更从容） */
     const val DurationScreen = 300
-
-    /** 错列出现每项延迟，单位：毫秒 */
-    const val StaggerDelay = 40
 
     /** 柔和 ease-out：元素淡入、卡片展开 */
     val EaseOutSoft: Easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
@@ -44,15 +48,8 @@ object AnimationTokens {
     /** 更克制的 ease-out：页面切换 */
     val EaseOut: Easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
-    /** 加速 ease-in：元素离场（起步慢、加速离开，避免"匀速滑出"的机械感） */
-    val EaseIn: Easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
-
     /** Material 标准 easing */
     val EasingStandard: Easing = FastOutSlowInEasing
-
-    /** 兼容旧名的强调 easing */
-    @Deprecated("使用 EaseOutSoft", ReplaceWith("EaseOutSoft"))
-    val EasingEmphasized: Easing = EaseOutSoft
 
     /** 按下时的缩放比例 */
     const val PressScale = 0.98f
@@ -75,9 +72,12 @@ object AnimationTokens {
     fun <T> enter(durationMillis: Int = DurationSlow): TweenSpec<T> =
         tween(duration(durationMillis), easing = EaseOut)
 
-    /** 离场动画：加速滑出，与 [enter] 的减速入场配对使用 */
+    /**
+     * 离场动画：加速滑出（起步慢、加速离开，避免"匀速滑出"的机械感），
+     * 与 [enter] 的减速入场配对使用
+     */
     fun <T> exit(durationMillis: Int = DurationNormal): TweenSpec<T> =
-        tween(duration(durationMillis), easing = EaseIn)
+        tween(duration(durationMillis), easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f))
 
     /**
      * 弹性"浮出"入场：轻微过冲（overshoot）后回稳，
@@ -95,4 +95,13 @@ object AnimationTokens {
         stiffness: Float = Spring.StiffnessMediumLow,
     ): FiniteAnimationSpec<T> =
         if (motionScale == 0f) tween(0) else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = stiffness)
+
+    /**
+     * 数值变化时的滚动切换：新值向上滑入 + 淡入，旧值向上滑出 + 淡出。
+     * 供 SectionCard 等数值展示组件共用，避免各处 transitionSpec 各写一份而随时间漂移。
+     */
+    fun statValueTransition(): ContentTransform =
+        (slideInVertically(animationSpec = enter()) { it / 2 } + fadeIn(fadeIn())).togetherWith(
+            slideOutVertically(animationSpec = exit()) { -it / 2 } + fadeOut(tweenStandard()),
+        )
 }

@@ -3,7 +3,6 @@ package com.buylater.domain.usecase
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductAction
 import com.buylater.domain.model.ProductStatus
-import com.buylater.domain.model.PurchaseStrategy
 import java.time.Instant
 import javax.inject.Inject
 
@@ -27,14 +26,12 @@ class ExecuteProductActionUseCase @Inject constructor() {
             purchasedPrice = actualPrice ?: product.currentPrice,
             purchasedAt = now,
             updatedAt = now,
-            lastActionAt = now,
         )
 
         ProductAction.Abandon -> product.copy(
             status = ProductStatus.ABANDONED,
             abandonedReason = abandonReason,
             updatedAt = now,
-            lastActionAt = now,
         )
 
         ProductAction.CoolAgain -> product.copy(
@@ -42,26 +39,16 @@ class ExecuteProductActionUseCase @Inject constructor() {
             coolingStartAt = now,
             coolingEndAt = now.plusSeconds(coolingDays * 24L * 60L * 60L),
             updatedAt = now,
-            lastActionAt = now,
         )
 
         ProductAction.WaitForPrice -> product.copy(
             status = ProductStatus.WAITING_PRICE,
             updatedAt = now,
-            lastActionAt = now,
         )
 
         ProductAction.WaitForFestival -> product.copy(
             status = ProductStatus.WAITING_FESTIVAL,
             updatedAt = now,
-            lastActionAt = now,
-        )
-
-        ProductAction.ContinueWaiting -> product.copy(
-            // “继续等待”不应悄悄删除用户已经设置的目标价、购物节或提醒日期。
-            // 清除条件可在“编辑条件”中由用户显式完成。
-            updatedAt = now,
-            lastActionAt = now,
         )
 
         ProductAction.SkipCooling -> product.copy(
@@ -69,7 +56,6 @@ class ExecuteProductActionUseCase @Inject constructor() {
             coolingStartAt = null,
             coolingEndAt = null,
             updatedAt = now,
-            lastActionAt = now,
         )
 
         ProductAction.ReCapture -> product.copy(
@@ -83,7 +69,6 @@ class ExecuteProductActionUseCase @Inject constructor() {
             coolingStartAt = null,
             coolingEndAt = null,
             updatedAt = now,
-            lastActionAt = now,
         )
 
         // 编辑条件 / 删除商品不改变状态

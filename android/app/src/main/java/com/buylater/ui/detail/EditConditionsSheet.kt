@@ -3,57 +3,42 @@
 package com.buylater.ui.detail
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.buylater.core.theme.AppAccentStrong
-import com.buylater.core.theme.AppBorder
-import com.buylater.core.theme.AppBorderSubtle
+import com.buylater.core.design.AppBottomSheet
 import com.buylater.core.theme.AppCardBg
-import com.buylater.core.theme.AppFg
-import com.buylater.core.theme.AppFgMuted
-import com.buylater.core.theme.AppFgSecondary
-import com.buylater.core.theme.PillCorner
-import com.buylater.core.theme.SheetCorner
+import com.buylater.core.util.parseReminderDate
+import com.buylater.core.util.validatePriceInput
+import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
+import com.buylater.domain.model.toLocalDate
 import com.buylater.domain.model.ShoppingFestival
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeParseException
-
-
-import com.buylater.ui.detail.components.EditField
-import com.buylater.ui.detail.components.EditPill
-import com.buylater.ui.detail.components.EditSaveButton
+import com.buylater.ui.add.AppTextField
+import com.buylater.ui.add.FieldBlock
+import com.buylater.ui.add.PrimaryButton
+import com.buylater.ui.add.StepTitle
+import com.buylater.ui.shared.form.CategoryFieldBlock
+import com.buylater.ui.shared.form.FestivalPillsBlock
+import com.buylater.ui.shared.form.MoreFieldsBlocks
+import com.buylater.ui.shared.form.PriceFieldsBlock
+import com.buylater.ui.shared.form.PriorityFieldBlock
+import com.buylater.ui.shared.form.ReminderDateField
 
 /**
- * 编辑购买条件表单（底部弹层）：当前价、目标价、购物节、提醒日期、备注。
+ * 编辑商品表单（底部弹层）：名称、优先级、类型、价格、购物节、提醒日期、平台、链接、备注。
  *
- * 输入组件风格与 AddProductSheet 保持一致；保存时由调用方
+ * 字段 UI 与添加商品流程共用 ui/shared/form 的组件块；保存时由调用方
  * （ProductDetailViewModel.updateProduct）重算状态并持久化。
  */
 @Composable
@@ -65,6 +50,9 @@ fun EditConditionsSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    var title by remember { mutableStateOf(product.title) }
+    var selectedPriority by remember { mutableStateOf(product.priority) }
+    var categoryId by remember { mutableStateOf(product.categoryId) }
     var currentPrice by remember { mutableStateOf(product.currentPrice?.toString() ?: "") }
     var targetPrice by remember { mutableStateOf(product.targetPrice?.toString() ?: "") }
     var currentPriceError by remember { mutableStateOf<String?>(null) }
@@ -73,39 +61,26 @@ fun EditConditionsSheet(
     var reminderDate by remember {
         mutableStateOf(
             product.reminderDate
-                ?.let { LocalDate.ofInstant(it, ZoneId.systemDefault()).toString() }
+                ?.let { it.toLocalDate().toString() }
                 ?: "",
         )
     }
     var note by remember { mutableStateOf(product.note ?: "") }
-    var showDatePicker by remember { mutableStateOf(false) }
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = product.reminderDate?.toEpochMilli(),
-    )
+    var platform by remember { mutableStateOf(product.platform ?: "") }
+    var url by remember { mutableStateOf(product.url ?: "") }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
+    // 已有自定义类型（custom_ 前缀）作为附加 pill 展示，可在枚举与自定义之间切回
+    val customCategoryPill = remember(product.categoryId) {
+        if (product.categoryId.startsWith("custom_")) {
+            listOf(product.categoryId to product.categoryId.removePrefix("custom_"))
+        } else {
+            emptyList()
+        }
+    }
+
+    AppBottomSheet(
+        onDismiss = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = SheetCorner, topEnd = SheetCorner),
-        dragHandle = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 12.dp)
-                        .width(40.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(AppBorderSubtle),
-                )
-            }
-        },
-        containerColor = AppCardBg,
-        contentColor = AppFg,
-        tonalElevation = 0.dp,
-        scrimColor = AppFg.copy(alpha = 0.28f),
     ) {
         Column(
             modifier = Modifier
@@ -115,176 +90,106 @@ fun EditConditionsSheet(
                 .padding(horizontal = 24.dp)
                 .padding(top = 12.dp, bottom = 32.dp),
         ) {
-            Text(
-                text = "编辑购买条件",
-                style = MaterialTheme.typography.headlineMedium,
-                color = AppFg,
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "目标价、购物节或提醒日期，任选一个或都不选。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = AppFgMuted,
+            StepTitle(
+                title = "编辑商品",
+                subtitle = "名称、价格、购物节、平台等，随时调整。",
             )
 
             Spacer(modifier = Modifier.height(24.dp))
 
             Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                // ===== 价格 =====
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "价格",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = AppFg,
+                // ===== 名称 =====
+                FieldBlock("名称") {
+                    AppTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        placeholder = "商品名称",
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        EditField(
-                            value = currentPrice,
-                            onValueChange = { input ->
-                                val validated = validatePriceInput(input)
-                                currentPrice = validated ?: input
-                                currentPriceError =
-                                    if (validated == null && input.isNotBlank()) "只能输入数字，最多两位小数" else null
-                            },
-                            placeholder = "当前价格",
-                            modifier = Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Number,
-                                imeAction = ImeAction.Next,
-                            ),
-                            isError = currentPriceError != null,
-                            errorText = currentPriceError,
-                        )
-                        EditField(
-                            value = targetPrice,
-                            onValueChange = { input ->
-                                val validated = validatePriceInput(input)
-                                targetPrice = validated ?: input
-                                targetPriceError =
-                                    if (validated == null && input.isNotBlank()) "只能输入数字，最多两位小数" else null
-                            },
-                            placeholder = "目标价格",
-                            modifier = Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Number,
-                                imeAction = ImeAction.Next,
-                            ),
-                            isError = targetPriceError != null,
-                            errorText = targetPriceError,
-                        )
-                    }
                 }
+
+                // ===== 优先级 =====
+                PriorityFieldBlock(
+                    priority = selectedPriority,
+                    onPriorityChange = { selectedPriority = it },
+                )
+
+                // ===== 商品类型 =====
+                CategoryFieldBlock(
+                    selectedCategoryId = categoryId,
+                    onCategorySelect = { categoryId = it },
+                    extraCategoryPills = customCategoryPill,
+                )
+
+                // ===== 价格 =====
+                PriceFieldsBlock(
+                    currentPrice = currentPrice,
+                    targetPrice = targetPrice,
+                    currentPriceError = currentPriceError,
+                    targetPriceError = targetPriceError,
+                    onCurrentPriceChange = { input ->
+                        val validated = validatePriceInput(input)
+                        currentPrice = validated ?: input
+                        currentPriceError =
+                            if (validated == null && input.isNotBlank()) "只能输入数字，最多两位小数" else null
+                    },
+                    onTargetPriceChange = { input ->
+                        val validated = validatePriceInput(input)
+                        targetPrice = validated ?: input
+                        targetPriceError =
+                            if (validated == null && input.isNotBlank()) "只能输入数字，最多两位小数" else null
+                    },
+                )
 
                 // ===== 目标购物节 =====
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "目标购物节",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = AppFg,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        festivals.forEach { festival ->
-                            val selected = selectedFestivalId == festival.id
-                            EditPill(
-                                selected = selected,
-                                onClick = {
-                                    selectedFestivalId = if (selected) null else festival.id
-                                },
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .background(Color(festival.color), CircleShape),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = festival.name,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                                    color = if (selected) AppCardBg else AppFg,
-                                )
-                            }
-                        }
-                    }
-                }
+                FestivalPillsBlock(
+                    selectedFestivalId = selectedFestivalId,
+                    festivals = festivals,
+                    onFestivalChange = { selectedFestivalId = it },
+                )
 
                 // ===== 提醒日期 =====
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "提醒日期",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = AppFg,
-                    )
-                    EditField(
-                        value = reminderDate,
-                        onValueChange = {},
-                        placeholder = "选择日期",
-                        trailingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.CalendarMonth,
-                                contentDescription = "选择日期",
-                                tint = AppFgMuted,
-                                modifier = Modifier.clickable { showDatePicker = true },
-                            )
-                        },
-                        modifier = Modifier.clickable { showDatePicker = true },
-                    )
-                    if (reminderDate.isNotBlank()) {
-                        Text(
-                            text = "清除日期",
-                            fontSize = 13.sp,
-                            color = AppFgSecondary,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { reminderDate = "" }
-                                .padding(vertical = 4.dp),
-                        )
-                    }
-                }
+                ReminderDateField(
+                    reminderDate = reminderDate,
+                    onReminderDateChange = { reminderDate = it },
+                    showClear = true,
+                    initialSelectedDateMillis = product.reminderDate?.toEpochMilli(),
+                )
 
-                // ===== 备注 =====
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "备注",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = AppFg,
-                    )
-                    EditField(
-                        value = note,
-                        onValueChange = { note = it },
-                        placeholder = "其他想记录的信息...",
-                        singleLine = false,
-                        minLines = 3,
-                    )
-                }
+                // ===== 平台 / 链接 / 备注 =====
+                MoreFieldsBlocks(
+                    tags = "",
+                    onTagsChange = {},
+                    seriesName = "",
+                    onSeriesNameChange = {},
+                    platform = platform,
+                    onPlatformChange = { platform = it },
+                    url = url,
+                    onUrlChange = { url = it },
+                    note = note,
+                    onNoteChange = { note = it },
+                    showTagsAndSeries = false,
+                )
             }
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            EditSaveButton(
+            PrimaryButton(
                 text = "保存",
-                enabled = currentPriceError == null && targetPriceError == null,
+                enabled = title.isNotBlank() && currentPriceError == null && targetPriceError == null,
                 onClick = {
-                    val reminderInstant = reminderDate.takeIf { it.isNotBlank() }?.let {
-                        try {
-                            LocalDate.parse(it).atStartOfDay(ZoneId.systemDefault()).toInstant()
-                        } catch (e: DateTimeParseException) {
-                            null
-                        }
-                    }
                     onSave(
                         product.copy(
+                            title = title.trim(),
+                            priority = selectedPriority,
+                            categoryId = categoryId,
                             currentPrice = currentPrice.toDoubleOrNull(),
                             targetPrice = targetPrice.toDoubleOrNull(),
                             festivalId = selectedFestivalId,
-                            reminderDate = reminderInstant,
+                            reminderDate = reminderDate.takeIf { it.isNotBlank() }
+                                ?.let { parseReminderDate(it) },
+                            platform = platform.trim().takeIf { it.isNotBlank() },
+                            url = url.trim().takeIf { it.isNotBlank() },
                             note = note.trim().takeIf { it.isNotBlank() },
                         ),
                     )
@@ -292,38 +197,4 @@ fun EditConditionsSheet(
             )
         }
     }
-
-    if (showDatePicker) {
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            val localDate = Instant.ofEpochMilli(millis)
-                                .atZone(ZoneId.systemDefault())
-                                .toLocalDate()
-                            reminderDate = localDate.toString()
-                        }
-                        showDatePicker = false
-                    },
-                ) { Text("确定") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("取消") }
-            },
-        ) {
-            DatePicker(state = datePickerState)
-        }
-    }
-}
-
-/** 校验价格输入字符串，返回合法的价格字符串；非法时返回 null。 */
-private fun validatePriceInput(input: String): String? {
-    if (input.isBlank()) return ""
-    // 只允许数字和最多一个小数点，最多两位小数
-    if (!input.matches(Regex("^\\d*\\.?\\d{0,2}$"))) return null
-    // 避免出现单独的 "."
-    if (input == ".") return null
-    return input
 }

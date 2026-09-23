@@ -6,11 +6,16 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import javax.inject.Inject
+import javax.inject.Singleton
 
+@Serializable
 data class SettingsSnapshot(
     val theme: String = SettingsPreferences.ThemeMode.SYSTEM.name,
     val notificationsEnabled: Boolean = true,
@@ -31,26 +36,21 @@ private val Context.settingsDataStore by preferencesDataStore(
  * 应用设置持久化（DataStore）：主题、通知开关、引导完成标记。
  * 首次读取时自动从旧版 SharedPreferences（buylater_settings_prefs）迁移已有值。
  */
-class SettingsPreferences(private val context: Context) {
+@Singleton
+class SettingsPreferences @Inject constructor(@ApplicationContext private val context: Context) {
     private val dataStore get() = context.settingsDataStore
 
     suspend fun saveTheme(theme: String) {
         dataStore.edit { it[KEY_THEME] = theme }
     }
 
-    suspend fun getTheme(): String = dataStore.data.first()[KEY_THEME] ?: ThemeMode.SYSTEM.name
-
     /** 解析当前主题偏好；脏数据（旧枚举名/损坏值）回退 SYSTEM 而不是抛异常 */
-    suspend fun themeMode(): ThemeMode =
-        runCatching { ThemeMode.valueOf(getTheme()) }.getOrDefault(ThemeMode.SYSTEM)
+    suspend fun themeMode(): ThemeMode = parseTheme(dataStore.data.first()[KEY_THEME])
 
     /** 主题偏好变化流：先发射当前值，之后每次修改发射新值（供 MainActivity 重组主题） */
     val themeFlow: Flow<ThemeMode>
         get() = dataStore.data
-            .map { prefs ->
-                runCatching { ThemeMode.valueOf(prefs[KEY_THEME] ?: ThemeMode.SYSTEM.name) }
-                    .getOrDefault(ThemeMode.SYSTEM)
-            }
+            .map { prefs -> parseTheme(prefs[KEY_THEME]) }
             .distinctUntilChanged()
 
     suspend fun saveNotificationsEnabled(enabled: Boolean) {
@@ -58,12 +58,6 @@ class SettingsPreferences(private val context: Context) {
     }
 
     suspend fun getNotificationsEnabled(): Boolean = dataStore.data.first()[KEY_NOTIFICATIONS] ?: true
-
-    suspend fun saveOnboardingCompleted(completed: Boolean) {
-        dataStore.edit { it[KEY_ONBOARDING] = completed }
-    }
-
-    suspend fun getOnboardingCompleted(): Boolean = dataStore.data.first()[KEY_ONBOARDING] ?: false
 
     /** 用于 JSON 备份；不包含筛选等可重新生成的界面偏好。 */
     suspend fun snapshot(): SettingsSnapshot {
@@ -83,11 +77,6 @@ class SettingsPreferences(private val context: Context) {
         }
     }
 
-    /** 清除所有应用偏好设置（保留用户数据） */
-    suspend fun clearPreferences() {
-        dataStore.edit { it.clear() }
-    }
-
     enum class ThemeMode {
         SYSTEM, LIGHT, DARK
     }
@@ -96,5 +85,9 @@ class SettingsPreferences(private val context: Context) {
         private val KEY_THEME = stringPreferencesKey("theme_mode")
         private val KEY_NOTIFICATIONS = booleanPreferencesKey("notifications_enabled")
         private val KEY_ONBOARDING = booleanPreferencesKey("onboarding_completed")
+
+        /** 主题解析：空值/旧枚举名/损坏值统一回退 SYSTEM */
+        private fun parseTheme(raw: String?): ThemeMode =
+            runCatching { ThemeMode.valueOf(raw ?: ThemeMode.SYSTEM.name) }.getOrDefault(ThemeMode.SYSTEM)
     }
 }

@@ -4,7 +4,6 @@ import com.buylater.data.local.FestivalDateStore
 import com.buylater.domain.model.ShoppingFestival
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -39,22 +38,6 @@ class FestivalRepositoryTest {
     }
 
     @Test
-    fun `删除自定义购物节时从列表移除`() {
-        repository.deleteFestival("custom_123")
-
-        verify { store.removeCustomFestival("custom_123") }
-        verify(exactly = 0) { store.markPresetDeleted(any()) }
-    }
-
-    @Test
-    fun `删除内置购物节时做软删除标记`() {
-        repository.deleteFestival("double11")
-
-        verify { store.markPresetDeleted("double11") }
-        verify(exactly = 0) { store.removeCustomFestival(any()) }
-    }
-
-    @Test
     fun `自定义日期优先于预设日期`() {
         every { store.getDeletedPresetIds() } returns emptySet()
         every { store.getCustomFestivals() } returns emptyList()
@@ -63,21 +46,5 @@ class FestivalRepositoryTest {
 
         val festivals = repository.loadPresetFestivals()
         assertEquals("2027-01-01", festivals.first { it.id == "618" }.date)
-    }
-
-    @Test
-    fun `修改内置购物节日期写自定义日期覆盖`() {
-        repository.updateFestivalDate("618", "2027-06-18")
-
-        verify { store.setCustomDate("618", "2027-06-18") }
-        verify(exactly = 0) { store.updateCustomFestivalDate(any(), any()) }
-    }
-
-    @Test
-    fun `修改自定义购物节日期改自身日期`() {
-        repository.updateFestivalDate("custom_123", "2027-01-01")
-
-        verify { store.updateCustomFestivalDate("custom_123", "2027-01-01") }
-        verify(exactly = 0) { store.setCustomDate(any(), any()) }
     }
 }

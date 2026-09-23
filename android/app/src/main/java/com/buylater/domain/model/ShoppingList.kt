@@ -1,5 +1,8 @@
 package com.buylater.domain.model
 
+/** 内置默认清单 ID（不可删除；数据库迁移 MIGRATION_3_4 / MIGRATION_8_9 中创建） */
+const val DEFAULT_LIST_ID = "default"
+
 /**
  * 购物清单
  *

@@ -2,7 +2,6 @@ package com.buylater.core.design
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -11,9 +10,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import com.buylater.core.theme.*
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /**
  * 暖白卡片风格搜索栏：轻边框、圆角胶囊、柔和 placeholder，高度约 54dp。
@@ -31,7 +30,7 @@ fun AppSearchBar(
         placeholder = {
             Text(
                 placeholder,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 color = AppFgMuted,
             )
         },
@@ -60,7 +59,7 @@ fun AppSearchBar(
             focusedTextColor = AppFg,
             disabledContainerColor = AppCardBg,
         ),
-        textStyle = LocalTextStyle.current.copy(fontSize = 16.sp),
+        textStyle = LocalTextStyle.current.merge(MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal)),
         modifier = modifier
             .fillMaxWidth()
             .height(54.dp),

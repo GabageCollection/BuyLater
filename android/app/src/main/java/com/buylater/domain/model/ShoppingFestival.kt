@@ -30,14 +30,6 @@ private val PRESET_FESTIVAL_DEFS = listOf(
     PresetFestivalDef("back-school", "开学季", 9, 1, 0xFF10B981),
 )
 
-/** 按指定年份生成内置购物节日期（年货节归属下一年 1 月） */
-fun getPresetFestivalsForYear(year: Int): List<ShoppingFestival> {
-    return PRESET_FESTIVAL_DEFS.map { def ->
-        val dateYear = if (def.id == "new-year") year + 1 else year
-        ShoppingFestival(def.id, def.name, LocalDate.of(dateYear, def.month, def.day).toString(), def.color)
-    }
-}
-
 /**
  * 获取每个内置购物节"下一次发生"的日期：
  * 今年的日期 >= today 取今年，否则取明年。保证返回的日期永远不在过去。
@@ -54,18 +46,6 @@ fun getUpcomingPresetFestivals(today: LocalDate = LocalDate.now()): List<Shoppin
 /** 默认预设（每个节日解析到下一次发生的日期） */
 val PRESET_FESTIVALS: List<ShoppingFestival>
     get() = getUpcomingPresetFestivals()
-
-/** 颜色选项（用于创建自定义购物节） */
-val FESTIVAL_COLOR_OPTIONS = listOf(
-    0xFFEC4899,
-    0xFFF59E0B,
-    0xFF8B5CF6,
-    0xFF06B6D4,
-    0xFF3B82F6,
-    0xFFEF4444,
-    0xFF10B981,
-    0xFF6366F1,
-)
 
 /**
  * 计算距离目标日期的天数。目标日期在今天返回 0，在过去返回负数，

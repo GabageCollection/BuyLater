@@ -10,20 +10,17 @@ import com.buylater.domain.model.PRESET_FESTIVALS
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductCategory
-import com.buylater.domain.model.ProductStatus
-import com.buylater.domain.model.PurchaseStrategy
 import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.ShoppingList
+import com.buylater.domain.model.computePersistentStatus
 import com.buylater.core.notification.ExactReminderPlanner
-import com.buylater.domain.usecase.DetermineProductStatusUseCase
+import com.buylater.core.util.parseReminderDate
+import com.buylater.core.util.validatePriceInput
 import com.buylater.domain.usecase.SaveProductUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeParseException
 import java.util.UUID
 import javax.inject.Inject
 
@@ -31,10 +28,9 @@ import javax.inject.Inject
  * 添加商品步骤
  */
 enum class AddProductStep {
-    NAME,       // 步骤 1：商品名称
-    REASON,     // 步骤 2：为什么想买
-    CONDITION,  // 步骤 3：什么时候该买
-    OPTIONS,    // 步骤 4（可选）：整理归类
+    NAME,       // 步骤 1：名称 + 动机（默认一步完成，可保存）
+    CONDITION,  // 步骤 2：什么时候该买
+    OPTIONS,    // 步骤 3（可选）：整理归类
 }
 
 data class AddProductUiState(
@@ -45,13 +41,11 @@ data class AddProductUiState(
     /** 保存失败提示（写入异常时兜底，不为 null 时在最后一步展示） */
     val saveError: String? = null,
 
-    // 步骤 1：名称
+    // 步骤 1：名称 + 动机
     val name: String = "",
-
-    // 步骤 2：为什么想买
     val reason: String = "",
 
-    // 步骤 3：购买条件
+    // 步骤 2：购买条件
     val currentPrice: String = "",
     val targetPrice: String = "",
     val targetFestivalId: String? = null,
@@ -61,7 +55,7 @@ data class AddProductUiState(
     val currentPriceError: String? = null,
     val targetPriceError: String? = null,
 
-    // 步骤 4：整理归类
+    // 步骤 3：整理归类
     val category: ProductCategory = ProductCategory.OTHER,
     val customCategory: String = "",
     val priority: Priority = Priority.OPTIONAL,
@@ -104,7 +98,6 @@ class AddProductViewModel @Inject constructor(
     private val productRepository: ProductRepository,
     private val shoppingListRepository: ShoppingListRepository,
     private val festivalRepository: FestivalRepository,
-    private val determineProductStatusUseCase: DetermineProductStatusUseCase,
     private val saveProductUseCase: SaveProductUseCase,
     private val exactReminderPlanner: ExactReminderPlanner,
 ) : ViewModel() {
@@ -123,13 +116,11 @@ class AddProductViewModel @Inject constructor(
         }
     }
 
-    // ---- 步骤 1：名称 ----
+    // ---- 步骤 1：名称 + 动机 ----
     fun onNameChange(name: String) { _uiState.update { it.copy(name = name) } }
-
-    // ---- 步骤 2：为什么想买 ----
     fun onReasonChange(reason: String) { _uiState.update { it.copy(reason = reason) } }
 
-    // ---- 步骤 3：购买条件 ----
+    // ---- 步骤 2：购买条件 ----
     fun onCurrentPriceChange(price: String) {
         val validated = validatePriceInput(price)
         _uiState.update {
@@ -153,7 +144,7 @@ class AddProductViewModel @Inject constructor(
     fun onTargetFestivalChange(festivalId: String?) { _uiState.update { it.copy(targetFestivalId = festivalId) } }
     fun onReminderDateChange(reminderDate: String) { _uiState.update { it.copy(reminderDate = reminderDate) } }
 
-    // ---- 步骤 4：整理归类 ----
+    // ---- 步骤 3：整理归类 ----
     fun onCategoryChange(category: ProductCategory) { _uiState.update { it.copy(category = category, customCategory = "") } }
     fun onCustomCategory(name: String) { _uiState.update { it.copy(customCategory = name) } }
     fun onPriorityChange(priority: Priority) { _uiState.update { it.copy(priority = priority) } }
@@ -190,26 +181,12 @@ class AddProductViewModel @Inject constructor(
     }
 
     /**
-     * 校验价格输入字符串，返回合法的价格字符串；非法时返回 null。
-     */
-    fun validatePriceInput(input: String): String? {
-        if (input.isBlank()) return ""
-        // 只允许数字和最多一个小数点，最多两位小数
-        if (!input.matches(Regex("^\\d*\\.?\\d{0,2}$"))) return null
-        // 避免出现单独的 "."
-        if (input == ".") return null
-        return input
-    }
-
-    /**
      * 当前步骤是否允许前进。
      */
     fun canGoForward(): Boolean {
         val state = _uiState.value
         return when (state.currentStep) {
             AddProductStep.NAME -> state.name.isNotBlank()
-            // 原因步骤可选，可直接跳过
-            AddProductStep.REASON -> true
             AddProductStep.CONDITION -> true
             AddProductStep.OPTIONS -> true
         }
@@ -222,8 +199,7 @@ class AddProductViewModel @Inject constructor(
         if (!canGoForward()) return
         _uiState.update { state ->
             val next = when (state.currentStep) {
-                AddProductStep.NAME -> AddProductStep.REASON
-                AddProductStep.REASON -> AddProductStep.CONDITION
+                AddProductStep.NAME -> AddProductStep.CONDITION
                 AddProductStep.CONDITION -> AddProductStep.OPTIONS
                 AddProductStep.OPTIONS -> AddProductStep.OPTIONS
             }
@@ -238,8 +214,7 @@ class AddProductViewModel @Inject constructor(
         _uiState.update { state ->
             val prev = when (state.currentStep) {
                 AddProductStep.NAME -> AddProductStep.NAME
-                AddProductStep.REASON -> AddProductStep.NAME
-                AddProductStep.CONDITION -> AddProductStep.REASON
+                AddProductStep.CONDITION -> AddProductStep.NAME
                 AddProductStep.OPTIONS -> AddProductStep.CONDITION
             }
             state.copy(currentStep = prev)
@@ -248,20 +223,17 @@ class AddProductViewModel @Inject constructor(
 
     /**
      * 直接跳到某一步（导航点使用）。
+     * 只允许回退到已走过的步骤，防止绕过名称必填校验直接跳到最后一步。
      */
     fun jumpToStep(step: AddProductStep) {
+        if (step.ordinal > _uiState.value.currentStep.ordinal) return
         _uiState.update { it.copy(currentStep = step) }
     }
 
     /**
-     * 直接完成：只保存名称和可选的原因，作为已记录商品关闭 sheet。
+     * 保存当前内容。NAME 步直接保存时只有名称/动机，价格错误只可能在后续步骤产生，
+     * 此时 priceError 恒为 null，校验不会误伤。
      */
-    fun saveQuick() {
-        val state = _uiState.value
-        if (state.name.isBlank()) return
-        saveProduct(state)
-    }
-
     fun save() {
         val state = _uiState.value
         if (state.name.isBlank()) return
@@ -290,23 +262,10 @@ class AddProductViewModel @Inject constructor(
         val tagsList = state.tags.split(",").map { it.trim() }.filter { it.isNotBlank() }
 
         // 解析提醒日期
-        val reminderDateInstant = state.reminderDate.takeIf { it.isNotBlank() }?.let {
-            try {
-                LocalDate.parse(it).atStartOfDay(ZoneId.systemDefault()).toInstant()
-            } catch (e: DateTimeParseException) {
-                null
-            }
-        }
+        val reminderDateInstant = state.reminderDate.takeIf { it.isNotBlank() }?.let { parseReminderDate(it) }
 
         val currentPrice = state.currentPrice.toDoubleOrNull()
         val targetPrice = state.targetPrice.toDoubleOrNull()
-
-        val purchaseStrategy = buildList {
-            if (state.targetFestivalId != null) add(PurchaseStrategy.WAIT_FESTIVAL)
-            if (targetPrice != null) add(PurchaseStrategy.WAIT_PRICE_DROP)
-            if (reminderDateInstant != null) add(PurchaseStrategy.REMINDER_DATE)
-            if (state.seriesName.isNotBlank()) add(PurchaseStrategy.SERIES_COMPLETE)
-        }
 
         val coolingStartAt = if (state.coolingDays != null && state.coolingDays > 0) now else null
         val coolingEndAt = if (state.coolingDays != null && state.coolingDays > 0) {
@@ -321,9 +280,7 @@ class AddProductViewModel @Inject constructor(
             title = state.name.trim(),
             reason = state.reason.takeIf { it.isNotBlank() },
             categoryId = categoryId,
-            status = ProductStatus.CAPTURED,
             priority = state.priority,
-            purchaseStrategy = purchaseStrategy,
             tags = tagsList,
             currentPrice = currentPrice,
             targetPrice = targetPrice,
@@ -334,20 +291,15 @@ class AddProductViewModel @Inject constructor(
             coolingStartAt = coolingStartAt,
             coolingEndAt = coolingEndAt,
             seriesName = state.seriesName.takeIf { it.isNotBlank() },
-            budgetGroupId = null,
             listIds = state.selectedListIds,
             note = state.note.takeIf { it.isNotBlank() },
             createdAt = now,
             updatedAt = now,
-            lastActionAt = now,
-            purchasedAt = null,
-            purchasedPrice = null,
-            abandonedReason = null,
         )
 
-        // 使用 UseCase 确定最终应持久化的状态（购物节用内置 + 自定义合并列表，
+        // 计算最终应持久化的状态（购物节用内置 + 自定义合并列表，
         // 否则绑定自定义节日或改过日期的商品初始状态会被算错）
-        val finalStatus = determineProductStatusUseCase(product, now, festivalRepository.loadPresetFestivals())
+        val finalStatus = computePersistentStatus(product, now, festivalRepository.loadPresetFestivals())
         val finalProduct = if (finalStatus != product.status) {
             product.copy(status = finalStatus)
         } else {

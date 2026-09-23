@@ -12,7 +12,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,8 +23,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -43,10 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -68,23 +62,28 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.buylater.R
+import com.buylater.core.design.Dimens
 import com.buylater.core.design.animation.AnimationTokens
-import dev.chrisbanes.haze.HazeProgressive
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.haze
-import dev.chrisbanes.haze.hazeChild
+import com.buylater.core.design.animation.fabEnter
+import com.buylater.core.design.animation.fabExit
 import com.buylater.core.theme.*
 import com.buylater.ui.about.AboutScreen
 import com.buylater.ui.add.AddProductSheet
 import com.buylater.ui.detail.ProductDetailScreen
-import com.buylater.ui.festival.FestivalPlanScreen
-import com.buylater.ui.home.HomeScreen
+import com.buylater.ui.lists.ListDetailScreen
+import com.buylater.ui.lists.ListsScreen
+import com.buylater.ui.products.ProductsScreen
+import com.buylater.ui.search.SearchScreen
 import com.buylater.ui.settings.SettingsScreen
-import com.buylater.ui.wishlist.ListDetailScreen
-import com.buylater.ui.wishlist.WishlistScreen
 
-/** FAB 从屏幕底部浮出/收回时的缩放锚点（底部中心） */
-private val FabTransformOrigin = TransformOrigin(0.5f, 1f)
+/** 底部导航的三个 Tab；文件级常量避免每次重组重建列表 */
+private data class BottomTab(val route: String, val title: String, @DrawableRes val icon: Int)
+
+private val BottomTabs = listOf(
+    BottomTab("lists", "清单", R.drawable.ic_lists),
+    BottomTab("products", "商品", R.drawable.ic_products),
+    BottomTab("search", "搜索", R.drawable.ic_search),
+)
 
 private fun fadeInTransition() = fadeIn(AnimationTokens.fadeIn())
 private fun fadeOutTransition() = fadeOut(AnimationTokens.tweenStandard())
@@ -112,8 +111,6 @@ private fun AnimatedContentTransitionScope<*>.slideOutToRight(): ExitTransition 
 fun MainScaffold(notificationProductId: String? = null) {
     val navController = rememberNavController()
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
-    // dock 毛玻璃的内容源：页面滚动内容经 haze 记录，dock 的 hazeChild 实时模糊它
-    val hazeState = remember { HazeState() }
 
     LaunchedEffect(notificationProductId) {
         notificationProductId?.let { productId ->
@@ -126,41 +123,38 @@ fun MainScaffold(notificationProductId: String? = null) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     val isTopLevelRoute = currentRoute in listOf(
-        Screen.Home.route,
-        Screen.Wishlist.route,
-        Screen.FestivalPlan.route,
+        Screen.Lists.route,
+        Screen.Products.route,
+        Screen.Search.route,
     )
     // 全局 + FAB 只在三个顶层 Tab 显示，避免与清单详情页等页面的自带 FAB 重叠
     val showFab = isTopLevelRoute
 
     Scaffold(
         containerColor = AppWarmBg,
-        bottomBar = { if (isTopLevelRoute) ClaudeBottomBar(navController, hazeState) },
+        // 底栏随顶层 Tab 出现/隐藏：与 FAB 的浮出节奏一致，避免瞬时插拔
+        bottomBar = {
+            AnimatedVisibility(
+                visible = isTopLevelRoute,
+                enter = slideInVertically(
+                    initialOffsetY = { it },
+                    animationSpec = AnimationTokens.springSettle(),
+                ) + fadeIn(AnimationTokens.fadeIn()),
+                exit = slideOutVertically(
+                    targetOffsetY = { it },
+                    animationSpec = AnimationTokens.exit(),
+                ) + fadeOut(AnimationTokens.tweenStandard()),
+            ) {
+                AppBottomBar(navController)
+            }
+        },
         floatingActionButton = {
             // 从底部"弹出来"的入场：缩放带回弹过冲 + 无弹跳位移，物理感替代生硬的线性缓动；
             // 出场反向收回，快速但不突兀。底部锚点缩放避免裁切文字。
             AnimatedVisibility(
                 visible = showFab,
-                enter = fadeIn(AnimationTokens.fadeIn()) +
-                    scaleIn(
-                        initialScale = 0.6f,
-                        animationSpec = AnimationTokens.springPop(),
-                        transformOrigin = FabTransformOrigin,
-                    ) +
-                    slideInVertically(
-                        initialOffsetY = { it / 2 },
-                        animationSpec = AnimationTokens.springSettle(),
-                    ),
-                exit = fadeOut(AnimationTokens.tweenStandard()) +
-                    scaleOut(
-                        targetScale = 0.7f,
-                        animationSpec = AnimationTokens.tweenStandard(),
-                        transformOrigin = FabTransformOrigin,
-                    ) +
-                    slideOutVertically(
-                        targetOffsetY = { it / 2 },
-                        animationSpec = AnimationTokens.tweenStandard(),
-                    ),
+                enter = fabEnter(),
+                exit = fabExit(),
             ) {
                 FloatingActionButton(
                     onClick = { showAddSheet = true },
@@ -171,10 +165,8 @@ fun MainScaffold(notificationProductId: String? = null) {
                         defaultElevation = 0.dp,
                         pressedElevation = 0.dp,
                     ),
-                    // 下移贴近 dock 栏，纯圆形加号按钮
-                    modifier = Modifier
-                        .offset(y = 12.dp)
-                        .size(44.dp),
+                    // 纯圆形加号按钮，默认浮于 dock 栏上方不重叠
+                    modifier = Modifier.size(44.dp),
                 ) {
                     Icon(
                         Icons.Default.Add,
@@ -192,52 +184,46 @@ fun MainScaffold(notificationProductId: String? = null) {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
         NavHost(
             navController = navController,
-            startDestination = Screen.Home.route,
+            startDestination = Screen.Lists.route,
+            // 顶层 Tab 与默认场景统一走淡入淡出；二级页面在各自 composable 里覆盖为横向滑动
+            enterTransition = { fadeInTransition() },
+            exitTransition = { fadeOutTransition() },
+            popEnterTransition = { fadeInTransition() },
+            popExitTransition = { fadeOutTransition() },
             modifier = Modifier
-                .haze(state = hazeState)
                 .padding(
                     start = innerPadding.calculateStartPadding(layoutDirection),
                     top = innerPadding.calculateTopPadding(),
                     end = innerPadding.calculateEndPadding(layoutDirection),
                 ),
         ) {
-            composable(
-                Screen.Home.route,
-                enterTransition = { fadeInTransition() },
-                exitTransition = { fadeOutTransition() },
-                popEnterTransition = { fadeInTransition() },
-                popExitTransition = { fadeOutTransition() },
-            ) {
+            composable(Screen.Lists.route) {
                 WithNavScope {
-                    HomeScreen(
-                        onProductClick = { id ->
-                            navController.navigate(Screen.ProductDetail.createRoute(id))
-                        },
-                        onViewAllRecent = {
-                            navController.navigate(Screen.Wishlist.route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                    ListsScreen(
+                        onListClick = { id ->
+                            navController.navigate(Screen.ListDetail.createRoute(id))
                         },
                         onSettingsClick = { navController.navigate(Screen.Settings.route) },
                     )
                 }
             }
-            composable(
-                Screen.Wishlist.route,
-                enterTransition = { fadeInTransition() },
-                exitTransition = { fadeOutTransition() },
-                popEnterTransition = { fadeInTransition() },
-                popExitTransition = { fadeOutTransition() },
-            ) {
+            composable(Screen.Products.route) {
                 WithNavScope {
-                    WishlistScreen(
-                        onListClick = { id ->
-                            navController.navigate(Screen.ListDetail.createRoute(id))
-                        },
+                    ProductsScreen(
                         onProductClick = { id ->
                             navController.navigate(Screen.ProductDetail.createRoute(id))
+                        },
+                    )
+                }
+            }
+            composable(Screen.Search.route) {
+                WithNavScope {
+                    SearchScreen(
+                        onProductClick = { id ->
+                            navController.navigate(Screen.ProductDetail.createRoute(id))
+                        },
+                        onListClick = { id ->
+                            navController.navigate(Screen.ListDetail.createRoute(id))
                         },
                     )
                 }
@@ -259,13 +245,6 @@ fun MainScaffold(notificationProductId: String? = null) {
                     )
                 }
             }
-            composable(
-                Screen.FestivalPlan.route,
-                enterTransition = { fadeInTransition() },
-                exitTransition = { fadeOutTransition() },
-                popEnterTransition = { fadeInTransition() },
-                popExitTransition = { fadeOutTransition() },
-            ) { WithNavScope { FestivalPlanScreen() } }
             composable(
                 route = Screen.ProductDetail.route,
                 arguments = listOf(navArgument("productId") { type = NavType.StringType }),
@@ -318,27 +297,19 @@ fun MainScaffold(notificationProductId: String? = null) {
 }
 
 @Composable
-private fun ClaudeBottomBar(navController: NavHostController, hazeState: HazeState) {
-    val dockBackdropColor = AppWarmBg
+private fun AppBottomBar(navController: NavHostController) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val haptic = LocalHapticFeedback.current
 
-    data class BottomTab(val route: String, val title: String, @DrawableRes val icon: Int)
-    val tabs = listOf(
-        BottomTab("home", "首页", R.drawable.ic_home),
-        BottomTab("wishlist", "想买清单", R.drawable.ic_wishlist),
-        BottomTab("festival", "信息汇总", R.drawable.ic_festival),
-    )
-    val selectedIndex = tabs.indexOfFirst { tab ->
+    val selectedIndex = BottomTabs.indexOfFirst { tab ->
         currentDestination?.hierarchy?.any { it.route == tab.route } == true
     }.coerceAtLeast(0)
 
-    // 选中图标带回弹缩放，指示条用无弹跳弹簧平滑伸展
+    // 选中图标带回弹缩放
     val iconScaleSpec = AnimationTokens.springPop<Float>()
-    val indicatorSpec = AnimationTokens.springSettle<androidx.compose.ui.unit.Dp>()
 
-    // 悬浮胶囊导航栏：左右留白 + 底部浮起，卡片底 + 淡边框（无投影）
+    // 悬浮胶囊导航栏：左右留白 + 底部浮起，直接浮在页面内容之上，无背板
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -346,57 +317,32 @@ private fun ClaudeBottomBar(navController: NavHostController, hazeState: HazeSta
             .navigationBarsPadding(),
         contentAlignment = Alignment.BottomCenter,
     ) {
-    // 毛玻璃层：内容滚到 dock 下方时被实时模糊 + 渐隐。
-    // haze 渐进式模糊（顶部不糊 → 底部全糊），上面再叠一层背景色渐变保证文字可读；
-    // 两层都跟随主题，深色模式自动适配。API < 31 时 haze 自动退化为半透明蒙层。
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(118.dp) // 栏高 64 + 浮起 14 + 向上渐隐延伸 40
-            .hazeChild(state = hazeState) {
-                // haze 1.0 的 progressive 模式必须指定 backgroundColor，否则抛
-                // IllegalArgumentException("backgroundColor not specified")
-                backgroundColor = dockBackdropColor
-                progressive = HazeProgressive.verticalGradient(
-                    startIntensity = 0f,
-                    endIntensity = 1f,
-                )
-            }
-            .background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0.0f to AppWarmBg.copy(alpha = 0f),
-                        0.55f to AppWarmBg.copy(alpha = 0.55f),
-                        1.0f to AppWarmBg.copy(alpha = 0.85f),
-                    ),
-                ),
-            ),
-    )
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
-            .padding(bottom = 14.dp),
+            .padding(bottom = Dimens.DockBottomOffset),
         contentAlignment = Alignment.Center,
     ) {
     Surface(
-        shape = RoundedCornerShape(32.dp),
+        shape = RoundedCornerShape(DockCorner),
         color = AppCardBg,
         border = BorderStroke(1.dp, AppBorder),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp),
+                .height(Dimens.DockHeight),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            tabs.forEachIndexed { index, tab ->
+            BottomTabs.forEachIndexed { index, tab ->
                 val isSelected = index == selectedIndex
 
                 val iconScale by animateFloatAsState(
                     targetValue = if (isSelected) AnimationTokens.NavIconScale else 1.0f,
                     animationSpec = iconScaleSpec,
+                    label = "navIconScale",
                 )
                 val tint by animateColorAsState(
                     targetValue = if (isSelected) AppFg else AppFgMuted,
@@ -405,19 +351,15 @@ private fun ClaudeBottomBar(navController: NavHostController, hazeState: HazeSta
                 )
 
                 val interactionSource = remember { MutableInteractionSource() }
-                val indicatorWidth by animateDpAsState(
-                    targetValue = if (isSelected) 18.dp else 0.dp,
-                    animationSpec = indicatorSpec,
-                    label = "navIndicator",
-                )
 
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .semantics { selected = isSelected }
+                        // 有意例外：Tab 自带图标缩放动画，用裸 clickable 以免叠加 pressableClickable 的按压反馈
                         .clickable(
                             interactionSource = interactionSource,
-                            indication = LocalIndication.current,
+                            indication = null,
                         ) {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             navController.navigate(tab.route) {
@@ -444,14 +386,6 @@ private fun ClaudeBottomBar(navController: NavHostController, hazeState: HazeSta
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         color = tint,
-                    )
-                    Box(
-                        modifier = Modifier
-                            .padding(top = 2.dp)
-                            .height(2.dp)
-                            .width(indicatorWidth)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (isSelected) AppFg else Color.Transparent),
                     )
                 }
             }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 启动窗口背景与 AppWarmBg 浅色值（0xFFFAF7F0）保持一致，避免冷启动白屏闪烁 -->
+    <style name="Theme.BuyLater" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FAF7F0</item>
+    </style>
+
+    <!-- 启动画面（SplashScreen API）：背景与 AppWarmBg 一致，结束后切回应用主题 -->
+    <style name="Theme.BuyLater.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#FAF7F0</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.BuyLater</item>
+    </style>
+</resources>

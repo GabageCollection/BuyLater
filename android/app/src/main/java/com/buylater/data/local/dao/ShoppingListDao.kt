@@ -14,9 +14,9 @@ interface ShoppingListDao {
     @Query("SELECT * FROM shopping_lists WHERE id = :id")
     fun getListById(id: String): Flow<ShoppingListEntity?>
 
-    /** 一次性查询所有清单 ID（写入关联前校验外键用） */
-    @Query("SELECT id FROM shopping_lists")
-    suspend fun getAllListIdsOnce(): List<String>
+    /** 只查候选集合中真实存在的清单 ID（替代全表读取） */
+    @Query("SELECT id FROM shopping_lists WHERE id IN (:ids)")
+    suspend fun getExistingListIds(ids: List<String>): List<String>
 
     /** 仅当清单不存在时插入（用于默认清单兜底，不会覆盖用户改过的名字） */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -25,25 +25,27 @@ interface ShoppingListDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertList(list: ShoppingListEntity)
 
+    /** 备份恢复用：批量插入，避免逐行 INSERT */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLists(lists: List<ShoppingListEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCrossRefs(crossRefs: List<ProductListCrossRef>)
+
+    @Query("DELETE FROM shopping_lists")
+    suspend fun deleteAllLists()
+
+    @Query("DELETE FROM product_list_cross_ref")
+    suspend fun deleteAllCrossRefs()
+
     @Update
     suspend fun updateList(list: ShoppingListEntity)
 
     @Delete
     suspend fun deleteList(list: ShoppingListEntity)
 
-    /** 查询某个商品所属的所有清单 ID */
-    @Query("SELECT listId FROM product_list_cross_ref WHERE productId = :productId")
-    fun getListIdsForProduct(productId: String): Flow<List<String>>
-
-    /** 查询某个清单下的所有商品 ID */
-    @Query("SELECT productId FROM product_list_cross_ref WHERE listId = :listId")
-    fun getProductIdsForList(listId: String): Flow<List<String>>
-
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCrossRef(crossRef: ProductListCrossRef)
-
-    @Delete
-    suspend fun deleteCrossRef(crossRef: ProductListCrossRef)
 
     @Query("DELETE FROM product_list_cross_ref WHERE productId = :productId")
     suspend fun deleteCrossRefsForProduct(productId: String)
