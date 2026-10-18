@@ -208,6 +208,7 @@ class SearchViewModelTest {
             productRepository = productRepository,
             shoppingListRepository = shoppingListRepository,
             searchHistoryStore = searchHistoryStore,
+            festivalRepository = mockk { every { loadPresetFestivalsFlow() } returns kotlinx.coroutines.flow.flowOf(emptyList()) },
         )
     }
 }

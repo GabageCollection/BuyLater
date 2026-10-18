@@ -1,200 +1,110 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.buylater.ui.detail
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
 import com.buylater.core.design.AppBottomSheet
-import com.buylater.core.theme.AppCardBg
-import com.buylater.core.util.parseReminderDate
-import com.buylater.core.util.validatePriceInput
+import com.buylater.core.design.FormSheetDragScale
+import com.buylater.core.design.rememberGuardedFormSheetState
+import com.buylater.core.theme.AppAccentStrong
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import com.buylater.domain.model.ShoppingList
+import com.buylater.domain.model.isTerminal
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
-import com.buylater.domain.model.toLocalDate
 import com.buylater.domain.model.ShoppingFestival
-import com.buylater.ui.add.AppTextField
-import com.buylater.ui.add.FieldBlock
-import com.buylater.ui.add.PrimaryButton
-import com.buylater.ui.add.StepTitle
-import com.buylater.ui.shared.form.CategoryFieldBlock
-import com.buylater.ui.shared.form.FestivalPillsBlock
-import com.buylater.ui.shared.form.MoreFieldsBlocks
-import com.buylater.ui.shared.form.PriceFieldsBlock
-import com.buylater.ui.shared.form.PriorityFieldBlock
-import com.buylater.ui.shared.form.ReminderDateField
+import com.buylater.ui.shared.form.formSheetContentChrome
 
-/**
- * 编辑商品表单（底部弹层）：名称、优先级、类型、价格、购物节、提醒日期、平台、链接、备注。
- *
- * 字段 UI 与添加商品流程共用 ui/shared/form 的组件块；保存时由调用方
- * （ProductDetailViewModel.updateProduct）重算状态并持久化。
- */
+private val ProductEditFormSaver = listSaver<ProductEditFormState, String>(
+    save = {
+        listOf(
+            it.title, it.reason, it.categoryId, it.priority.id, it.currentPrice,
+            it.targetPrice, it.festivalId.orEmpty(), it.reminderDate, it.platform, it.url, it.note,
+            Json.encodeToString(it.listIds), it.tags, it.seriesName, it.coolingDays?.toString().orEmpty(),
+            it.coolingChanged.toString(), it.festivalDate.orEmpty(),
+        )
+    },
+    restore = {
+        ProductEditFormState(
+            it[0], it[1], it[2], Priority.fromId(it[3]), it[4], it[5],
+            it[6].ifEmpty { null }, it[7], it[8], it[9], it[10],
+            Json.decodeFromString<List<String>>(it[11]), it[12], it[13], it[14].toIntOrNull(),
+            it[15].toBoolean(), it[16].ifEmpty { null },
+        )
+    },
+)
+
 @Composable
 fun EditConditionsSheet(
     product: Product,
     festivals: List<ShoppingFestival>,
     onSave: (Product) -> Unit,
     onDismiss: () -> Unit,
+    isSaving: Boolean = false,
+    saveError: String? = null,
+    lists: List<ShoppingList> = emptyList(),
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    var title by remember { mutableStateOf(product.title) }
-    var selectedPriority by remember { mutableStateOf(product.priority) }
-    var categoryId by remember { mutableStateOf(product.categoryId) }
-    var currentPrice by remember { mutableStateOf(product.currentPrice?.toString() ?: "") }
-    var targetPrice by remember { mutableStateOf(product.targetPrice?.toString() ?: "") }
-    var currentPriceError by remember { mutableStateOf<String?>(null) }
-    var targetPriceError by remember { mutableStateOf<String?>(null) }
-    var selectedFestivalId by remember { mutableStateOf(product.festivalId) }
-    var reminderDate by remember {
-        mutableStateOf(
-            product.reminderDate
-                ?.let { it.toLocalDate().toString() }
-                ?: "",
-        )
+    val initialProduct = remember(product.id) { product }
+    val initialState = remember(product.id) { ProductEditFormState.from(initialProduct) }
+    var state by rememberSaveable(product.id, stateSaver = ProductEditFormSaver) {
+        mutableStateOf(initialState)
     }
-    var note by remember { mutableStateOf(product.note ?: "") }
-    var platform by remember { mutableStateOf(product.platform ?: "") }
-    var url by remember { mutableStateOf(product.url ?: "") }
-
-    // 已有自定义类型（custom_ 前缀）作为附加 pill 展示，可在枚举与自定义之间切回
-    val customCategoryPill = remember(product.categoryId) {
-        if (product.categoryId.startsWith("custom_")) {
-            listOf(product.categoryId to product.categoryId.removePrefix("custom_"))
-        } else {
-            emptyList()
-        }
-    }
+    var showDiscardConfirm by rememberSaveable(product.id) { mutableStateOf(false) }
+    val hasChanges = state != initialState
+    val guardedSheet = rememberGuardedFormSheetState(
+        guardDismiss = { isSaving || hasChanges },
+        onDismissBlocked = { if (!isSaving) showDiscardConfirm = true },
+        onDismiss = onDismiss,
+    )
 
     AppBottomSheet(
         onDismiss = onDismiss,
-        sheetState = sheetState,
+        sheetState = guardedSheet.sheetState,
+        dragScale = FormSheetDragScale,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .background(AppCardBg)
-                .padding(horizontal = 24.dp)
-                .padding(top = 12.dp, bottom = 32.dp),
-        ) {
-            StepTitle(
-                title = "编辑商品",
-                subtitle = "名称、价格、购物节、平台等，随时调整。",
-            )
+        ProductEditForm(
+            state = state,
+            originalCategoryId = initialProduct.categoryId,
+            festivals = festivals,
+            lists = lists,
+            allowCooling = !initialProduct.isTerminal(),
+            onStateChange = { if (!isSaving) state = it },
+            onSave = { if (state.canSave && !isSaving) onSave(state.applyTo(initialProduct)) },
+            onClose = {
+                if (hasChanges) showDiscardConfirm = true else guardedSheet.dismissBypassingGuard()
+            },
+            isSaving = isSaving,
+            saveError = saveError,
+            modifier = Modifier.formSheetContentChrome(),
+        )
+    }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                // ===== 名称 =====
-                FieldBlock("名称") {
-                    AppTextField(
-                        value = title,
-                        onValueChange = { title = it },
-                        placeholder = "商品名称",
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    )
-                }
-
-                // ===== 优先级 =====
-                PriorityFieldBlock(
-                    priority = selectedPriority,
-                    onPriorityChange = { selectedPriority = it },
-                )
-
-                // ===== 商品类型 =====
-                CategoryFieldBlock(
-                    selectedCategoryId = categoryId,
-                    onCategorySelect = { categoryId = it },
-                    extraCategoryPills = customCategoryPill,
-                )
-
-                // ===== 价格 =====
-                PriceFieldsBlock(
-                    currentPrice = currentPrice,
-                    targetPrice = targetPrice,
-                    currentPriceError = currentPriceError,
-                    targetPriceError = targetPriceError,
-                    onCurrentPriceChange = { input ->
-                        val validated = validatePriceInput(input)
-                        currentPrice = validated ?: input
-                        currentPriceError =
-                            if (validated == null && input.isNotBlank()) "只能输入数字，最多两位小数" else null
-                    },
-                    onTargetPriceChange = { input ->
-                        val validated = validatePriceInput(input)
-                        targetPrice = validated ?: input
-                        targetPriceError =
-                            if (validated == null && input.isNotBlank()) "只能输入数字，最多两位小数" else null
-                    },
-                )
-
-                // ===== 目标购物节 =====
-                FestivalPillsBlock(
-                    selectedFestivalId = selectedFestivalId,
-                    festivals = festivals,
-                    onFestivalChange = { selectedFestivalId = it },
-                )
-
-                // ===== 提醒日期 =====
-                ReminderDateField(
-                    reminderDate = reminderDate,
-                    onReminderDateChange = { reminderDate = it },
-                    showClear = true,
-                    initialSelectedDateMillis = product.reminderDate?.toEpochMilli(),
-                )
-
-                // ===== 平台 / 链接 / 备注 =====
-                MoreFieldsBlocks(
-                    tags = "",
-                    onTagsChange = {},
-                    seriesName = "",
-                    onSeriesNameChange = {},
-                    platform = platform,
-                    onPlatformChange = { platform = it },
-                    url = url,
-                    onUrlChange = { url = it },
-                    note = note,
-                    onNoteChange = { note = it },
-                    showTagsAndSeries = false,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            PrimaryButton(
-                text = "保存",
-                enabled = title.isNotBlank() && currentPriceError == null && targetPriceError == null,
-                onClick = {
-                    onSave(
-                        product.copy(
-                            title = title.trim(),
-                            priority = selectedPriority,
-                            categoryId = categoryId,
-                            currentPrice = currentPrice.toDoubleOrNull(),
-                            targetPrice = targetPrice.toDoubleOrNull(),
-                            festivalId = selectedFestivalId,
-                            reminderDate = reminderDate.takeIf { it.isNotBlank() }
-                                ?.let { parseReminderDate(it) },
-                            platform = platform.trim().takeIf { it.isNotBlank() },
-                            url = url.trim().takeIf { it.isNotBlank() },
-                            note = note.trim().takeIf { it.isNotBlank() },
-                        ),
-                    )
-                },
-            )
-        }
+    if (showDiscardConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirm = false },
+            title = { Text("放弃编辑？") },
+            text = { Text("当前内容尚未保存，确定要放弃吗？") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardConfirm = false
+                    guardedSheet.dismissBypassingGuard()
+                }) { Text("放弃", color = AppAccentStrong) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardConfirm = false }) { Text("继续编辑") }
+            },
+        )
     }
 }

@@ -4,6 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.buylater.data.local.SearchHistoryStore
 import com.buylater.data.local.updateSearchHistory
+import com.buylater.core.util.AppClock
+import com.buylater.domain.repository.FestivalRepository
+import com.buylater.domain.model.withEffectiveStatus
+import com.buylater.domain.model.isActive
+import com.buylater.domain.model.categoryName
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ShoppingList
 import com.buylater.domain.repository.ProductRepository
@@ -27,6 +32,8 @@ class SearchViewModel @Inject constructor(
     productRepository: ProductRepository,
     shoppingListRepository: ShoppingListRepository,
     private val searchHistoryStore: SearchHistoryStore,
+    festivalRepository: FestivalRepository,
+    clock: AppClock = AppClock(),
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -40,13 +47,16 @@ class SearchViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             combine(
-                query,
-                history,
+                combine(query, history) { q, h -> q to h },
                 productRepository.getAllProducts(),
                 shoppingListRepository.getAllLists(),
-            ) { q, history, products, lists ->
+                festivalRepository.loadPresetFestivalsFlow(),
+                clock.now,
+            ) { search, rawProducts, lists, festivals, now ->
+                val (q, history) = search
+                val products = rawProducts.withEffectiveStatus(now, festivals)
                 val counts = lists.associate { list ->
-                    list.id to products.count { list.id in it.listIds }
+                    list.id to products.count { it.isActive() && list.id in it.listIds }
                 }
                 val trimmed = q.trim().lowercase()
                 if (trimmed.isEmpty()) {
@@ -64,7 +74,11 @@ class SearchViewModel @Inject constructor(
                         matchedProducts = products.filter { p ->
                             p.title.lowercase().contains(trimmed) ||
                                 p.note?.lowercase()?.contains(trimmed) == true ||
-                                p.reason?.lowercase()?.contains(trimmed) == true
+                                p.reason?.lowercase()?.contains(trimmed) == true ||
+                                p.categoryName().lowercase().contains(trimmed) ||
+                                p.platform?.lowercase()?.contains(trimmed) == true ||
+                                p.tags.any { it.lowercase().contains(trimmed) } ||
+                                p.seriesName?.lowercase()?.contains(trimmed) == true
                         },
                         matchedLists = lists.filter { l ->
                             l.name.lowercase().contains(trimmed) ||

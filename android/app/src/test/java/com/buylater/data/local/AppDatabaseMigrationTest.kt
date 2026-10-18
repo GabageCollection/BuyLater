@@ -21,6 +21,25 @@ import java.sql.DriverManager
 @RunWith(JUnit4::class)
 class AppDatabaseMigrationTest {
 
+    @Test
+    fun `完整迁移链到10保留商品并增加可空节日日期`() {
+        val path = tempFolder.root.absolutePath + "/full_chain.db"
+        createV2Schema(path)
+        insertProductV2(path, "legacy", 3, "https://example.com/item", 99.99, null, null, null)
+        listOf(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
+            MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10).forEach { runMigration(path, it) }
+        DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeQuery("SELECT id, title, festivalDate FROM products WHERE id = 'legacy'").use {
+                    assertTrue(it.next()); assertEquals("商品legacy", it.getString("title")); assertNull(it.getString("festivalDate"))
+                }
+                statement.executeQuery("SELECT COUNT(*) FROM shopping_lists WHERE id = 'default'").use {
+                    assertTrue(it.next()); assertEquals(1, it.getInt(1))
+                }
+            }
+        }
+    }
+
     @get:Rule
     val tempFolder = TemporaryFolder()
 

@@ -42,6 +42,7 @@ fun ProductEntity.toDomain(listIds: List<String>): Product = Product(
     purchasedAt = purchasedAt?.let { Instant.ofEpochMilli(it) },
     purchasedPrice = purchasedPrice,
     abandonedReason = abandonedReason,
+    festivalDate = festivalDate,
 )
 
 fun ProductWithLists.toDomain(): Product = product.toDomain(listIds = lists.map { it.id })
@@ -71,6 +72,7 @@ fun Product.toEntity(): ProductEntity = ProductEntity(
     purchasedAt = purchasedAt?.toEpochMilli(),
     purchasedPrice = purchasedPrice,
     abandonedReason = abandonedReason,
+    festivalDate = festivalDate,
     // 列保留（schema/备份兼容），领域层不再读该字段，写出恒定值 createdAt
     lastActionAt = createdAt.toEpochMilli(),
 )

@@ -1,102 +1,103 @@
 package com.buylater.ui.lists
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
+import com.buylater.ui.products.StatusGroupFilter
+import com.buylater.ui.add.PurchaseDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.buylater.R
 import com.buylater.core.design.Dimens
 import com.buylater.core.design.animation.pressableClickable
 import com.buylater.core.theme.*
-import com.buylater.domain.model.DEFAULT_LIST_ID
-import com.buylater.domain.model.ListSortRule
 import com.buylater.ui.lists.components.ListsView
+import com.buylater.domain.model.Product
+import com.buylater.domain.model.ProductAction
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
 @Composable
 fun ListsScreen(
     onListClick: (String) -> Unit,
+    onProductClick: (String) -> Unit,
+    onAllProductsClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onFilteredProductsClick: (StatusGroupFilter?) -> Unit = { onAllProductsClick() },
     viewModel: ListsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var pendingPurchase by remember { mutableStateOf<Product?>(null) }
+    val today = uiState.now.atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    val weekday = today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.CHINA)
 
     Column(modifier = Modifier.fillMaxSize().background(AppWarmBg)) {
-        // 标题 + 设置入口 + 新建清单
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "清单",
-                style = MaterialTheme.typography.displaySmall,
-                color = AppFg,
-                modifier = Modifier.weight(1f),
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${today.monthValue}月${today.dayOfMonth}日 · $weekday · 共 ${uiState.activeProductCount} 件在清单里",
+                    style = AppNumLabel,
+                    color = AppFgSecondary,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(text = "概览", style = AppPageTitle, color = AppFg)
+            }
             TopActionButton(
-                icon = Icons.Default.Settings,
+                icon = R.drawable.ic_settings,
                 contentDescription = "设置",
-                tint = AppFgMuted,
+                tint = AppFgSecondary,
                 onClick = onSettingsClick,
-            )
-            TopActionButton(
-                icon = Icons.Default.Add,
-                contentDescription = "新建清单",
-                tint = AppFg,
-                onClick = viewModel::showAddSheet,
             )
         }
 
         ListsView(
             uiState = uiState,
             onListClick = onListClick,
+            onProductClick = onProductClick,
+            onAllProductsClick = onAllProductsClick,
+            onCoolAgain = { viewModel.decide(it, ProductAction.CoolAgain) },
+            onBuy = { pendingPurchase = it },
+            onAbandon = { viewModel.decide(it, ProductAction.Abandon) },
+            onDecisionClick = { onFilteredProductsClick(StatusGroupFilter.DECIDABLE) },
+            onWaitingClick = { onFilteredProductsClick(StatusGroupFilter.WAITING) },
         )
     }
 
-    if (uiState.showAddSheet) {
-        val editing = uiState.editingList
-        AddEditListSheet(
-            list = editing,
-            onDismiss = viewModel::dismissSheet,
-            onSave = { name, color, budget, sortRuleId, desc ->
-                if (editing != null) {
-                    viewModel.updateList(
-                        editing.copy(
-                            name = name,
-                            colorHex = color,
-                            budgetCap = budget,
-                            sortRule = ListSortRule.fromId(sortRuleId),
-                            description = desc,
-                        )
-                    )
-                } else {
-                    viewModel.createList(name, color, budget, sortRuleId, desc)
-                }
-            },
-            // 默认清单不可删除（数据层另有保护，这里隐藏 UI 入口）
-            onDelete = editing?.takeIf { it.id != DEFAULT_LIST_ID }?.let { { viewModel.deleteList(it); viewModel.dismissSheet() } },
-        )
+    pendingPurchase?.let { product ->
+        PurchaseDialog(product, isSaving = product.id in uiState.busyProductIds,
+            error = uiState.actionError, onDismiss = { pendingPurchase = null },
+            onConfirm = { price -> viewModel.decide(product, ProductAction.MarkAsBought, price) })
+        androidx.compose.runtime.LaunchedEffect(uiState.decisionProducts, uiState.busyProductIds) {
+            if (product.id !in uiState.busyProductIds && uiState.actionError == null && uiState.decisionProducts.none { it.id == product.id }) pendingPurchase = null
+        }
     }
 }
 
 @Composable
 private fun TopActionButton(
-    icon: ImageVector,
+    icon: Int,
     contentDescription: String,
     tint: Color,
     onClick: () -> Unit,
@@ -110,11 +111,11 @@ private fun TopActionButton(
             .pressableClickable(onClick = onClick, haptic = false),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
+        Image(
+            painter = painterResource(id = icon),
             contentDescription = contentDescription,
-            tint = tint,
             modifier = Modifier.size(22.dp),
+            colorFilter = ColorFilter.tint(tint),
         )
     }
 }

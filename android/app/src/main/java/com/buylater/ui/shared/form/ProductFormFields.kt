@@ -3,18 +3,28 @@
 package com.buylater.ui.shared.form
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.buylater.core.theme.AppCardBg
+import com.buylater.core.theme.AppBorder
+import com.buylater.core.theme.PillCorner
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -33,19 +43,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardType
+import com.buylater.core.design.Dimens
+import com.buylater.core.design.ProductCategoryIcon
 import com.buylater.core.design.SelectablePill
 import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.design.animation.pressableClickable
 import com.buylater.core.design.parseColorHex
+import com.buylater.core.theme.AppAccentStrong
 import com.buylater.core.theme.AppFg
 import com.buylater.core.theme.AppFgMuted
 import com.buylater.core.theme.AppFgSecondary
 import com.buylater.core.theme.AppShapes
+import com.buylater.core.theme.AppNumValue
 import com.buylater.core.util.formatFestivalDate
 import com.buylater.core.util.localDateFromPickerMillis
 import com.buylater.domain.model.Priority
@@ -55,7 +70,12 @@ import com.buylater.domain.model.ShoppingList
 import com.buylater.ui.add.AppTextField
 import com.buylater.ui.add.FieldBlock
 
-/** 价格双字段（当前价格 / 目标价格），输入校验由调用方负责（见 core/util 的 validatePriceInput） */
+/**
+ * 价格字段（当前价格 / 目标价格），输入校验由调用方负责（见 core/util 的 validatePriceInput）。
+ *
+ * 两个字段总是一起出现（顺序：当前价 → 目标价）：同时给出才能算出"是否已到目标价"。
+ * 不要再给本组件加"只显示一半"的开关（添加流程用的是 `AddProductSteps.kt` 里的单个"目标价格"字段）。
+ */
 @Composable
 fun PriceFieldsBlock(
     currentPrice: String,
@@ -66,32 +86,43 @@ fun PriceFieldsBlock(
     onTargetPriceChange: (String) -> Unit,
 ) {
     FieldBlock("价格") {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AppTextField(
-                value = currentPrice,
-                onValueChange = onCurrentPriceChange,
-                placeholder = "当前价格",
-                modifier = Modifier.weight(1f),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Next,
-                ),
-                isError = currentPriceError != null,
-                errorText = currentPriceError,
-            )
-            AppTextField(
-                value = targetPrice,
-                onValueChange = onTargetPriceChange,
-                placeholder = "目标价格",
-                modifier = Modifier.weight(1f),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Next,
-                ),
-                isError = targetPriceError != null,
-                errorText = targetPriceError,
-            )
+        BoxWithConstraints {
+            val stacked = maxWidth < 300.dp || LocalDensity.current.fontScale > 1.3f
+            val fields: @Composable (Modifier) -> Unit = { fieldModifier ->
+                PriceInputField("当前价格", currentPrice, currentPriceError, onCurrentPriceChange, fieldModifier)
+                PriceInputField("目标价格", targetPrice, targetPriceError, onTargetPriceChange, fieldModifier)
+            }
+            if (stacked) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { fields(Modifier) }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { fields(Modifier.weight(1f)) }
+            }
         }
+    }
+}
+
+@Composable
+private fun PriceInputField(
+    label: String,
+    value: String,
+    error: String?,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = AppFgSecondary)
+        AppTextField(
+            value = value,
+            onValueChange = onValueChange,
+            placeholder = "未填写",
+            textStyle = AppNumValue,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Decimal,
+                imeAction = ImeAction.Next,
+            ),
+            isError = error != null,
+            errorText = error,
+        )
     }
 }
 
@@ -114,6 +145,7 @@ fun FestivalPillsBlock(
                     selected = selected,
                     onClick = { onFestivalChange(if (selected) null else festival.id) },
                     leadingDotColor = Color(festival.color),
+                    variant = com.buylater.core.design.SelectablePillVariant.OUTLINED,
                 )
             }
         }
@@ -128,34 +160,32 @@ fun FestivalPillsBlock(
 fun ReminderDateField(
     reminderDate: String,
     onReminderDateChange: (String) -> Unit,
-    showClear: Boolean = false,
+    showClear: Boolean = true,
     initialSelectedDateMillis: Long? = null,
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialSelectedDateMillis)
+    androidx.compose.runtime.LaunchedEffect(reminderDate) {
+        datePickerState.selectedDateMillis = reminderDate.takeIf { it.isNotBlank() }?.let {
+            runCatching { java.time.LocalDate.parse(it).toEpochDay() * 86_400_000L }.getOrNull()
+        }
+    }
 
     FieldBlock("提醒日期") {
-        AppTextField(
-            value = reminderDate,
-            onValueChange = {},
-            placeholder = "选择日期",
-            readOnly = true,
-            trailingIcon = {
-                Icon(
-                    imageVector = Icons.Default.CalendarMonth,
-                    contentDescription = "选择日期",
-                    tint = AppFgMuted,
-                    modifier = Modifier.pressableClickable(
-                        onClick = { showDatePicker = true },
-                        haptic = false,
-                    ),
-                )
-            },
-            modifier = Modifier.pressableClickable(
-                onClick = { showDatePicker = true },
-                haptic = false,
-            ),
-        )
+        Surface(
+            onClick = { showDatePicker = true },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+            shape = RoundedCornerShape(PillCorner),
+            color = AppCardBg,
+            border = androidx.compose.foundation.BorderStroke(1.dp, AppBorder),
+        ) {
+            Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(reminderDate.ifBlank { "选择日期" }, style = AppNumValue,
+                    color = if (reminderDate.isBlank()) AppFgMuted else AppFg,
+                    modifier = Modifier.weight(1f))
+                Icon(Icons.Default.CalendarMonth, contentDescription = "选择日期", tint = AppFgMuted)
+            }
+        }
         if (showClear) {
             AnimatedVisibility(
                 visible = reminderDate.isNotBlank(),
@@ -169,7 +199,10 @@ fun ReminderDateField(
                     modifier = Modifier
                         .clip(AppShapes.extraSmall)
                         .pressableClickable(onClick = { onReminderDateChange("") }, haptic = false)
-                        .padding(vertical = 4.dp),
+                        .padding(horizontal = 4.dp)
+                        // 文字只有 20dp 高，撑到 Dimens.TouchTarget 才点得中（文字居中，视觉位置不变）
+                        .heightIn(min = Dimens.TouchTarget)
+                        .wrapContentHeight(Alignment.CenterVertically),
                 )
             }
         }
@@ -201,7 +234,6 @@ fun ReminderDateField(
  * 商品类型字段：枚举 pill 组 + 可选自定义类型输入。
  *
  * @param selectedCategoryId 当前选中的类型 id（枚举 id 或自定义 id）
- * @param visibleCategories 展示的枚举范围（添加流程只展示前 8 个，编辑弹窗全量）
  * @param extraCategoryPills 枚举之外的附加 pill（id 到显示名），如编辑已有商品的自定义类型
  * @param allowCustomInput 是否提供"自定义类型"输入（添加流程开启，编辑弹窗关闭）
  */
@@ -209,7 +241,7 @@ fun ReminderDateField(
 fun CategoryFieldBlock(
     selectedCategoryId: String,
     onCategorySelect: (String) -> Unit,
-    visibleCategories: List<ProductCategory> = ProductCategory.entries.toList(),
+    categories: List<ProductCategory> = ProductCategory.entries,
     extraCategoryPills: List<Pair<String, String>> = emptyList(),
     customCategoryName: String = "",
     onCustomCategoryChange: (String) -> Unit = {},
@@ -222,12 +254,18 @@ fun CategoryFieldBlock(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            visibleCategories.forEach { category ->
-                val selected = selectedCategoryId == category.id
+            categories.forEach { category ->
+                val selected = selectedCategoryId == category.id && customCategoryName.isBlank()
                 SelectablePill(
                     label = category.displayName,
                     selected = selected,
                     onClick = { onCategorySelect(category.id) },
+                    leadingContent = {
+                        ProductCategoryIcon(
+                            categoryId = category.id,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
                 )
             }
             extraCategoryPills.forEach { (id, name) ->
@@ -237,29 +275,21 @@ fun CategoryFieldBlock(
                     onClick = { onCategorySelect(id) },
                 )
             }
-        }
-        if (allowCustomInput) {
-            if (!showCustomInput && customCategoryName.isBlank()) {
-                Text(
-                    "+ 自定义类型",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AppFgSecondary,
-                    modifier = Modifier
-                        .clip(AppShapes.extraSmall)
-                        .pressableClickable(onClick = { showCustomInput = true }, haptic = false)
-                        .padding(vertical = 4.dp),
-                )
-            }
-            AnimatedVisibility(
-                visible = showCustomInput || customCategoryName.isNotBlank(),
-                enter = expandVertically(AnimationTokens.tweenEmphasized()) + fadeIn(AnimationTokens.fadeIn()),
-                exit = shrinkVertically(AnimationTokens.tweenStandard()) + fadeOut(AnimationTokens.tweenStandard()),
-            ) {
-                AppTextField(
-                    value = customCategoryName,
-                    onValueChange = onCustomCategoryChange,
-                    placeholder = "自定义类型",
-                )
+            if (allowCustomInput) {
+                if (!showCustomInput && customCategoryName.isBlank()) {
+                    SelectablePill(
+                        label = "+ 自定义类型",
+                        selected = false,
+                        onClick = { showCustomInput = true },
+                    )
+                } else {
+                    AppTextField(
+                        value = customCategoryName,
+                        onValueChange = onCustomCategoryChange,
+                        placeholder = "自定义类型",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
@@ -272,14 +302,13 @@ fun PriorityFieldBlock(
     onPriorityChange: (Priority) -> Unit,
 ) {
     FieldBlock("优先级") {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Priority.entries.forEach { entry ->
                 val selected = priority == entry
                 SelectablePill(
                     label = entry.displayName,
                     selected = selected,
                     onClick = { onPriorityChange(entry) },
-                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -311,12 +340,15 @@ fun CoolingPeriodFieldBlock(
     }
 }
 
-/** 加入清单 pill 组（带清单颜色圆点） */
+/** 加入清单 pill 组（单选，带清单颜色圆点） */
 @Composable
 fun ListSelectionFieldBlock(
     lists: List<ShoppingList>,
-    selectedListIds: List<String>,
-    onToggleList: (String) -> Unit,
+    selectedListId: String?,
+    onSelectList: (String) -> Unit,
+    onCreateList: (() -> Unit)? = null,
+    isCreating: Boolean = false,
+    createError: String? = null,
 ) {
     FieldBlock("加入清单") {
         FlowRow(
@@ -324,13 +356,22 @@ fun ListSelectionFieldBlock(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             lists.forEach { list ->
-                val selected = list.id in selectedListIds
+                val selected = list.id == selectedListId
                 SelectablePill(
                     label = list.name,
                     selected = selected,
-                    onClick = { onToggleList(list.id) },
-                    leadingDotColor = parseColorHex(list.colorHex),
+                    onClick = { onSelectList(list.id) },
                 )
+            }
+            if (onCreateList != null) {
+                SelectablePill(
+                    label = if (isCreating) "创建中..." else "+ 新建清单",
+                    selected = false,
+                    onClick = onCreateList,
+                )
+            }
+            if (createError != null) {
+                Text(createError, style = MaterialTheme.typography.bodySmall, color = AppAccentStrong)
             }
         }
     }
@@ -353,6 +394,7 @@ fun MoreFieldsBlocks(
     note: String,
     onNoteChange: (String) -> Unit,
     showTagsAndSeries: Boolean = true,
+    urlError: String? = null,
 ) {
     if (showTagsAndSeries) {
         FieldBlock("标签") {
@@ -390,6 +432,7 @@ fun MoreFieldsBlocks(
     FieldBlock("商品链接") {
         AppTextField(
             value = url,
+            isError = urlError != null, errorText = urlError,
             onValueChange = onUrlChange,
             placeholder = "https://...",
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),

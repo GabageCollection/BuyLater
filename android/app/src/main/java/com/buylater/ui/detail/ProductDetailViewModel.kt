@@ -17,8 +17,12 @@ import com.buylater.domain.usecase.SaveProductUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import java.time.Instant
 import javax.inject.Inject
+import com.buylater.core.util.AppClock
+import com.buylater.domain.model.boundFestivalDate
+import kotlinx.coroutines.Job
 
 data class ProductDetailUiState(
     val product: Product? = null,
@@ -27,9 +31,16 @@ data class ProductDetailUiState(
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
     val editMode: Boolean = false,
+    val isSavingEdit: Boolean = false,
+    val editSaveError: String? = null,
     val showDeleteConfirm: Boolean = false,
     val showAbandonDialog: Boolean = false,
     val showBuyDialog: Boolean = false,
+    val showRecaptureConfirm: Boolean = false,
+    val isActionRunning: Boolean = false,
+    val actionError: String? = null,
+    val deleted: Boolean = false,
+    val now: Instant = Instant.now(),
 )
 
 @HiltViewModel
@@ -40,6 +51,7 @@ class ProductDetailViewModel @Inject constructor(
     private val executeProductActionUseCase: ExecuteProductActionUseCase,
     private val saveProductUseCase: SaveProductUseCase,
     private val exactReminderPlanner: ExactReminderPlanner,
+    clock: AppClock = AppClock(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProductDetailUiState())
@@ -49,7 +61,10 @@ class ProductDetailViewModel @Inject constructor(
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val events: SharedFlow<String> = _events.asSharedFlow()
 
+    private var productJob: Job? = null
+
     init {
+        viewModelScope.launch { clock.now.collect { now -> _uiState.update { it.copy(now = now) } } }
         viewModelScope.launch {
             shoppingListRepository.getAllLists()
                 .collect { lists -> _uiState.update { it.copy(availableLists = lists) } }
@@ -61,11 +76,12 @@ class ProductDetailViewModel @Inject constructor(
     }
 
     fun loadProduct(productId: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+        productJob?.cancel()
+        productJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             productRepository.getProductById(productId).collect { product ->
                 if (product != null) {
-                    _uiState.update { it.copy(product = product, isLoading = false) }
+                    _uiState.update { it.copy(product = product, isLoading = false, errorMessage = null) }
                 } else {
                     _uiState.update { it.copy(isLoading = false, errorMessage = "找不到该商品") }
                 }
@@ -75,32 +91,38 @@ class ProductDetailViewModel @Inject constructor(
 
     /** 切换编辑模式（打开/关闭编辑条件表单）。 */
     fun toggleEditMode() {
-        _uiState.update { it.copy(editMode = !it.editMode) }
+        if (_uiState.value.isSavingEdit || _uiState.value.isActionRunning) return
+        _uiState.update { it.copy(editMode = !it.editMode, editSaveError = null) }
     }
 
     fun enterEditMode() {
-        _uiState.update { it.copy(editMode = true) }
+        _uiState.update { it.copy(editMode = true, editSaveError = null) }
     }
 
     fun toggleDeleteConfirm() {
+        if (_uiState.value.isActionRunning) return
         _uiState.update { it.copy(showDeleteConfirm = !it.showDeleteConfirm) }
     }
 
     fun toggleAbandonDialog() {
+        if (_uiState.value.isActionRunning) return
         _uiState.update { it.copy(showAbandonDialog = !it.showAbandonDialog) }
     }
 
     fun toggleBuyDialog() {
+        if (_uiState.value.isActionRunning) return
         _uiState.update { it.copy(showBuyDialog = !it.showBuyDialog) }
     }
 
     /** 执行指定操作。 */
     fun executeAction(action: ProductAction) {
+        if (_uiState.value.isActionRunning || _uiState.value.isSavingEdit) return
         when (action) {
             ProductAction.MarkAsBought, ProductAction.BuyEarly -> toggleBuyDialog()
             ProductAction.Abandon -> toggleAbandonDialog()
             ProductAction.DeleteProduct -> toggleDeleteConfirm()
-            ProductAction.EditConditions -> enterEditMode()
+            ProductAction.EditConditions, ProductAction.WaitForPrice, ProductAction.WaitForFestival -> enterEditMode()
+            ProductAction.ReCapture -> _uiState.update { it.copy(showRecaptureConfirm = true) }
             else -> applyAction(action)
         }
     }
@@ -109,12 +131,31 @@ class ProductDetailViewModel @Inject constructor(
     private fun applyAction(action: ProductAction) {
         val product = _uiState.value.product ?: return
         val updated = executeProductActionUseCase(product, action)
-        if (updated != product) {
-            viewModelScope.launch {
-                saveProductUseCase.update(updated)
-                exactReminderPlanner.planFor(updated)
-            }
+        if (updated == product) return
+        runAction { saveAndPlanReminder(updated) }
+    }
+
+    fun dismissRecapture() { _uiState.update { it.copy(showRecaptureConfirm = false) } }
+    fun confirmRecapture() {
+        if (_uiState.value.isActionRunning) return
+        applyAction(ProductAction.ReCapture)
+        dismissRecapture()
+    }
+
+    private fun runAction(block: suspend () -> Unit) {
+        if (_uiState.value.isActionRunning || _uiState.value.isSavingEdit) return
+        _uiState.update { it.copy(isActionRunning = true, actionError = null) }
+        viewModelScope.launch {
+            try { block() }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _uiState.update { it.copy(actionError = "操作未完成，请重试") } }
+            finally { _uiState.update { it.copy(isActionRunning = false) } }
         }
+    }
+
+    private suspend fun saveAndPlanReminder(product: Product) {
+        saveProductUseCase.update(product)
+        exactReminderPlanner.planFor(product)
     }
 
     /** 标记已购买，可输入实际成交价。 */
@@ -125,9 +166,8 @@ class ProductDetailViewModel @Inject constructor(
             action = ProductAction.MarkAsBought,
             actualPrice = actualPrice,
         )
-        viewModelScope.launch {
-            saveProductUseCase.update(updated)
-            exactReminderPlanner.planFor(updated)
+        runAction {
+            saveAndPlanReminder(updated)
             _events.tryEmit(
                 actualPrice?.let { "已标记购买，实付 ¥${formatEventPrice(it)}" } ?: "已标记购买"
             )
@@ -143,9 +183,9 @@ class ProductDetailViewModel @Inject constructor(
             action = ProductAction.Abandon,
             abandonReason = reason,
         )
-        viewModelScope.launch {
-            saveProductUseCase.update(updated)
-            exactReminderPlanner.planFor(updated)
+        runAction {
+            saveAndPlanReminder(updated)
+            _uiState.update { it.copy(showAbandonDialog = false) }
             // 正反馈：放弃一件商品 = 省下了它的价格
             val savedPrice = product.currentPrice ?: product.targetPrice
             _events.tryEmit(
@@ -159,22 +199,37 @@ class ProductDetailViewModel @Inject constructor(
      * 用内置 + 自定义合并购物节列表重算状态后持久化。
      */
     fun updateProduct(product: Product) {
+        if (_uiState.value.isSavingEdit || _uiState.value.isActionRunning) return
+        _uiState.update { it.copy(isSavingEdit = true, editSaveError = null) }
         viewModelScope.launch {
-            val now = Instant.now()
-            val finalStatus = computePersistentStatus(product, now, festivalRepository.loadPresetFestivals())
-            val finalProduct = product.copy(status = finalStatus, updatedAt = now)
-            saveProductUseCase.update(finalProduct)
-            exactReminderPlanner.planFor(finalProduct)
-            _uiState.update { it.copy(editMode = false) }
+            try {
+                val now = Instant.now()
+                val original = _uiState.value.product
+                val festivals = _uiState.value.availableFestivals
+                val bound = if (product.festivalId == null) null else product.festivalDate
+                    ?: if (product.festivalId == original?.festivalId) original.boundFestivalDate(festivals, now)?.toString()
+                    else festivals.find { it.id == product.festivalId }?.date
+                val draft = product.copy(festivalDate = bound)
+                val finalStatus = computePersistentStatus(draft, now, festivals)
+                val finalProduct = draft.copy(status = finalStatus, updatedAt = now)
+                saveAndPlanReminder(finalProduct)
+                _uiState.update { it.copy(editMode = false) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _uiState.update { it.copy(editSaveError = "保存未完成，请重试。") }
+            } finally {
+                _uiState.update { it.copy(isSavingEdit = false) }
+            }
         }
     }
 
     fun deleteProduct() {
         val product = _uiState.value.product ?: return
-        viewModelScope.launch {
+        runAction {
             productRepository.deleteProduct(product)
             exactReminderPlanner.cancelFor(product.id)
-            _uiState.update { it.copy(showDeleteConfirm = false) }
+            _uiState.update { it.copy(showDeleteConfirm = false, deleted = true) }
         }
     }
 }

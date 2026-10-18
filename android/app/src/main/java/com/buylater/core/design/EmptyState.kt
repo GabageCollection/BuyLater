@@ -20,9 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.buylater.core.design.animation.AnimationTokens
+import com.buylater.core.theme.AppFg
 import com.buylater.core.theme.AppFgSecondary
+import com.buylater.core.theme.AppEmptyStateIcon
 
 /**
  * 温和的空状态：用引导性问题替代“暂无数据”。
@@ -33,6 +34,9 @@ fun EmptyState(
     message: String,
     modifier: Modifier = Modifier,
     visible: Boolean = true,
+    carded: Boolean = false,
+    title: String? = null,
+    subtitle: String? = null,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -43,8 +47,9 @@ fun EmptyState(
         ),
         exit = fadeOut(AnimationTokens.exit()),
     ) {
-        // 系统"移除动画"时不启动图标浮动无限循环
-        val floatOffset by if (AnimationTokens.isMotionEnabled) {
+        // 卡片模式不绘制图标，或系统移除动画时，不启动浮动循环。
+        // 从卡片模式切回图标模式时，浮动动画从初始位置重新开始。
+        val floatOffset by if (!carded && AnimationTokens.isMotionEnabled) {
             val infiniteTransition = rememberInfiniteTransition(label = "emptyIconFloat")
             val floatDuration = (3200 * AnimationTokens.motionScale).toInt()
             infiniteTransition.animateFloat(
@@ -65,24 +70,38 @@ fun EmptyState(
         }
 
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (carded) Modifier.cardChrome() else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = if (carded) Modifier.padding(horizontal = 20.dp, vertical = 28.dp) else Modifier,
             ) {
+                if (!carded) {
+                    Text(
+                        text = icon,
+                        fontSize = AppEmptyStateIcon,
+                        modifier = Modifier.graphicsLayer { translationY = floatOffset },
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+                if (carded && title != null) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = AppFg,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
                 Text(
-                    text = icon,
-                    fontSize = 44.sp,
-                    modifier = Modifier.graphicsLayer { translationY = floatOffset },
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = subtitle ?: message,
+                    style = MaterialTheme.typography.bodySmall,
                     color = AppFgSecondary,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 40.dp),
+                    modifier = Modifier.padding(horizontal = if (carded) 0.dp else 40.dp),
                 )
             }
         }

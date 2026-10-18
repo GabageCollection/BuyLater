@@ -11,6 +11,7 @@ import com.buylater.data.repository.toDomain
 import com.buylater.domain.repository.FestivalRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import com.buylater.domain.model.boundFestivalDate
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.ShoppingFestival
@@ -47,13 +48,13 @@ class ReminderWorker @AssistedInject constructor(
         val festivals = festivalRepository.loadPresetFestivals()
 
         // 购物节临近提醒：同一节日聚合成一条
-        val festivalItems = mutableMapOf<String, MutableList<Product>>()
+        val festivalItems = mutableMapOf<Pair<String, String>, MutableList<Product>>()
         for (product in products) {
             if (product.isTerminal()) continue
 
             val festivalId = product.festivalId
             if (festivalId != null && ReminderRules.isFestivalApproaching(product, festivals, now)) {
-                festivalItems.getOrPut(festivalId) { mutableListOf() }.add(product)
+                festivalItems.getOrPut(festivalId to product.boundFestivalDate(festivals, now)!!.toString()) { mutableListOf() }.add(product)
             }
 
             // 冷静期结束提醒：允许 Worker 延迟三天内补发，并按截止时间去重。
@@ -81,8 +82,8 @@ class ReminderWorker @AssistedInject constructor(
             }
         }
 
-        for ((festivalId, items) in festivalItems) {
-            val festival = festivals.find { it.id == festivalId } ?: continue
+        for ((key, items) in festivalItems) {
+            val festival = festivals.find { it.id == key.first }?.copy(date = key.second) ?: continue
             notifyOnce(
                 key = "festival:${festival.id}:${festival.date}",
                 title = "${festival.name}快到了",
@@ -119,9 +120,9 @@ object ReminderRules {
         festivals: List<ShoppingFestival>,
         now: Instant,
     ): Boolean {
-        val festivalId = product.festivalId ?: return false
-        val today = now.toLocalDate()
-        return festivals.any { it.id == festivalId && getDaysUntil(it.date, today) in 1..3 }
+        if (product.coolingEndAt?.isAfter(now) == true) return false
+        val date = product.boundFestivalDate(festivals, now) ?: return false
+        return ChronoUnit.DAYS.between(now.toLocalDate(), date) in 1..3
     }
 
     fun isCoolingEndDue(product: Product, now: Instant): Boolean {
@@ -131,6 +132,7 @@ object ReminderRules {
     }
 
     fun isReminderDateDue(product: Product, now: Instant): Boolean {
+        if (product.coolingEndAt?.isAfter(now) == true) return false
         val reminderDate = product.reminderDate ?: return false
         return ChronoUnit.DAYS.between(reminderDate.toLocalDate(), now.toLocalDate()) in 0..3
     }

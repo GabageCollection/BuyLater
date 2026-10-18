@@ -9,6 +9,9 @@ import com.buylater.data.backup.BackupManager
 import com.buylater.data.local.SettingsPreferences
 import com.buylater.data.local.entity.ProductEntity
 import com.buylater.data.local.entity.ShoppingListEntity
+import io.mockk.every
+import kotlinx.coroutines.flow.flow
+import com.buylater.data.local.SettingsSnapshot
 import io.mockk.coEvery
 import io.mockk.coVerify
 import com.buylater.testing.MainDispatcherRule
@@ -34,6 +37,9 @@ class SettingsViewModelTest {
     @Before
     fun setup() {
         settingsPreferences = mockk(relaxed = true)
+        every { settingsPreferences.preferencesFlow } returns flow {
+            emit(SettingsSnapshot(settingsPreferences.themeMode().name, settingsPreferences.getNotificationsEnabled()))
+        }
         appContext = mockk(relaxed = true)
         backupManager = mockk()
         coEvery { settingsPreferences.themeMode() } returns SettingsPreferences.ThemeMode.SYSTEM

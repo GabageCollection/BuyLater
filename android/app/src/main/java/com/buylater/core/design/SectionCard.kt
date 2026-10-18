@@ -28,7 +28,7 @@ fun SectionCard(
         modifier = modifier
             .fillMaxWidth()
             .cardChrome()
-            .padding(Dimens.CardPadding),
+            .padding(Dimens.DetailSectionCardPadding),
     ) {
         Text(
             title,

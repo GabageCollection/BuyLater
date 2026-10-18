@@ -9,13 +9,19 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.decodeFromJsonElement
+import com.buylater.core.util.MAX_AMOUNT
 import java.time.LocalDate
 
 /**
- * 备份文件（v2）的顶层结构。
+ * 备份文件（v3，兼容完整的 v1/v2）的顶层结构。
  * ```json
  * {
- *   "version": 2,
+ *   "version": 3,
+ *   "format": "BuyLater",
  *   "exportedAt": 1752800000000,
  *   "products": [ { ...ProductEntity 全部字段 } ],
  *   "shoppingLists": [ { ...ShoppingListEntity 全部字段 } ],
@@ -24,10 +30,11 @@ import java.time.LocalDate
  *   "settings": { ... }
  * }
  * ```
- * 所有字段都有默认值，因此旧版本缺字段的备份仍可解析。
+ * 实体新增字段使用默认值兼容旧记录；顶层版本和三张表结构必须存在，避免把无关 JSON 当成空备份。
  */
 @Serializable
 data class BackupFile(
+    val format: String = "BuyLater",
     val version: Int = BackupSerializer.BACKUP_VERSION,
     val exportedAt: Long = 0L,
     val products: List<ProductEntity> = emptyList(),
@@ -48,7 +55,7 @@ data class BackupFile(
  */
 object BackupSerializer {
 
-    const val BACKUP_VERSION = 2
+    const val BACKUP_VERSION = 3
 
     // 与数据库迁移中的既有默认保持一致
     private const val DEFAULT_CATEGORY_ID = "other"       // ProductCategory.OTHER.id
@@ -81,7 +88,16 @@ object BackupSerializer {
      */
     fun fromJson(text: String, now: Long = System.currentTimeMillis()): BackupData {
         val file = try {
-            json.decodeFromString<BackupFile>(text)
+            val root = json.parseToJsonElement(text) as? JsonObject
+                ?: throw invalid("根节点必须是备份对象")
+            if ("version" !in root || listOf("products", "shoppingLists", "crossRefs").any { root[it] !is JsonArray }) {
+                throw invalid("缺少备份版本或商品、清单、关联数据，不是完整的 BuyLater 备份")
+            }
+            val parsed = json.decodeFromJsonElement<BackupFile>(root)
+            if (parsed.version >= 3 && root["format"]?.jsonPrimitive?.content != "BuyLater") {
+                throw invalid("备份标识无效")
+            }
+            parsed
         } catch (e: SerializationException) {
             throw invalid(e.message?.let { "内容格式不合法（$it）" } ?: "不是合法的 JSON 文件")
         } catch (e: IllegalArgumentException) {
@@ -129,19 +145,21 @@ object BackupSerializer {
             throw invalid("存在指向不存在商品或清单的关联")
         }
 
-        val statuses = setOf("captured", "cooling", "review_due", "waiting_price", "waiting_festival", "ready_to_buy", "bought", "abandoned")
+        val statuses = setOf("captured", "cooling", "review_due", "waiting_price", "waiting_festival", "waiting_date", "ready_to_buy", "bought", "abandoned")
         val priorities = setOf("must", "optional", "casual")
         data.products.forEach { product ->
+            product.festivalDate?.let { validateDate(it, "商品购物节日期") }
+            if (product.id.isBlank() || product.title.isBlank()) throw invalid("商品 ID 和名称不能为空")
             if (product.status !in statuses) throw invalid("商品「${product.title}」的状态无效")
             if (product.priority !in priorities) throw invalid("商品「${product.title}」的优先级无效")
             listOf(product.currentPrice, product.targetPrice, product.purchasedPrice).forEach { price ->
-                if (price != null && (!price.isFinite() || price < 0)) {
+                if (price != null && (!price.isFinite() || price < 0 || price > MAX_AMOUNT)) {
                     throw invalid("商品「${product.title}」包含无效价格")
                 }
             }
         }
         data.shoppingLists.forEach { list ->
-            if (list.budgetCap != null && (!list.budgetCap.isFinite() || list.budgetCap < 0)) {
+            if (list.budgetCap != null && (!list.budgetCap.isFinite() || list.budgetCap < 0 || list.budgetCap > MAX_AMOUNT)) {
                 throw invalid("清单「${list.name}」包含无效预算")
             }
         }

@@ -1,0 +1,10 @@
+/* Accessible warm-paper tokens and responsive controls shared by current prototypes. */
+.audit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.audit-card { display: block; padding: 16px; border: 1px solid var(--border); border-radius: 20px; color: var(--fg); background: var(--surface); text-decoration: none; }
+.audit-text-button { min-height: 44px; padding: 8px; color: var(--muted); background: transparent; border: 0; font: inherit; cursor: pointer; }
+.audit-compact { color: var(--muted); font-size: 12px; padding: 10px 0; }
+.audit-lists { margin-block: 20px; }
+.sec-head a { color: var(--muted); font-size: 13px; min-height: 44px; display: inline-flex; align-items: center; }
+.prow-date { display: none; }
+.pill-opt, .theme-opt { min-height: 44px; }
+@media (max-width: 350px) { .dcard-actions { flex-wrap: wrap; } .audit-grid { grid-template-columns: 1fr; } }

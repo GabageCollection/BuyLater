@@ -1,134 +1,62 @@
 package com.buylater.domain.model
 
 import com.buylater.testing.product
-import org.junit.Assert.assertEquals
+import org.junit.Assert.*
 import org.junit.Test
 import java.time.Instant
 
 class ProductActionsTest {
+    private val now = Instant.parse("2026-10-16T12:00:00Z")
+    private fun actions(status: ProductStatus) = getAvailableActions(product(status = status,
+        currentPrice = if (status == ProductStatus.READY_TO_BUY) 90.0 else null,
+        targetPrice = if (status == ProductStatus.READY_TO_BUY) 100.0 else null), now, emptyList())
 
-    private fun makeProduct(
-        status: ProductStatus,
-        coolingEndAt: Instant? = null,
-        reminderDate: Instant? = null
-    ): Product {
-        val now = Instant.now()
-        return product(
-            id = "test",
-            title = "Test",
-            status = status,
-            reminderDate = reminderDate,
-            coolingStartAt = if (coolingEndAt != null) now else null,
-            coolingEndAt = coolingEndAt,
-            createdAt = now,
-            updatedAt = now,
-        )
+    @Test fun `记录中有开始冷静的主操作及购买出口`() {
+        val items = actions(ProductStatus.CAPTURED)
+        assertEquals(ProductAction.CoolAgain, items.first().action)
+        assertTrue(items.any { it.action == ProductAction.MarkAsBought })
     }
-
-    @Test
-    fun `captured 状态返回放弃与删除操作且无主按钮`() {
-        val product = makeProduct(status = ProductStatus.CAPTURED)
-        val actions = getAvailableActions(product)
-        assertEquals(2, actions.size)
-        assertEquals(ProductAction.Abandon, actions[0].action)
-        assertEquals(false, actions[0].isPrimary)
-        assertEquals(ProductAction.DeleteProduct, actions[1].action)
+    @Test fun `冷静中不突出跳过或购买`() {
+        val items = actions(ProductStatus.COOLING)
+        assertEquals(ProductAction.EditConditions, items.first().action)
+        assertFalse(items.first { it.action == ProductAction.SkipCooling }.isPrimary)
     }
-
-    @Test
-    fun `cooling 状态返回跳过冷静期主按钮`() {
-        val product = makeProduct(
-            status = ProductStatus.COOLING,
-            coolingEndAt = Instant.now().plusSeconds(86400) // 未过期
-        )
-        val actions = getAvailableActions(product)
-        assertEquals(3, actions.size)
-        assertEquals(ProductAction.SkipCooling, actions[0].action)
-        assertEquals(true, actions[0].isPrimary)
-        assertEquals(ProductAction.Abandon, actions[1].action)
-        assertEquals(ProductAction.DeleteProduct, actions[2].action)
+    @Test fun `等待价格以调整计划为主操作`() {
+        assertEquals(ProductAction.EditConditions, actions(ProductStatus.WAITING_PRICE).first().action)
     }
-
-    @Test
-    fun `cooling 过期后表现为 review_due`() {
-        val product = makeProduct(
-            status = ProductStatus.COOLING,
-            coolingEndAt = Instant.now().minusSeconds(1) // 已过期
-        )
-        val actions = getAvailableActions(product)
-        assertEquals(4, actions.size)
-        assertEquals(ProductAction.MarkAsBought, actions[0].action)
-        assertEquals(true, actions[0].isPrimary)
-        assertEquals(ProductAction.CoolAgain, actions[1].action)
-        assertEquals(ProductAction.Abandon, actions[2].action)
-        assertEquals(ProductAction.DeleteProduct, actions[3].action)
+    @Test fun `等待购物节以调整计划为主操作`() {
+        assertEquals(ProductAction.EditConditions, actions(ProductStatus.WAITING_FESTIVAL).first().action)
     }
-
-    @Test
-    fun `review_due 状态返回正确操作`() {
-        val product = makeProduct(status = ProductStatus.REVIEW_DUE)
-        val actions = getAvailableActions(product)
-        assertEquals(4, actions.size)
-        assertEquals(ProductAction.MarkAsBought, actions[0].action)
-        assertEquals(true, actions[0].isPrimary)
-        assertEquals(ProductAction.CoolAgain, actions[1].action)
-        assertEquals(ProductAction.Abandon, actions[2].action)
-        assertEquals(ProductAction.DeleteProduct, actions[3].action)
+    @Test fun `等待日期可修改计划且保留购买记录入口`() {
+        val items = getAvailableActions(product(reminderDate = now.plusSeconds(86400)), now, emptyList())
+        assertEquals(ProductAction.EditConditions, items.first().action)
+        assertTrue(items.any { it.action == ProductAction.MarkAsBought })
     }
-
-    @Test
-    fun `waiting_price 状态返回提前购买主按钮`() {
-        val product = makeProduct(status = ProductStatus.WAITING_PRICE)
-        val actions = getAvailableActions(product)
-        assertEquals(4, actions.size)
-        assertEquals(ProductAction.BuyEarly, actions[0].action)
-        assertEquals(true, actions[0].isPrimary)
-        assertEquals(ProductAction.WaitForFestival, actions[1].action)
-        assertEquals(ProductAction.Abandon, actions[2].action)
-        assertEquals(ProductAction.DeleteProduct, actions[3].action)
+    @Test fun `待复盘可确认购买和继续冷静`() {
+        assertEquals(ProductAction.MarkAsBought, actions(ProductStatus.REVIEW_DUE).first().action)
+        assertTrue(actions(ProductStatus.REVIEW_DUE).any { it.action == ProductAction.CoolAgain })
     }
-
-    @Test
-    fun `waiting_festival 状态返回提前购买主按钮`() {
-        val product = makeProduct(status = ProductStatus.WAITING_FESTIVAL)
-        val actions = getAvailableActions(product)
-        assertEquals(4, actions.size)
-        assertEquals(ProductAction.BuyEarly, actions[0].action)
-        assertEquals(true, actions[0].isPrimary)
-        assertEquals(ProductAction.WaitForPrice, actions[1].action)
-        assertEquals(ProductAction.Abandon, actions[2].action)
-        assertEquals(ProductAction.DeleteProduct, actions[3].action)
+    @Test fun `条件达成可标记购买`() {
+        assertEquals(ProductAction.MarkAsBought, actions(ProductStatus.READY_TO_BUY).first().action)
     }
-
-    @Test
-    fun `ready_to_buy 状态返回标记已购买主按钮`() {
-        val product = makeProduct(status = ProductStatus.READY_TO_BUY)
-        val actions = getAvailableActions(product)
-        assertEquals(4, actions.size)
-        assertEquals(ProductAction.MarkAsBought, actions[0].action)
-        assertEquals(true, actions[0].isPrimary)
-        assertEquals(ProductAction.CoolAgain, actions[1].action)
-        assertEquals(ProductAction.Abandon, actions[2].action)
-        assertEquals(ProductAction.DeleteProduct, actions[3].action)
+    @Test fun `终态可以重新记录或删除`() {
+        for (status in listOf(ProductStatus.BOUGHT, ProductStatus.ABANDONED)) {
+            assertEquals(listOf(ProductAction.ReCapture, ProductAction.DeleteProduct), actions(status).map { it.action })
+        }
     }
-
-    @Test
-    fun `bought 状态返回重新想买主按钮和删除`() {
-        val product = makeProduct(status = ProductStatus.BOUGHT)
-        val actions = getAvailableActions(product)
-        assertEquals(2, actions.size)
-        assertEquals(ProductAction.ReCapture, actions[0].action)
-        assertEquals(true, actions[0].isPrimary)
-        assertEquals(ProductAction.DeleteProduct, actions[1].action)
+    @Test fun `所有状态恰有一个主操作并能删除`() {
+        ProductStatus.entries.forEach { status ->
+            assertEquals(1, actions(status).count { it.isPrimary })
+            assertTrue(actions(status).any { it.action == ProductAction.DeleteProduct })
+        }
     }
-
-    @Test
-    fun `abandoned 状态返回重新想买主按钮和删除`() {
-        val product = makeProduct(status = ProductStatus.ABANDONED)
-        val actions = getAvailableActions(product)
-        assertEquals(2, actions.size)
-        assertEquals(ProductAction.ReCapture, actions[0].action)
-        assertEquals(true, actions[0].isPrimary)
-        assertEquals(ProductAction.DeleteProduct, actions[1].action)
+    @Test fun `自定义购物节到期可进入决策`() {
+        val items = getAvailableActions(product(festivalId = "custom_f"), now,
+            listOf(ShoppingFestival("custom_f", "自定义", "2026-10-16", 0)))
+        assertEquals(ProductAction.MarkAsBought, items.first().action)
+    }
+    @Test fun `冷静期结束后显示回顾操作`() {
+        val items = getAvailableActions(product(status = ProductStatus.COOLING, coolingEndAt = now.minusSeconds(1)), now, emptyList())
+        assertEquals(ProductAction.MarkAsBought, items.first().action)
     }
 }

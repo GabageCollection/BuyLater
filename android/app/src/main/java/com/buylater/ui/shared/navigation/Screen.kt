@@ -11,5 +11,4 @@ sealed class Screen(val route: String) {
         fun createRoute(listId: String) = "listDetail/$listId"
     }
     object Settings : Screen("settings")
-    object About : Screen("about")
 }

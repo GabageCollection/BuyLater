@@ -25,6 +25,7 @@ fun GroupHeader(
     expanded: Boolean,
     onToggle: () -> Unit,
     description: String? = null,
+    carded: Boolean = true,
 ) {
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -35,30 +36,36 @@ fun GroupHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .cardChrome()
+            .then(if (carded) Modifier.cardChrome() else Modifier)
             .pressableClickable(onClick = onToggle, haptic = false)
-            .padding(horizontal = 16.dp, vertical = 13.dp),
+            .padding(
+                horizontal = if (carded) 16.dp else 0.dp,
+                vertical = if (carded) 13.dp else 2.dp,
+            ),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = if (carded) MaterialTheme.typography.titleMedium else AppSectionHeader,
                 color = AppFg,
             )
             Text(
                 text = description?.let { "$count 件 · $it" } ?: "$count 件",
-                style = MaterialTheme.typography.labelMedium,
-                color = AppFgMuted,
+                style = if (carded) MaterialTheme.typography.labelMedium else AppNumLabel,
+                color = AppFgSecondary,
             )
         }
         Icon(
             imageVector = Icons.Default.KeyboardArrowDown,
             contentDescription = if (expanded) "折叠" else "展开",
-            tint = AppFgMuted,
+            tint = AppFgSecondary,
             modifier = Modifier
-                .size(20.dp)
+                .size(if (carded) 20.dp else 16.dp)
                 .rotate(rotation),
         )
     }

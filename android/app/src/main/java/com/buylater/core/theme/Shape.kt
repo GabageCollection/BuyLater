@@ -25,9 +25,18 @@ val PillCorner = 22.dp
 /** 小型 pill/Tab 圆角 */
 val SmallPillCorner = 14.dp
 
+/** 搜索栏圆角 */
+val SearchBarCorner = 16.dp
+
 /** 图标底色块（商品行/购物节图标等）的圆角 */
 val IconTileCorner = 14.dp
 
 /** 底部导航 dock 圆角 */
 val DockCorner = 32.dp
+
+/**
+ * 全圆胶囊（原型 pill/chip/toast 的 999px）：50% 圆角，两端为半圆。
+ * 与 [PillCorner]/[SmallPillCorner] 的圆角矩形不同，这是"真胶囊"语义。
+ */
+val CapsuleShape = RoundedCornerShape(percent = 50)
 

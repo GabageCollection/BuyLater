@@ -35,6 +35,7 @@ data class FilterSnapshot(
     val activePriority: Priority? = null,
     val activePriceRange: String = "ALL",
     val activeFestival: String? = null,
+    val activeCategory: String? = null,
 )
 
 /**
@@ -57,6 +58,7 @@ class FilterPreferences @Inject constructor(@ApplicationContext context: Context
             activePriority = parsePriority(prefs[KEY_ACTIVE_PRIORITY]),
             activePriceRange = prefs[KEY_ACTIVE_PRICE_RANGE] ?: "ALL",
             activeFestival = prefs[KEY_ACTIVE_FESTIVAL],
+            activeCategory = prefs[KEY_ACTIVE_CATEGORY],
         )
     }
 
@@ -78,6 +80,8 @@ class FilterPreferences @Inject constructor(@ApplicationContext context: Context
             } else {
                 prefs.remove(KEY_ACTIVE_PRIORITY)
             }
+            if (snapshot.activeCategory != null) prefs[KEY_ACTIVE_CATEGORY] = snapshot.activeCategory
+            else prefs.remove(KEY_ACTIVE_CATEGORY)
             prefs[KEY_ACTIVE_PRICE_RANGE] = snapshot.activePriceRange
             if (snapshot.activeFestival != null) {
                 prefs[KEY_ACTIVE_FESTIVAL] = snapshot.activeFestival
@@ -94,6 +98,7 @@ class FilterPreferences @Inject constructor(@ApplicationContext context: Context
         private val KEY_ACTIVE_STATUS = stringPreferencesKey("active_status")
         private val KEY_ACTIVE_PRIORITY = stringPreferencesKey("active_priority")
         private val KEY_ACTIVE_PRICE_RANGE = stringPreferencesKey("active_price_range")
+        private val KEY_ACTIVE_CATEGORY = stringPreferencesKey("filter_category")
         private val KEY_ACTIVE_FESTIVAL = stringPreferencesKey("active_festival")
 
         /** 解析优先级筛选：优先枚举名（MUST_BUY），兼容小写 id（must 等），都不认识视为无筛选 */

@@ -145,6 +145,9 @@ class ProductDetailViewModelTest {
         viewModel.loadProduct("p1")
         advanceUntilIdle()
         viewModel.executeAction(ProductAction.ReCapture)
+        assertTrue(viewModel.uiState.value.showRecaptureConfirm)
+        coVerify(exactly = 0) { saveProductUseCase.update(any()) }
+        viewModel.confirmRecapture()
         advanceUntilIdle()
 
         coVerify {
@@ -229,10 +232,8 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
         viewModel.executeAction(ProductAction.WaitForPrice)
         advanceUntilIdle()
-
-        coVerify {
-            saveProductUseCase.update(match { it.status == ProductStatus.WAITING_PRICE })
-        }
+        assertTrue(viewModel.uiState.value.editMode)
+        coVerify(exactly = 0) { saveProductUseCase.update(any()) }
     }
 
     @Test
@@ -245,10 +246,8 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
         viewModel.executeAction(ProductAction.WaitForFestival)
         advanceUntilIdle()
-
-        coVerify {
-            saveProductUseCase.update(match { it.status == ProductStatus.WAITING_FESTIVAL })
-        }
+        assertTrue(viewModel.uiState.value.editMode)
+        coVerify(exactly = 0) { saveProductUseCase.update(any()) }
     }
 
     @Test
@@ -279,7 +278,7 @@ class ProductDetailViewModelTest {
 
         val actions = getAvailableActions(viewModel.uiState.value.product!!)
         assertTrue(actions.isNotEmpty())
-        assertEquals(ProductAction.SkipCooling, actions.first().action)
+        assertEquals(ProductAction.EditConditions, actions.first().action)
     }
 
     @Test
@@ -341,6 +340,38 @@ class ProductDetailViewModelTest {
     }
 
     @Test
+    fun `updateProduct 使用合并购物节并保留未编辑字段`() = runTest {
+        val custom = ShoppingFestival("custom_1", "自定义节", "2026-12-31", 0xFF000000)
+        festivalsFlow.value = listOf(custom)
+        val now = Instant.now()
+        val product = createProduct("p1", "测试商品").copy(
+            festivalId = custom.id,
+            tags = listOf("标签"),
+            seriesName = "系列",
+            coolingStartAt = now.minusSeconds(3600),
+            coolingEndAt = now.minusSeconds(1800),
+        )
+        productFlow.value = product
+
+        val viewModel = createViewModel()
+        viewModel.loadProduct("p1")
+        advanceUntilIdle()
+        viewModel.updateProduct(product.copy(title = "编辑后"))
+        advanceUntilIdle()
+
+        coVerify {
+            saveProductUseCase.update(match {
+                it.title == "编辑后" &&
+                    it.status == ProductStatus.WAITING_FESTIVAL &&
+                    it.tags == product.tags &&
+                    it.seriesName == product.seriesName &&
+                    it.coolingStartAt == product.coolingStartAt &&
+                    it.coolingEndAt == product.coolingEndAt
+            })
+        }
+    }
+
+    @Test
     fun `购物节合并列表暴露到 uiState`() = runTest {
         val custom = ShoppingFestival("custom_1", "自定义节", "2026-12-12", 0xFF000000)
         festivalsFlow.value = festivalsFlow.value + custom
@@ -351,6 +382,64 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(custom), viewModel.uiState.value.availableFestivals)
+    }
+
+    @Test
+    fun `buy saves before planning reminder and dismisses dialog`() = runTest {
+        productFlow.value = createProduct("p1", "test", status = ProductStatus.READY_TO_BUY)
+        val viewModel = createViewModel()
+        viewModel.loadProduct("p1")
+        advanceUntilIdle()
+        viewModel.toggleBuyDialog()
+
+        viewModel.markAsBought(100.0)
+        advanceUntilIdle()
+
+        coVerifyOrder {
+            saveProductUseCase.update(match { it.purchasedPrice == 100.0 })
+            exactReminderPlanner.planFor(match { it.purchasedPrice == 100.0 })
+        }
+        assertFalse(viewModel.uiState.value.showBuyDialog)
+    }
+
+    @Test
+    fun `edit save failure keeps editor open and supports retry`() = runTest {
+        val original = product()
+        productFlow.value = original
+        val viewModel = createViewModel()
+        viewModel.loadProduct(original.id)
+        advanceUntilIdle()
+        viewModel.enterEditMode()
+        coEvery { saveProductUseCase.update(any()) } throws IllegalStateException("disk full")
+
+        viewModel.updateProduct(original.copy(reason = "新理由"))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.editMode)
+        assertFalse(viewModel.uiState.value.isSavingEdit)
+        assertEquals("保存未完成，请重试。", viewModel.uiState.value.editSaveError)
+
+        coEvery { saveProductUseCase.update(any()) } just Runs
+        viewModel.updateProduct(original.copy(reason = "新理由"))
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.editMode)
+        assertNull(viewModel.uiState.value.editSaveError)
+    }
+
+    @Test
+    fun `edit save ignores duplicate clicks and dismissal while pending`() = runTest {
+        val original = product()
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.enterEditMode()
+        viewModel.updateProduct(original)
+        assertTrue(viewModel.uiState.value.isSavingEdit)
+        viewModel.updateProduct(original)
+        viewModel.toggleEditMode()
+        assertTrue(viewModel.uiState.value.editMode)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { saveProductUseCase.update(any()) }
+        assertFalse(viewModel.uiState.value.isSavingEdit)
     }
 
     private fun createViewModel(): ProductDetailViewModel {

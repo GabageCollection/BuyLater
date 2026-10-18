@@ -26,7 +26,10 @@ data class Product(
     val purchasedAt: Instant? = null,
     val purchasedPrice: Double? = null,
     val abandonedReason: String? = null,
+    val festivalDate: String? = null,
 ) {
+    val plannedPrice: Double? get() = targetPrice?.takeIf { it.isFinite() && it >= 0 }
+        ?: currentPrice?.takeIf { it.isFinite() && it >= 0 }
     /** 是否已达到目标价 */
     val isPriceReached: Boolean
         get() = currentPrice != null && targetPrice != null && currentPrice <= targetPrice

@@ -61,24 +61,22 @@ class BackupSerializerTest {
     }
 
     @Test
-    fun `缺少版本号时使用当前版本`() {
-        // version 有默认值：老文件缺该字段按当前版本处理
-        val data = decode("""{"products":[]}""")
-        assertEquals(BackupData(emptyList(), emptyList(), emptyList()), data)
+    fun `缺少版本号不能识别为备份`() {
+        assertThrows(BackupFormatException::class.java) { decode("""{"products":[],"shoppingLists":[],"crossRefs":[]}""") }
     }
 
     @Test
     fun `备份版本过新报备份文件无效`() {
         val e = assertThrows(BackupFormatException::class.java) {
-            decode("""{"version":${BackupSerializer.BACKUP_VERSION + 1}}""")
+            decode("""{"products":[],"shoppingLists":[],"crossRefs":[],"format":"BuyLater","version":${BackupSerializer.BACKUP_VERSION + 1}}""")
         }
         assertTrue(e.message!!.contains("不支持的备份版本"))
     }
 
     @Test
     fun `版本号为零或负数报备份文件无效`() {
-        assertThrows(BackupFormatException::class.java) { decode("""{"version":0}""") }
-        assertThrows(BackupFormatException::class.java) { decode("""{"version":-1}""") }
+        assertThrows(BackupFormatException::class.java) { decode("""{"products":[],"shoppingLists":[],"crossRefs":[],"format":"BuyLater","version":0}""") }
+        assertThrows(BackupFormatException::class.java) { decode("""{"products":[],"shoppingLists":[],"crossRefs":[],"format":"BuyLater","version":-1}""") }
     }
 
     @Test
@@ -89,15 +87,14 @@ class BackupSerializerTest {
     }
 
     @Test
-    fun `三张表字段缺失时按空表处理`() {
-        val data = decode("""{"version":1}""")
-        assertEquals(BackupData(emptyList(), emptyList(), emptyList(), preferencesIncluded = false), data)
+    fun `三张表字段缺失拒绝恢复`() {
+        assertThrows(BackupFormatException::class.java) { decode("""{"version":1}""") }
     }
 
     @Test
     fun `数组字段类型错误报备份文件无效`() {
         assertThrows(BackupFormatException::class.java) {
-            decode("""{"version":1,"products":"oops"}""")
+            decode("""{"shoppingLists":[],"crossRefs":[],"format":"BuyLater","version":1,"products":"oops"}""")
         }
     }
 
@@ -105,17 +102,17 @@ class BackupSerializerTest {
     fun `商品缺少必填字段报备份文件无效`() {
         // 缺 title
         assertThrows(BackupFormatException::class.java) {
-            decode("""{"version":1,"products":[{"id":"p1"}]}""")
+            decode("""{"shoppingLists":[],"crossRefs":[],"format":"BuyLater","version":1,"products":[{"id":"p1"}]}""")
         }
         // 缺 id
         assertThrows(BackupFormatException::class.java) {
-            decode("""{"version":1,"products":[{"title":"x"}]}""")
+            decode("""{"shoppingLists":[],"crossRefs":[],"format":"BuyLater","version":1,"products":[{"title":"x"}]}""")
         }
     }
 
     @Test
     fun `商品可选字段缺失时使用默认值`() {
-        val data = decode("""{"version":1,"products":[{"id":"p1","title":"裸字段商品"}]}""")
+        val data = decode("""{"shoppingLists":[],"crossRefs":[],"format":"BuyLater","version":1,"products":[{"id":"p1","title":"裸字段商品"}]}""")
         val p = data.products.single()
         assertEquals("other", p.categoryId)
         assertEquals("captured", p.status)
@@ -130,13 +127,13 @@ class BackupSerializerTest {
     @Test
     fun `清单缺少必填字段报备份文件无效`() {
         assertThrows(BackupFormatException::class.java) {
-            decode("""{"version":1,"shoppingLists":[{"id":"l1"}]}""")
+            decode("""{"products":[],"crossRefs":[],"format":"BuyLater","version":1,"shoppingLists":[{"id":"l1"}]}""")
         }
     }
 
     @Test
     fun `清单可选字段缺失时使用默认值`() {
-        val data = decode("""{"version":1,"shoppingLists":[{"id":"l1","name":"清单"}]}""")
+        val data = decode("""{"products":[],"crossRefs":[],"format":"BuyLater","version":1,"shoppingLists":[{"id":"l1","name":"清单"}]}""")
         val l = data.shoppingLists.single()
         assertEquals("0xFF0A84FF", l.colorHex)
         assertEquals("created_desc", l.sortRule)
@@ -147,14 +144,14 @@ class BackupSerializerTest {
     @Test
     fun `关联记录缺少字段报备份文件无效`() {
         assertThrows(BackupFormatException::class.java) {
-            decode("""{"version":1,"crossRefs":[{"productId":"p1"}]}""")
+            decode("""{"products":[],"shoppingLists":[],"format":"BuyLater","version":1,"crossRefs":[{"productId":"p1"}]}""")
         }
     }
 
     @Test
     fun `未知字段被忽略`() {
         val data = decode(
-            """{"version":1,"futureField":"whatever","products":[{"id":"p1","title":"x","brandNewColumn":42}]}"""
+            """{"shoppingLists":[],"crossRefs":[],"format":"BuyLater","version":1,"futureField":"whatever","products":[{"id":"p1","title":"x","brandNewColumn":42}]}"""
         )
         assertEquals("p1", data.products.single().id)
     }
@@ -163,7 +160,7 @@ class BackupSerializerTest {
     fun `JSON 数字自动转换为字段类型`() {
         // JSON 数字可能是整数或小数，Long/Double 字段都要能正确转换
         val data = decode(
-            """{"version":1,"products":[{"id":"p1","title":"x","createdAt":123,"updatedAt":150000000000,"currentPrice":199}]}"""
+            """{"shoppingLists":[],"crossRefs":[],"format":"BuyLater","version":1,"products":[{"id":"p1","title":"x","createdAt":123,"updatedAt":150000000000,"currentPrice":199}]}"""
         )
         val p = data.products.single()
         assertEquals(123L, p.createdAt)
@@ -175,7 +172,7 @@ class BackupSerializerTest {
     fun `关联指向不存在的数据时拒绝恢复`() {
         assertThrows(BackupFormatException::class.java) {
             decode(
-                """{"version":${BackupSerializer.BACKUP_VERSION},"products":[{"id":"p1","title":"商品"}],
+                """{"shoppingLists":[],"format":"BuyLater","version":${BackupSerializer.BACKUP_VERSION},"products":[{"id":"p1","title":"商品"}],
                    "crossRefs":[{"productId":"p1","listId":"missing"}]}"""
             )
         }
@@ -185,26 +182,26 @@ class BackupSerializerTest {
     fun `非法价格和非法购物节日期时拒绝恢复`() {
         assertThrows(BackupFormatException::class.java) {
             decode(
-                """{"version":${BackupSerializer.BACKUP_VERSION},"products":[{"id":"p1","title":"商品","currentPrice":-1}]}"""
+                """{"shoppingLists":[],"crossRefs":[],"format":"BuyLater","version":${BackupSerializer.BACKUP_VERSION},"products":[{"id":"p1","title":"商品","currentPrice":-1}]}"""
             )
         }
         assertThrows(BackupFormatException::class.java) {
             decode(
-                """{"version":${BackupSerializer.BACKUP_VERSION},"festivalDates":{"customDates":{"double11":"2026-99-99"}}}"""
+                """{"products":[],"shoppingLists":[],"crossRefs":[],"format":"BuyLater","version":${BackupSerializer.BACKUP_VERSION},"festivalDates":{"customDates":{"double11":"2026-99-99"}}}"""
             )
         }
     }
 
     @Test
     fun `v1 备份缺少偏好字段时标记为未包含偏好`() {
-        val data = decode("""{"version":1}""")
+        val data = decode("""{"products":[],"shoppingLists":[],"crossRefs":[],"format":"BuyLater","version":1}""")
         assertEquals(false, data.preferencesIncluded)
     }
 
     @Test
     fun `v2 备份包含偏好字段`() {
         val data = decode(
-            """{"version":2,"settings":{"theme":"DARK","notificationsEnabled":false,"onboardingCompleted":true}}"""
+            """{"products":[],"shoppingLists":[],"crossRefs":[],"format":"BuyLater","version":2,"settings":{"theme":"DARK","notificationsEnabled":false,"onboardingCompleted":true}}"""
         )
         assertEquals(true, data.preferencesIncluded)
         assertEquals("DARK", data.settings.theme)

@@ -64,6 +64,7 @@ class ExecuteProductActionUseCase @Inject constructor() {
             purchasedPrice = null,
             abandonedReason = null,
             festivalId = null,
+            festivalDate = null,
             targetPrice = null,
             reminderDate = null,
             coolingStartAt = null,

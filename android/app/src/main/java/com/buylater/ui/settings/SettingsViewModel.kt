@@ -24,7 +24,9 @@ import kotlinx.coroutines.launch
  */
 data class SettingsUiState(
     val themeMode: SettingsPreferences.ThemeMode = SettingsPreferences.ThemeMode.SYSTEM,
-    val notificationsEnabled: Boolean = true,
+    val notificationsEnabled: Boolean = false,
+    val isBusy: Boolean = false,
+    val systemNotificationsEnabled: Boolean = false,
     val restorePreview: BackupRestorePreview? = null,
 )
 
@@ -32,6 +34,7 @@ data class BackupRestorePreview(
     val productCount: Int,
     val listCount: Int,
     val festivalCount: Int,
+    val preferencesIncluded: Boolean = false,
 )
 
 @HiltViewModel
@@ -50,18 +53,25 @@ class SettingsViewModel @Inject constructor(
     private var pendingRestore: BackupData? = null
 
     init {
-        // DataStore 为异步读取：先展示默认值，读取完成后刷新状态
         viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    themeMode = settingsPreferences.themeMode(),
-                    notificationsEnabled = settingsPreferences.getNotificationsEnabled(),
-                )
+            settingsPreferences.preferencesFlow.collect { prefs ->
+                _uiState.update {
+                    it.copy(themeMode = SettingsPreferences.ThemeMode.valueOf(prefs.theme),
+                        notificationsEnabled = prefs.notificationsEnabled)
+                }
             }
         }
     }
 
+    fun refreshNotificationAccess() {
+        _uiState.update { it.copy(systemNotificationsEnabled =
+            androidx.core.app.NotificationManagerCompat.from(appContext).areNotificationsEnabled() &&
+                appContext.getSystemService(android.app.NotificationManager::class.java)
+                    .getNotificationChannel(com.buylater.BuyLaterApplication.CHANNEL_ID)?.importance != android.app.NotificationManager.IMPORTANCE_NONE) }
+    }
+
     fun setThemeMode(mode: SettingsPreferences.ThemeMode) {
+        if (_uiState.value.isBusy) return
         viewModelScope.launch {
             settingsPreferences.saveTheme(mode.name)
             _uiState.update { it.copy(themeMode = mode) }
@@ -76,6 +86,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setNotificationsEnabled(enabled: Boolean) {
+        if (_uiState.value.isBusy) return
         viewModelScope.launch {
             settingsPreferences.saveNotificationsEnabled(enabled)
             ReminderScheduler.setEnabled(appContext, enabled)
@@ -85,15 +96,20 @@ class SettingsViewModel @Inject constructor(
 
     /** 导出三张表到用户选择的 JSON 文件 */
     fun exportBackup(uri: Uri) {
+        if (_uiState.value.isBusy) return
+        _uiState.update { it.copy(isBusy = true) }
         viewModelScope.launch {
             runCatching { backupManager.exportBackup(uri) }
                 .onSuccess { _events.emit("备份已导出") }
                 .onFailure { _events.emit("导出失败：${it.message ?: "未知错误"}") }
+            _uiState.update { it.copy(isBusy = false) }
         }
     }
 
     /** 先解析并展示恢复摘要；用户二次确认后才替换本地数据。 */
     fun prepareImport(uri: Uri) {
+        if (_uiState.value.isBusy) return
+        _uiState.update { it.copy(isBusy = true) }
         viewModelScope.launch {
             runCatching { backupManager.readBackup(uri) }
                 .onSuccess { data ->
@@ -104,6 +120,7 @@ class SettingsViewModel @Inject constructor(
                                 productCount = data.products.size,
                                 listCount = data.shoppingLists.size,
                                 festivalCount = data.festivalDates.customFestivals.size,
+                                preferencesIncluded = data.preferencesIncluded,
                             ),
                         )
                     }
@@ -114,11 +131,14 @@ class SettingsViewModel @Inject constructor(
                         else "恢复失败：${e.message ?: "未知错误"}"
                     )
                 }
+            _uiState.update { it.copy(isBusy = false) }
         }
     }
 
     fun confirmImport() {
+        if (_uiState.value.isBusy) return
         val data = pendingRestore ?: return
+        _uiState.update { it.copy(isBusy = true) }
         viewModelScope.launch {
             runCatching { backupManager.restoreBackup(data) }
                 .onSuccess {
@@ -132,10 +152,12 @@ class SettingsViewModel @Inject constructor(
                 .onFailure { e ->
                     _events.emit("恢复失败：${e.message ?: "未知错误"}")
                 }
+            _uiState.update { it.copy(isBusy = false) }
         }
     }
 
     fun cancelImport() {
+        if (_uiState.value.isBusy) return
         pendingRestore = null
         _uiState.update { it.copy(restorePreview = null) }
     }

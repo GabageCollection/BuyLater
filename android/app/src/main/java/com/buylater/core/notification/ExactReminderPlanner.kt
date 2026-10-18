@@ -13,7 +13,7 @@ import javax.inject.Singleton
 
 /**
  * 精确提醒调度：为冷静期结束 / 提醒日期到期的商品安排一次性 WorkManager 任务，
- * 让提醒尽量在到期当天准点触发。
+ * 让提醒尽量在到期当天触发；WorkManager 不保证精确时刻。
  *
  * 周期性 [ReminderWorker] 仍是兜底（防止设备关机、任务被系统延迟导致遗漏），
  * 两者通过 [ReminderDeliveryStore] 的去重键保证同一提醒不会重复投递。
@@ -45,6 +45,19 @@ class ExactReminderPlanner @Inject constructor(
         }
     }
 
+    suspend fun reconcile(products: List<Product>, previousIds: List<String> = emptyList()) {
+        val manager = WorkManager.getInstance(context)
+        // Await cancellation before enqueuing replacements carrying the same names.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            manager.cancelAllWorkByTag(REMINDER_TAG).result.get()
+            previousIds.forEach { id ->
+                manager.cancelUniqueWork(WORK_COOLING_PREFIX + id).result.get()
+                manager.cancelUniqueWork(WORK_DATE_PREFIX + id).result.get()
+            }
+        }
+        products.forEach(::planFor)
+    }
+
     private fun planOnce(uniqueName: String, triggerAtMillis: Long?, nowMillis: Long) {
         val workManager = WorkManager.getInstance(context)
         if (triggerAtMillis == null || triggerAtMillis <= nowMillis) {
@@ -52,12 +65,14 @@ class ExactReminderPlanner @Inject constructor(
             return
         }
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
+            .addTag(REMINDER_TAG)
             .setInitialDelay(triggerAtMillis - nowMillis, TimeUnit.MILLISECONDS)
             .build()
         workManager.enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
     }
 
     companion object {
+        private const val REMINDER_TAG = "product_reminder"
         private const val WORK_COOLING_PREFIX = "reminder_cooling_"
         private const val WORK_DATE_PREFIX = "reminder_date_"
     }

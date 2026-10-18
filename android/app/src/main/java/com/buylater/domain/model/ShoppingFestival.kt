@@ -56,3 +56,32 @@ fun getDaysUntil(dateStr: String, now: LocalDate = LocalDate.now()): Int {
     val target = LocalDate.parse(dateStr, format)
     return ChronoUnit.DAYS.between(now, target).toInt()
 }
+
+/**
+ * 判断某个商品所绑定的内置购物节是否已经发生（到达或过去）。
+ *
+ * 内置购物节只有月日（如 6/18），[getUpcomingPresetFestivals] 保证返回的日期在未来，
+ * 导致 618 当天过后日期会自动滚到明年（如 6/19 变成次年 6/18）。
+ * 对某个具体商品而言，它所等待的是创建时间之后对应的首个发生：
+ * - 2026-05-01 创建的商品绑定 618，目标是 2026-06-18；到了 2026-06-19 该节日已到达。
+ * - 2026-07-01 创建的商品绑定 618，目标是 2027-06-18；在 2026-07-02 该节日未到达。
+ */
+fun isPresetFestivalArrivedForProduct(
+    festivalId: String,
+    createdAt: LocalDate,
+    today: LocalDate = LocalDate.now(),
+): Boolean {
+    val def = PRESET_FESTIVAL_DEFS.find { it.id == festivalId } ?: return false
+    // 商品创建年份对应的节日日期
+    val inCreatedYear = LocalDate.of(createdAt.year, def.month, def.day)
+    // 1. 若商品在创建年的节日当天或之前创建，且该节日 <= today，说明已经到达
+    if (!inCreatedYear.isBefore(createdAt) && !inCreatedYear.isAfter(today)) {
+        return true
+    }
+    // 2. 若跨年且当前年份的该节日也已发生（商品创建更早，例如前年创建）
+    val inCurrentYear = LocalDate.of(today.year, def.month, def.day)
+    if (!inCurrentYear.isBefore(createdAt) && !inCurrentYear.isAfter(today)) {
+        return true
+    }
+    return false
+}

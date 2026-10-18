@@ -14,6 +14,7 @@ enum class ProductStatus(
     REVIEW_DUE("review_due", "待复盘", "该做决定了"),
     WAITING_PRICE("waiting_price", "等降价", "等待中"),
     WAITING_FESTIVAL("waiting_festival", "等购物节", "等待中"),
+    WAITING_DATE("waiting_date", "等回顾日期", "等待中"),
     READY_TO_BUY("ready_to_buy", "可购买", "该做决定了"),
     BOUGHT("bought", "已购买", "已购买"),
     ABANDONED("abandoned", "已放弃", "已放弃");

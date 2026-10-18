@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.theme.AppBorder
 import com.buylater.core.theme.AppFg
+import com.buylater.core.design.Dimens
 
 /**
  * 预算进度条：4dp 细线，深棕灰填充，暖灰轨道。
@@ -27,15 +28,15 @@ fun BudgetBar(percentage: Int, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(4.dp)
-            .clip(RoundedCornerShape(2.dp))
+            .height(Dimens.BudgetBarHeight)
+            .clip(com.buylater.core.theme.CapsuleShape)
             .background(AppBorder),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth(fraction = animatedFraction)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(2.dp))
+                .clip(com.buylater.core.theme.CapsuleShape)
                 .background(AppFg),
         )
     }

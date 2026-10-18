@@ -18,6 +18,14 @@ interface FestivalRepository {
 
     /**
      * 以 Flow 形式加载购物节列表，便于在 ViewModel 中组合。
+     *
+     * 注意：列表不会自动感知底层存储的变化——存储被改写（如备份恢复）后需调用 [refresh] 才会重新发射。
      */
     fun loadPresetFestivalsFlow(): Flow<List<ShoppingFestival>>
+
+    /**
+     * 重新读取存储并向 [loadPresetFestivalsFlow] 的订阅者发射新列表。
+     * 写入路径（备份恢复等）在改完存储后必须调用，否则界面仍显示进程启动时的旧快照。
+     */
+    fun refresh()
 }

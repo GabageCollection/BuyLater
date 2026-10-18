@@ -18,7 +18,7 @@ import javax.inject.Singleton
 @Serializable
 data class SettingsSnapshot(
     val theme: String = SettingsPreferences.ThemeMode.SYSTEM.name,
-    val notificationsEnabled: Boolean = true,
+    val notificationsEnabled: Boolean = false,
     val onboardingCompleted: Boolean = false,
 )
 
@@ -53,18 +53,27 @@ class SettingsPreferences @Inject constructor(@ApplicationContext private val co
             .map { prefs -> parseTheme(prefs[KEY_THEME]) }
             .distinctUntilChanged()
 
+    val preferencesFlow: Flow<SettingsSnapshot>
+        get() = dataStore.data.map { prefs ->
+            SettingsSnapshot(
+                theme = parseTheme(prefs[KEY_THEME]).name,
+                notificationsEnabled = prefs[KEY_NOTIFICATIONS] ?: false,
+                onboardingCompleted = prefs[KEY_ONBOARDING] ?: false,
+            )
+        }.distinctUntilChanged()
+
     suspend fun saveNotificationsEnabled(enabled: Boolean) {
         dataStore.edit { it[KEY_NOTIFICATIONS] = enabled }
     }
 
-    suspend fun getNotificationsEnabled(): Boolean = dataStore.data.first()[KEY_NOTIFICATIONS] ?: true
+    suspend fun getNotificationsEnabled(): Boolean = dataStore.data.first()[KEY_NOTIFICATIONS] ?: false
 
     /** 用于 JSON 备份；不包含筛选等可重新生成的界面偏好。 */
     suspend fun snapshot(): SettingsSnapshot {
         val prefs = dataStore.data.first()
         return SettingsSnapshot(
             theme = prefs[KEY_THEME] ?: ThemeMode.SYSTEM.name,
-            notificationsEnabled = prefs[KEY_NOTIFICATIONS] ?: true,
+            notificationsEnabled = prefs[KEY_NOTIFICATIONS] ?: false,
             onboardingCompleted = prefs[KEY_ONBOARDING] ?: false,
         )
     }

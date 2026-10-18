@@ -40,6 +40,7 @@ fun product(
     purchasedAt: Instant? = null,
     purchasedPrice: Double? = null,
     abandonedReason: String? = null,
+    festivalDate: String? = null,
 ): Product = Product(
     id = id,
     title = title,
@@ -64,6 +65,7 @@ fun product(
     purchasedAt = purchasedAt,
     purchasedPrice = purchasedPrice,
     abandonedReason = abandonedReason,
+    festivalDate = festivalDate,
 )
 
 fun productEntity(
@@ -92,6 +94,7 @@ fun productEntity(
     purchasedPrice: Double? = null,
     abandonedReason: String? = null,
     lastActionAt: Long? = null,
+    festivalDate: String? = null,
 ): ProductEntity = ProductEntity(
     id = id,
     title = title,
@@ -117,6 +120,7 @@ fun productEntity(
     purchasedAt = purchasedAt,
     purchasedPrice = purchasedPrice,
     abandonedReason = abandonedReason,
+    festivalDate = festivalDate,
     lastActionAt = lastActionAt,
 )
 

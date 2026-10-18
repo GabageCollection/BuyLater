@@ -3,23 +3,30 @@
 package com.buylater.ui.search
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import com.buylater.R
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.core.design.AppSearchBar
 import com.buylater.core.design.Dimens
-import com.buylater.core.design.EmptyState
 import com.buylater.core.design.ProductRow
 import com.buylater.core.design.SelectablePill
 import com.buylater.core.design.SkeletonRows
@@ -28,6 +35,7 @@ import com.buylater.core.design.animation.pressableClickable
 import com.buylater.core.design.cardChrome
 import com.buylater.core.design.parseColorHex
 import com.buylater.core.theme.*
+import com.buylater.core.util.firstDisplayChar
 import com.buylater.domain.model.ShoppingList
 
 @Composable
@@ -38,12 +46,19 @@ fun SearchScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    val focusRequester = remember { FocusRequester() }
+
     Column(modifier = Modifier.fillMaxSize().background(AppWarmBg)) {
         AppSearchBar(
             query = uiState.query,
             onQueryChange = viewModel::onQueryChange,
             placeholder = "搜索商品或清单...",
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+            onClear = {
+                viewModel.onQueryChange("")
+                focusRequester.requestFocus()
+            },
+            focusRequester = focusRequester,
+            modifier = Modifier.padding(start = 20.dp, top = 10.dp, end = 20.dp, bottom = 2.dp),
         )
 
         when {
@@ -65,18 +80,18 @@ fun SearchScreen(
                             .fillMaxWidth(),
                     )
                 } else {
-                    EmptyState(
-                        icon = "🔍",
-                        message = "输入关键词\n搜索商品和清单",
+                    SearchEmptyState(
+                        title = "输入关键词",
+                        subtitle = "搜索商品和清单",
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
                     )
                 }
             }
-            uiState.matchedProducts.isEmpty() && uiState.matchedLists.isEmpty() -> EmptyState(
-                icon = "🔍",
-                message = "未找到相关结果",
+            uiState.matchedProducts.isEmpty() && uiState.matchedLists.isEmpty() -> SearchEmptyState(
+                title = "未找到相关结果",
+                subtitle = "换个关键词试试",
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
@@ -144,6 +159,11 @@ private fun SearchResults(
                     product = product,
                     onClick = { onProductClick(product.id) },
                     showDivider = false,
+                    prototypeStyle = true,
+                    rowPadding = PaddingValues(
+                        horizontal = Dimens.ProductRowHorizontalPadding,
+                        vertical = Dimens.ProductRowVerticalPadding,
+                    ),
                     modifier = Modifier.animateItem(
                         fadeInSpec = AnimationTokens.fadeIn(),
                         fadeOutSpec = AnimationTokens.tweenStandard(),
@@ -167,7 +187,7 @@ private fun SearchHistorySection(
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.padding(20.dp)) {
+    Column(modifier = modifier.verticalScroll(rememberScrollState()).padding(20.dp).padding(bottom = Dimens.BottomDockClearance)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -182,7 +202,7 @@ private fun SearchHistorySection(
                 text = "清空",
                 style = MaterialTheme.typography.labelMedium,
                 color = AppFgMuted,
-                modifier = Modifier.pressableClickable(onClick = onClear, haptic = false),
+                modifier = Modifier.sizeIn(minWidth = Dimens.TouchTarget, minHeight = Dimens.TouchTarget).pressableClickable(onClick = onClear, haptic = false).wrapContentHeight(),
             )
         }
         Spacer(modifier = Modifier.height(12.dp))
@@ -195,6 +215,7 @@ private fun SearchHistorySection(
                     label = term,
                     selected = false,
                     onClick = { onTagClick(term) },
+                    variant = com.buylater.core.design.SelectablePillVariant.OUTLINED,
                 )
             }
         }
@@ -203,12 +224,56 @@ private fun SearchHistorySection(
 
 @Composable
 private fun SearchSectionHeader(title: String, count: Int) {
-    Text(
-        text = "$title · $count",
-        style = MaterialTheme.typography.headlineMedium,
-        color = AppFg,
-        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
-    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = title,
+            style = AppSectionHeader,
+            color = AppFg,
+        )
+        Text(
+            text = count.toString(),
+            style = AppNumLabel,
+            color = AppFgSecondary,
+        )
+    }
+}
+
+@Composable
+private fun SearchEmptyState(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .cardChrome()
+                .padding(horizontal = 20.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = AppFg,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = AppFgSecondary,
+            )
+        }
+    }
 }
 
 /** 清单搜索结果行：色块首字 + 名称 + 商品数，外壳与色块圆角同清单卡片（cardChrome + IconTileCorner）。 */
@@ -225,7 +290,10 @@ private fun ListResultRow(
             .fillMaxWidth()
             .cardChrome()
             .pressableClickable(onClick = onClick, haptic = false)
-            .padding(Dimens.CardPadding),
+            .padding(
+                horizontal = Dimens.ProductRowHorizontalPadding,
+                vertical = Dimens.ProductRowVerticalPadding,
+            ),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -237,7 +305,7 @@ private fun ListResultRow(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = list.name.take(1),
+                text = firstDisplayChar(list.name),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = listColor,
@@ -249,6 +317,7 @@ private fun ListResultRow(
                 style = MaterialTheme.typography.titleMedium,
                 color = AppFg,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = "$productCount 件商品",
@@ -256,5 +325,11 @@ private fun ListResultRow(
                 color = AppFgMuted,
             )
         }
+        Image(
+            painter = painterResource(id = R.drawable.ic_chevron_right),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            colorFilter = ColorFilter.tint(AppFgMuted),
+        )
     }
 }

@@ -5,6 +5,12 @@ import com.buylater.domain.model.ShoppingFestival
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -47,4 +53,55 @@ class FestivalRepositoryTest {
         val festivals = repository.loadPresetFestivals()
         assertEquals("2027-01-01", festivals.first { it.id == "618" }.date)
     }
+
+    // region Flow 响应式
+
+    @Test
+    fun `Flow 在首次订阅时发射当前节日列表`() = runTest {
+        every { store.getDeletedPresetIds() } returns emptySet()
+        every { store.getCustomFestivals() } returns emptyList()
+        every { store.getCustomDate(any()) } returns null
+
+        val emission = repository.loadPresetFestivalsFlow().take(1).toList().first()
+        assert(emission.any { it.id == "double11" })
+    }
+
+    @Test
+    fun `refresh 后 Flow 向订阅者发射新的节日列表`() = runTest {
+        // 修复前 festivalsFlow 只在构造时算一次，存储被改写（如备份恢复）后
+        // 界面拿到的仍是进程启动时的旧快照。
+        every { store.getDeletedPresetIds() } returns emptySet()
+        every { store.getCustomFestivals() } returns emptyList()
+        every { store.getCustomDate(any()) } returns null
+
+        val emissions = mutableListOf<List<ShoppingFestival>>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+            repository.loadPresetFestivalsFlow().take(2).toList(emissions)
+        }
+        advanceUntilIdle()
+
+        // 模拟存储层被改写（备份恢复自定义购物节日期）
+        every { store.getCustomDate("618") } returns "2027-01-01"
+        repository.refresh()
+        advanceUntilIdle()
+        job.join()
+
+        assertEquals(2, emissions.size)
+        assertEquals("2027-01-01", emissions.last().first { it.id == "618" }.date)
+    }
+
+    @Test
+    fun `refresh 后新订阅者也拿到最新列表`() = runTest {
+        every { store.getDeletedPresetIds() } returns emptySet()
+        every { store.getCustomFestivals() } returns emptyList()
+        every { store.getCustomDate(any()) } returns null
+
+        every { store.getCustomDate("618") } returns "2027-01-01"
+        repository.refresh()
+
+        val latest = repository.loadPresetFestivalsFlow().take(1).toList().first()
+        assertEquals("2027-01-01", latest.first { it.id == "618" }.date)
+    }
+
+    // endregion
 }

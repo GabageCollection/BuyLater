@@ -45,11 +45,11 @@ class ProductRepositoryImpl @Inject constructor(
         db.withTransaction {
             // insertProduct 是 OnConflictStrategy.REPLACE，新增与更新通用
             productDao.insertProduct(product.toEntity())
-            // 商品必须归属于至少一个清单：无有效清单时兜底到默认清单
+            // Empty membership is a deliberate, stable unlisted state; new-product UI selects the default.
             shoppingListDao.replaceProductLists(
                 productId = product.id,
                 listIds = product.listIds,
-                fallbackListId = DefaultList.ID,
+                fallbackListId = null,
             )
         }
     }

@@ -1,10 +1,14 @@
 package com.buylater.core.design
 
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.buylater.core.theme.AppTheme
 import com.buylater.domain.model.ProductStatus
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,23 +25,42 @@ class DesignComponentsTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun statusChip_showsStatusDisplayName() {
+    fun selectablePillExposesSelectedState() {
+        composeTestRule.setContent { AppTheme { SelectablePill("想要", true, {}) } }
+        composeTestRule.onNodeWithText("想要").assertIsSelected()
+    }
+
+    @Test
+    fun backButton_preservesDescriptionAndClick() {
+        var clicked = false
+        composeTestRule.setContent {
+            AppTheme {
+                AppBackButton(onClick = { clicked = true })
+            }
+        }
+        composeTestRule.onNodeWithContentDescription("返回").assertIsDisplayed().performClick()
+        assertTrue(clicked)
+    }
+
+    @Test
+    fun statusChip_showsSimplifiedStatusText() {
         composeTestRule.setContent {
             AppTheme {
                 StatusChip(status = ProductStatus.COOLING)
             }
         }
-        composeTestRule.onNodeWithText("冷静中").assertIsDisplayed()
+        // StatusChip 展示的是 simpleDisplayName（三档简化文案），不是 8 状态的 displayName
+        composeTestRule.onNodeWithText("等待中").assertIsDisplayed()
     }
 
     @Test
-    fun statusChip_attentionStatus_showsDisplayName() {
+    fun statusChip_attentionStatus_showsSimplifiedText() {
         composeTestRule.setContent {
             AppTheme {
                 StatusChip(status = ProductStatus.REVIEW_DUE)
             }
         }
-        composeTestRule.onNodeWithText("待复盘").assertIsDisplayed()
+        composeTestRule.onNodeWithText("该做决定了").assertIsDisplayed()
     }
 
     @Test
@@ -51,6 +74,29 @@ class DesignComponentsTest {
     }
 
     @Test
+    fun emptyState_switchingCardModePreservesContent() {
+        val carded = androidx.compose.runtime.mutableStateOf(true)
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.setContent {
+            AppTheme {
+                EmptyState(icon = "🔍", message = "没有匹配的商品", carded = carded.value)
+            }
+        }
+        composeTestRule.onNodeWithText("🔍").assertDoesNotExist()
+        composeTestRule.onNodeWithText("没有匹配的商品").assertIsDisplayed()
+
+        composeTestRule.runOnIdle { carded.value = false }
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.onNodeWithText("🔍").assertIsDisplayed()
+        composeTestRule.onNodeWithText("没有匹配的商品").assertIsDisplayed()
+
+        composeTestRule.runOnIdle { carded.value = true }
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.onNodeWithText("🔍").assertDoesNotExist()
+        composeTestRule.onNodeWithText("没有匹配的商品").assertIsDisplayed()
+    }
+
+    @Test
     fun budgetBar_rendersWithoutCrash() {
         composeTestRule.setContent {
             AppTheme {
@@ -59,5 +105,23 @@ class DesignComponentsTest {
         }
         // 纯图形组件：能完成组合与布局即视为通过（无异常）
         composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun searchBar_clearActionIsAvailableAndInvoked() {
+        var cleared = false
+        composeTestRule.setContent {
+            AppTheme {
+                AppSearchBar(
+                    query = "耳机",
+                    onQueryChange = {},
+                    onClear = { cleared = true },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("搜索").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("清空输入").performClick()
+        assertTrue(cleared)
     }
 }

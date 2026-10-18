@@ -25,8 +25,8 @@ android {
         applicationId = "com.buylater"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "2.5.0"
+        versionCode = 6
+        versionName = "2.6.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // 本地签名：keystore.properties 存在时用它签 release；CI 无此文件则回退 debug 签名

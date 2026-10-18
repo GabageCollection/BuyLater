@@ -28,3 +28,4 @@ android/keystore.properties
 android/.toolchains/
 android/.gradle-user-home/
 android/.kotlin/
+android/.gradle_user/

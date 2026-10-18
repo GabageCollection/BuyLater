@@ -2,7 +2,12 @@
 
 package com.buylater.ui.add
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -10,12 +15,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,80 +27,105 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.design.animation.pressableClickable
+import com.buylater.core.design.cardChrome
 import com.buylater.core.theme.*
-
-internal val StepDotActive: Color
-    @Composable @ReadOnlyComposable get() = AppFg
-internal val StepDotInactive: Color
-    @Composable @ReadOnlyComposable get() = AppBorderSubtle
-
+import androidx.compose.material.icons.filled.Close
+import com.buylater.core.design.Dimens
 
 @Composable
-internal fun StepHeader(
-    currentStep: AddProductStep,
-    onStepClick: (AddProductStep) -> Unit,
-    onBack: () -> Unit,
-    canGoBack: Boolean,
-) {
-    val steps = AddProductStep.entries.toList()
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (canGoBack) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "返回上一步",
-                tint = AppFgSecondary,
-                modifier = Modifier
-                    // padding 在点击之后、size 之内：图标仍画 24dp，触控区放大到 32dp
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .pressableClickable(onClick = onBack, haptic = false)
-                    .padding(4.dp),
-            )
-        } else {
-            Spacer(modifier = Modifier.width(32.dp))
+internal fun FormSheetHeader(title: String, subtitle: String, onClose: () -> Unit, enabled: Boolean = true) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.displaySmall, color = AppFg)
+            if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AppFgSecondary)
         }
+        IconButton(onClick = onClose, enabled = enabled, modifier = Modifier.size(Dimens.TopActionSize)) {
+            Icon(Icons.Default.Close, "关闭表单", tint = AppFgSecondary)
+        }
+    }
+}
 
-        Spacer(modifier = Modifier.weight(1f))
+/**
+ * 可折叠的可选表单区块：标题 + 当前取值摘要 + 展开箭头，展开后是内容。
+ *
+ * 添加商品表单用它把"可选条件"收起来：默认只展示摘要（如"目标价 ¥500 · 双11"），
+ * 用户需要时才展开填写，避免首屏堆满输入项。
+ *
+ * 容器用 `cardChrome()`（卡片底 + 1dp 描边）而不是 AppSubtleBg：未选中的 `SelectablePill`
+ * 底色正是 AppSubtleBg，同色会让展开后的选项 pill 失去形状。
+ */
+@Composable
+internal fun ExpandableFormSection(
+    title: String,
+    summary: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = AnimationTokens.tweenFast(),
+        label = "sectionArrowRotation",
+    )
 
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .cardChrome()
+            .padding(vertical = 4.dp),
+    ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .pressableClickable(onClick = onToggle, haptic = false)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            steps.forEach { step ->
-                val isCurrent = step == currentStep
-                val isPast = step.ordinal < currentStep.ordinal
-                val dotColor = when {
-                    isCurrent || isPast -> StepDotActive
-                    else -> StepDotInactive
-                }
-                Box(
-                    modifier = Modifier
-                        .size(if (isCurrent) 8.dp else 7.dp)
-                        .clip(CircleShape)
-                        .background(dotColor)
-                        // 只允许点已走过的步骤回退；跳到未来步骤会被 ViewModel 拒绝，
-                        // 这里同步禁用，避免"点了没反应"的错觉
-                        .pressableClickable(
-                            onClick = { onStepClick(step) },
-                            haptic = false,
-                            enabled = isCurrent || isPast,
-                        ),
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = AppFg,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = AppFgMuted,
+                    maxLines = 2,
                 )
             }
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowDown,
+                contentDescription = if (expanded) "折叠" else "展开",
+                tint = AppFgMuted,
+                modifier = Modifier
+                    .size(20.dp)
+                    .rotate(rotation),
+            )
         }
-
-        Spacer(modifier = Modifier.weight(1f))
-        Spacer(modifier = Modifier.width(32.dp))
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(AnimationTokens.tweenEmphasized()) + fadeIn(AnimationTokens.fadeIn()),
+            exit = shrinkVertically(AnimationTokens.tweenStandard()) + fadeOut(AnimationTokens.tweenStandard()),
+        ) {
+            Column(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                content = content,
+            )
+        }
     }
 }
 
@@ -147,6 +176,7 @@ internal fun AppTextField(
     errorText: String? = null,
     readOnly: Boolean = false,
     trailingIcon: @Composable (() -> Unit)? = null,
+    textStyle: TextStyle = MaterialTheme.typography.titleMedium,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
@@ -185,7 +215,7 @@ internal fun AppTextField(
                     disabledIndicatorColor = Color.Transparent,
                     errorIndicatorColor = Color.Transparent,
                 ),
-                textStyle = LocalTextStyle.current.merge(MaterialTheme.typography.titleMedium).copy(
+                textStyle = LocalTextStyle.current.merge(textStyle).copy(
                     color = AppFg,
                     fontWeight = FontWeight.Normal,
                 ),

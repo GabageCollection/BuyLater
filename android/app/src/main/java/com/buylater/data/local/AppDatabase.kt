@@ -20,7 +20,7 @@ import com.buylater.data.local.entity.ShoppingListEntity
         ShoppingListEntity::class,
         ProductListCrossRef::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -46,6 +46,7 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_6_7,
                     MIGRATION_7_8,
                     MIGRATION_8_9,
+                    MIGRATION_9_10,
                 )
                 // 新装设备直接创建最新 schema，不会经过 MIGRATION_3_4，
                 // 需要兜底插入默认清单，否则外键约束下新增商品关联会写入失败
@@ -57,6 +58,12 @@ abstract class AppDatabase : RoomDatabase() {
                 })
                 .build()
         }
+    }
+}
+
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE products ADD COLUMN festivalDate TEXT DEFAULT NULL")
     }
 }
 

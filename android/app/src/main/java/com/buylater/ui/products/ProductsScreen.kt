@@ -2,29 +2,28 @@
 
 package com.buylater.ui.products
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.buylater.R
 import com.buylater.core.design.Dimens
 import com.buylater.core.design.EmptyState
+import com.buylater.core.design.FilterCountBadge
 import com.buylater.core.design.GroupHeader
 import com.buylater.core.design.ProductRow
 import com.buylater.core.design.SkeletonRows
@@ -35,9 +34,15 @@ import com.buylater.core.theme.*
 @Composable
 fun ProductsScreen(
     onProductClick: (String) -> Unit,
+    requestedGroup: StatusGroupFilter? = null,
+    filterRequestId: Long? = null,
+    onFilterRequestHandled: () -> Unit = {},
     viewModel: ProductsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(filterRequestId) {
+        if (filterRequestId != null) { viewModel.showOverviewGroup(requestedGroup); onFilterRequestHandled() }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(AppWarmBg)) {
         // 标题 + 筛选按钮
@@ -48,11 +53,19 @@ fun ProductsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "全部商品",
-                style = MaterialTheme.typography.displaySmall,
-                color = AppFg,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = if (uiState.hasAdvancedFilters) "匹配 ${uiState.filteredProducts.size} 件 · 已选 ${uiState.activeFilterCount} 项筛选"
+                    else "活跃 ${uiState.activeProductCount} 件 · 历史 ${uiState.historyProductCount} 件",
+                    style = AppNumLabel,
+                    color = AppFgSecondary,
+                )
+                Text(
+                    text = "全部商品",
+                    style = AppPageTitle,
+                    color = AppFg,
+                )
+            }
             Box {
                 Box(
                     modifier = Modifier
@@ -63,11 +76,13 @@ fun ProductsScreen(
                         .pressableClickable(onClick = viewModel::showFilterPanel, haptic = false),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.FilterList,
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_filter),
                         contentDescription = "筛选",
-                        tint = if (uiState.hasAdvancedFilters) AppFg else AppFgMuted,
                         modifier = Modifier.size(22.dp),
+                        colorFilter = ColorFilter.tint(
+                            if (uiState.hasAdvancedFilters) AppFg else AppFgMuted,
+                        ),
                     )
                 }
                 // 筛选生效数量徽标：出现时带回弹缩放，避免瞬时闪现
@@ -78,6 +93,7 @@ fun ProductsScreen(
             }
         }
 
+        uiState.filterSaveError?.let { Text(it, color = AppFgSecondary, modifier = Modifier.padding(horizontal = 20.dp)) }
         // 两层商品列表：本周需决策（可折叠）+ 其余平铺
         val decisionProducts = uiState.decisionProducts
         val restProducts = uiState.restProducts
@@ -95,10 +111,13 @@ fun ProductsScreen(
         } else if (!hasProducts) {
             EmptyState(
                 icon = "🔍",
-                message = if (uiState.allProducts.isEmpty()) "还没有添加想法\n点击右下角 + 开始记录" else "没有匹配的商品",
+                title = if (uiState.allProducts.isEmpty()) "清单还是空的" else "没有匹配的商品",
+                message = if (uiState.allProducts.isEmpty()) "点右下角 + 记下第一件想买的东西" else "试试放宽筛选条件",
+                carded = true,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
             )
         } else {
             LazyColumn(
@@ -106,15 +125,16 @@ fun ProductsScreen(
                     .weight(1f)
                     .fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(Dimens.ProductListItemSpacing),
             ) {
                 if (decisionProducts.isNotEmpty()) {
                     item(key = "header_decision") {
                         GroupHeader(
-                            title = "本周需决策",
+                            title = "待决策",
                             count = decisionProducts.size,
                             expanded = uiState.decisionExpanded,
                             onToggle = viewModel::toggleDecisionExpansion,
+                            carded = false,
                         )
                     }
 
@@ -129,6 +149,11 @@ fun ProductsScreen(
                                 showDivider = false,
                                 // 分区标题已表达状态，行内不再重复状态徽标
                                 showStatusChip = false,
+                                prototypeStyle = true,
+                                rowPadding = PaddingValues(
+                                    horizontal = Dimens.ProductRowHorizontalPadding,
+                                    vertical = Dimens.ProductRowVerticalPadding,
+                                ),
                                 // 默认 spec 绕过 motionScale，显式传令牌：系统"移除动画"时降级为瞬时
                                 modifier = Modifier.animateItem(
                                     fadeInSpec = AnimationTokens.fadeIn(),
@@ -140,7 +165,7 @@ fun ProductsScreen(
                     }
 
                     // 有决策分区时，为平铺的其余商品加一行小字标签
-                    item(key = "label_all") {
+                    if (restProducts.isNotEmpty()) item(key = "label_all") {
                         Text(
                             text = "其余",
                             style = MaterialTheme.typography.titleSmall,
@@ -158,6 +183,11 @@ fun ProductsScreen(
                         product = product,
                         onClick = { onProductClick(product.id) },
                         showDivider = false,
+                        prototypeStyle = true,
+                        rowPadding = PaddingValues(
+                            horizontal = Dimens.ProductRowHorizontalPadding,
+                            vertical = Dimens.ProductRowVerticalPadding,
+                        ),
                         modifier = Modifier.animateItem(
                             fadeInSpec = AnimationTokens.fadeIn(),
                             fadeOutSpec = AnimationTokens.tweenStandard(),
@@ -193,31 +223,9 @@ fun ProductsScreen(
             onPriceRangeSelected = viewModel::onPriceRangeFilter,
             onFestivalSelected = viewModel::onFestivalFilter,
             onClear = viewModel::clearAllFilters,
+            categories = uiState.categories,
+            activeCategory = uiState.activeCategoryFilter,
+            onCategorySelected = viewModel::onCategoryFilter,
         )
-    }
-}
-
-/** 筛选生效数量徽标：有筛选条件时带回弹缩放出现，清空筛选时淡出。 */
-@Composable
-private fun FilterCountBadge(
-    count: Int,
-    modifier: Modifier = Modifier,
-) {
-    AnimatedVisibility(
-        visible = count > 0,
-        modifier = modifier,
-        enter = fadeIn(AnimationTokens.fadeIn()) + scaleIn(
-            initialScale = 0.6f,
-            animationSpec = AnimationTokens.springPop(),
-        ),
-        exit = fadeOut(AnimationTokens.tweenStandard()),
-    ) {
-        Badge(containerColor = AppAccent) {
-            Text(
-                count.toString(),
-                style = MaterialTheme.typography.labelSmall,
-                color = AppCardBg,
-            )
-        }
     }
 }

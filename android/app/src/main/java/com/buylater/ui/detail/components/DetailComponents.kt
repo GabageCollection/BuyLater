@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.buylater.core.design.Dimens
 import com.buylater.core.theme.*
 import com.buylater.domain.model.ProductAction
 import com.buylater.domain.model.ProductActionItem
@@ -23,11 +24,14 @@ internal fun DetailActionBar(
     actions: List<ProductActionItem>,
     onAction: (ProductAction) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val primaryAction = actions.firstOrNull { it.isPrimary }?.action
     val secondaryActions = remember(actions) { actions.filter { !it.isPrimary }.map { it.action } }
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = CardCorner, topEnd = CardCorner)),
         shadowElevation = 0.dp,
         color = AppCardBg,
         tonalElevation = 0.dp,
@@ -39,13 +43,14 @@ internal fun DetailActionBar(
                     .border(
                         width = 1.dp,
                         color = AppBorder,
-                        shape = RoundedCornerShape(
-                            topStart = CardCorner,
-                            topEnd = CardCorner,
-                        ),
+                        shape = RoundedCornerShape(topStart = CardCorner, topEnd = CardCorner),
                     )
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(
+                        start = 20.dp,
+                        top = Dimens.DetailActionBarTopPadding,
+                        end = 20.dp,
+                        bottom = Dimens.DetailActionBarBottomPadding,
+                    ),
             ) {
                 // 主按钮 + 次操作：次操作 ≤2 个时平铺为文字按钮，超过 2 个收进"更多"菜单
                 Row(
@@ -58,7 +63,9 @@ internal fun DetailActionBar(
                         Box(modifier = Modifier.weight(1f)) {
                             PrimaryButton(
                                 text = primaryAction.label,
+                                enabled = enabled,
                                 onClick = { onAction(primaryAction) },
+                                modifier = Modifier.height(52.dp),
                             )
                         }
                     }
@@ -68,7 +75,8 @@ internal fun DetailActionBar(
                             Box(modifier = Modifier.weight(1f)) {
                                 TextButton(
                                     onClick = { onAction(action) },
-                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = enabled,
+                                    modifier = Modifier.fillMaxWidth().height(52.dp),
                                 ) {
                                     Text(
                                         action.label,
@@ -85,7 +93,9 @@ internal fun DetailActionBar(
                         Box(modifier = Modifier.weight(1f)) {
                             SecondaryButton(
                                 text = "更多",
+                                enabled = enabled,
                                 onClick = { menuExpanded.value = true },
+                                modifier = Modifier.height(52.dp),
                             )
                             DropdownMenu(
                                 expanded = menuExpanded.value,
@@ -116,13 +126,13 @@ internal fun DetailActionBar(
 }
 
 @Composable
-internal fun DetailChip(text: String, textColor: Color) {
+internal fun DetailChip(text: String, textColor: Color, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Normal,
         color = textColor,
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(SmallPillCorner))
             .background(AppSubtleBg)
             .padding(horizontal = 12.dp, vertical = 5.dp),

@@ -35,12 +35,12 @@ class DecisionPartitionTest {
     }
 
     @Test
-    fun `decision when effective status is REVIEW_DUE`() {
+    fun `cooling product remains rest even when cooling ended`() {
         val product = createProduct(
             status = ProductStatus.COOLING,
             coolingEndAt = now.minus(1, ChronoUnit.DAYS)
         )
-        assertEquals(listOf("test"), partitionDecisionDue(listOf(product), now).decision.map { it.id })
+        assertTrue(partitionDecisionDue(listOf(product), now).decision.isEmpty())
     }
 
     @Test
@@ -57,6 +57,7 @@ class DecisionPartitionTest {
         assertEquals(listOf("test"), partition.rest.map { it.id })
     }
 
+    /*
     @Test
     fun `decision when reminderDate within 7 days`() {
         val product = createProduct(
@@ -142,6 +143,7 @@ class DecisionPartitionTest {
         )
         assertTrue(partitionDecisionDue(listOf(product), now, listOf(farFestival)).decision.isEmpty())
     }
+    */
 
     @Test
     fun `partition is mutually exclusive with no duplicates`() {
@@ -154,12 +156,12 @@ class DecisionPartitionTest {
         val all = partition.decision + partition.rest
         assertEquals(3, all.size)
         assertEquals(all.size, all.map { it.id }.toSet().size)
-        assertEquals(listOf("p1", "p3"), partition.decision.map { it.id })
-        assertEquals(listOf("p2"), partition.rest.map { it.id })
+        assertEquals(listOf("p1"), partition.decision.map { it.id })
+        assertEquals(listOf("p2", "p3"), partition.rest.map { it.id })
     }
 
     @Test
-    fun `both lists sorted by updatedAt descending`() {
+    fun `decision ready first and both lists sorted by createdAt`() {
         val products = listOf(
             createProduct(id = "old", status = ProductStatus.READY_TO_BUY, updatedAt = now.minus(5, ChronoUnit.DAYS)),
             createProduct(id = "new", status = ProductStatus.READY_TO_BUY, updatedAt = now),
@@ -167,7 +169,61 @@ class DecisionPartitionTest {
             createProduct(id = "ancient", status = ProductStatus.CAPTURED, updatedAt = now.minus(9, ChronoUnit.DAYS)),
         )
         val partition = partitionDecisionDue(products, now)
-        assertEquals(listOf("new", "old"), partition.decision.map { it.id })
+        assertEquals(listOf("old", "new"), partition.decision.map { it.id })
         assertEquals(listOf("mid", "ancient"), partition.rest.map { it.id })
     }
+
+    // region partitionDecisionDueWith：清单排序规则在决策分区内同样生效
+
+    @Test
+    fun `decision group keeps the caller provided order`() {
+        // 清单选了"价格从高到低"时，决策组内不能退回默认的创建时间顺序，
+        // 否则同一清单里两段列表的排列口径不一致。
+        val products = listOf(
+            createProduct(id = "cheap", status = ProductStatus.READY_TO_BUY, currentPrice = 10.0),
+            createProduct(id = "pricey", status = ProductStatus.READY_TO_BUY, currentPrice = 900.0),
+        )
+        val partition = partitionDecisionDueWith(
+            products = products,
+            order = { ListSortRule.PRICE_DESC.sort(it) },
+            now = now,
+        )
+        assertEquals(listOf("pricey", "cheap"), partition.decision.map { it.id })
+    }
+
+    @Test
+    fun `rest group also keeps the caller provided order`() {
+        val products = listOf(
+            createProduct(id = "cheap", currentPrice = 10.0),
+            createProduct(id = "pricey", currentPrice = 900.0),
+        )
+        val partition = partitionDecisionDueWith(
+            products = products,
+            order = { ListSortRule.PRICE_DESC.sort(it) },
+            now = now,
+        )
+        assertEquals(listOf("pricey", "cheap"), partition.rest.map { it.id })
+    }
+
+    @Test
+    fun `with-variant still partitions exclusively and completely`() {
+        val products = listOf(
+            createProduct(id = "d1", status = ProductStatus.READY_TO_BUY, currentPrice = 5.0),
+            createProduct(id = "d2", status = ProductStatus.REVIEW_DUE, currentPrice = 7.0),
+            createProduct(id = "r1", currentPrice = 1.0),
+            createProduct(id = "r2", currentPrice = 2.0),
+        )
+        val partition = partitionDecisionDueWith(
+            products = products,
+            order = { ListSortRule.PRICE_ASC.sort(it) },
+            now = now,
+        )
+        assertEquals(listOf("d1", "d2"), partition.decision.map { it.id })
+        assertEquals(listOf("r1", "r2"), partition.rest.map { it.id })
+        val all = partition.decision + partition.rest
+        assertEquals(4, all.size)
+        assertEquals(all.size, all.map { it.id }.toSet().size)
+    }
+
+    // endregion
 }

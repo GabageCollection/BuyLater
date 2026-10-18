@@ -22,14 +22,27 @@ import com.buylater.ui.shared.navigation.MainScaffold
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import javax.inject.Inject
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import com.buylater.core.util.AppClock
+import com.buylater.core.util.LocalAppNow
+import androidx.compose.runtime.CompositionLocalProvider
+import com.buylater.domain.repository.FestivalRepository
+import java.time.LocalDate
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var settingsPreferences: SettingsPreferences
+    @Inject lateinit var appClock: AppClock
+    @Inject lateinit var festivalRepository: FestivalRepository
 
-    private val notificationDestination = MutableStateFlow<String?>(null)
+    private val notificationDestination = MutableStateFlow<Pair<String, Long>?>(null)
+    private var notificationSequence = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -37,6 +50,20 @@ class MainActivity : ComponentActivity() {
         // 系统栏样式在 LaunchedEffect 里按主题设置，这里不再重复调用 enableEdgeToEdge
         syncMotionScale()
         handleNotificationIntent(intent)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                var date: LocalDate? = null
+                while (true) {
+                    appClock.refresh()
+                    val today = LocalDate.now()
+                    if (date != today) {
+                        festivalRepository.refresh()
+                        date = today
+                    }
+                    delay(30_000)
+                }
+            }
+        }
         setContent {
             // 订阅主题偏好（设置页修改后立即生效；脏数据在 SettingsPreferences 内回退 SYSTEM）
             val themeFlow = remember { settingsPreferences.themeFlow }
@@ -60,8 +87,15 @@ class MainActivity : ComponentActivity() {
             }
 
             val productId by notificationDestination.collectAsStateWithLifecycle()
+            val now by appClock.now.collectAsStateWithLifecycle()
             AppTheme(darkTheme = darkTheme) {
-                MainScaffold(notificationProductId = productId)
+                CompositionLocalProvider(LocalAppNow provides now) {
+                MainScaffold(
+                    notificationProductId = productId?.first,
+                    notificationRequestId = productId?.second,
+                    onNotificationHandled = { notificationDestination.value = null; intent?.removeExtra(NotificationHelper.EXTRA_PRODUCT_ID) },
+                )
+                }
             }
         }
     }
@@ -92,6 +126,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleNotificationIntent(intent: Intent?) {
-        notificationDestination.value = intent?.getStringExtra(NotificationHelper.EXTRA_PRODUCT_ID)
+        intent?.getStringExtra(NotificationHelper.EXTRA_PRODUCT_ID)?.let {
+            notificationDestination.value = it to ++notificationSequence
+        }
     }
 }

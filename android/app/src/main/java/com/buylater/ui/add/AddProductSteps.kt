@@ -2,278 +2,133 @@
 
 package com.buylater.ui.add
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import com.buylater.core.design.animation.AnimationTokens
-import com.buylater.core.design.animation.pressableClickable
 import com.buylater.core.theme.*
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.ProductCategory
-import com.buylater.domain.model.ShoppingFestival
 import com.buylater.ui.shared.form.CategoryFieldBlock
-import com.buylater.ui.shared.form.CoolingPeriodFieldBlock
-import com.buylater.ui.shared.form.FestivalPillsBlock
 import com.buylater.ui.shared.form.ListSelectionFieldBlock
-import com.buylater.ui.shared.form.MoreFieldsBlocks
-import com.buylater.ui.shared.form.PriceFieldsBlock
 import com.buylater.ui.shared.form.PriorityFieldBlock
 import com.buylater.ui.shared.form.ReminderDateField
 
+/**
+ * 添加商品单页表单：所有可填写内容都直接平铺在同一个滚动页面中。
+ * 名称是唯一必填项，其余条件可以留空，保存按钮固定在底部。
+ */
 @Composable
-internal fun StepName(
-    name: String,
+internal fun AddProductForm(
+    state: AddProductUiState,
     onNameChange: (String) -> Unit,
-    reason: String,
     onReasonChange: (String) -> Unit,
-    onNext: () -> Unit,
-    onSave: () -> Unit,
-) {
-    val canNext = name.isNotBlank()
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            StepTitle(
-                title = "记下一个想法",
-                subtitle = "先把它放在这里，不用现在决定。",
-            )
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            AppTextField(
-                value = name,
-                onValueChange = onNameChange,
-                placeholder = "比如：游戏、数码产品、收藏品...",
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            )
-
-            Spacer(modifier = Modifier.height(22.dp))
-
-            AppTextField(
-                value = reason,
-                onValueChange = onReasonChange,
-                placeholder = "比如：旧键盘坏了、被朋友种草、想等降价...",
-                singleLine = false,
-                minLines = 3,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            PrimaryButton(
-                text = "保存",
-                onClick = onSave,
-                enabled = canNext,
-            )
-            Text(
-                text = "添加更多条件",
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (canNext) AppFgSecondary else AppFgMuted,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .clip(AppShapes.extraSmall)
-                    .pressableClickable(onClick = onNext, enabled = canNext, haptic = false)
-                    .padding(vertical = 8.dp),
-            )
-        }
-    }
-}
-
-@Composable
-internal fun StepCondition(
-    currentPrice: String,
-    targetPrice: String,
-    currentPriceError: String?,
-    targetPriceError: String?,
-    reminderDate: String,
-    selectedFestivalId: String?,
-    festivals: List<ShoppingFestival>,
-    onCurrentPriceChange: (String) -> Unit,
     onTargetPriceChange: (String) -> Unit,
     onReminderDateChange: (String) -> Unit,
-    onFestivalChange: (String?) -> Unit,
-    onNext: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        StepTitle(
-            title = "达到什么条件时，它才值得买？",
-            subtitle = "目标价、购物节或提醒日期，任选一个或都不选。",
-        )
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
-            PriceFieldsBlock(
-                currentPrice = currentPrice,
-                targetPrice = targetPrice,
-                currentPriceError = currentPriceError,
-                targetPriceError = targetPriceError,
-                onCurrentPriceChange = onCurrentPriceChange,
-                onTargetPriceChange = onTargetPriceChange,
-            )
-
-            FestivalPillsBlock(
-                selectedFestivalId = selectedFestivalId,
-                festivals = festivals,
-                onFestivalChange = onFestivalChange,
-            )
-
-            ReminderDateField(
-                reminderDate = reminderDate,
-                onReminderDateChange = onReminderDateChange,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        PrimaryButton(
-            text = "继续",
-            onClick = onNext,
-        )
-    }
-}
-
-@Composable
-internal fun StepOptions(
-    state: AddProductUiState,
     onCategoryChange: (ProductCategory) -> Unit,
     onCustomCategoryChange: (String) -> Unit,
     onPriorityChange: (Priority) -> Unit,
-    onCoolingDaysChange: (Int?) -> Unit,
-    onTagsChange: (String) -> Unit,
-    onSeriesNameChange: (String) -> Unit,
-    onPlatformChange: (String) -> Unit,
-    onUrlChange: (String) -> Unit,
-    onNoteChange: (String) -> Unit,
-    onToggleList: (String) -> Unit,
+    onSelectList: (String) -> Unit,
+    onCreateList: () -> Unit,
+    isCreatingList: Boolean,
+    createListError: String?,
     onSave: () -> Unit,
     isSaving: Boolean,
+    onClose: () -> Unit = {},
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        StepTitle(
-            title = "还想补充什么？",
-            subtitle = "这些都是可选的，可以直接完成。",
-        )
+    Column(modifier = Modifier.fillMaxSize()) {
+        FormSheetHeader("记下一个想法", "只有名称必填，价格由你手动更新。", onClose, !isSaving)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+        ) {
+            FieldBlock("想买什么") {
+                AppTextField(
+                    value = state.name,
+                    onValueChange = onNameChange,
+                    placeholder = "商品名称",
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                )
+            }
 
-        Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-        Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
+            FieldBlock("目标价格") {
+                AppTextField(
+                    value = state.targetPrice,
+                    onValueChange = onTargetPriceChange,
+                    placeholder = "目标价格",
+                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    isError = state.targetPriceError != null,
+                    errorText = state.targetPriceError,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            FieldBlock("为什么想买") {
+                AppTextField(
+                    value = state.reason,
+                    onValueChange = onReasonChange,
+                    placeholder = "可选，记下当时的理由",
+                    singleLine = false,
+                    minLines = 2,
+                    maxLines = 4,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // ---- 分类与优先级：先归类，再标想要程度 ----
             CategoryFieldBlock(
                 selectedCategoryId = state.category.id,
                 onCategorySelect = { onCategoryChange(ProductCategory.fromId(it)) },
-                visibleCategories = ProductCategory.entries.take(8),
+                categories = ProductCategory.entries,
                 customCategoryName = state.customCategory,
                 onCustomCategoryChange = onCustomCategoryChange,
                 allowCustomInput = true,
             )
+
+            Spacer(modifier = Modifier.height(20.dp))
 
             PriorityFieldBlock(
                 priority = state.priority,
                 onPriorityChange = onPriorityChange,
             )
 
-            CoolingPeriodFieldBlock(
-                coolingDays = state.coolingDays,
-                onCoolingDaysChange = onCoolingDaysChange,
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // ---- 时间与归属：提醒日期决定何时回看，清单决定它归在哪儿 ----
+            ReminderDateField(
+                reminderDate = state.reminderDate,
+                onReminderDateChange = onReminderDateChange,
             )
 
-            if (state.availableLists.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(20.dp))
+
+            run {
                 ListSelectionFieldBlock(
                     lists = state.availableLists,
-                    selectedListIds = state.selectedListIds,
-                    onToggleList = onToggleList,
+                    selectedListId = state.selectedListIds.firstOrNull(),
+                    onSelectList = onSelectList,
+                    onCreateList = onCreateList,
+                    isCreating = isCreatingList,
+                    createError = createListError,
                 )
             }
 
-            var moreFieldsExpanded by rememberSaveable { mutableStateOf(false) }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(AppShapes.extraSmall)
-                    .pressableClickable(
-                        onClick = { moreFieldsExpanded = !moreFieldsExpanded },
-                        haptic = false,
-                    )
-                    .padding(vertical = 4.dp),
-            ) {
-                Text(
-                    text = "更多字段",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AppFgSecondary,
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    imageVector = if (moreFieldsExpanded) {
-                        Icons.Default.KeyboardArrowUp
-                    } else {
-                        Icons.Default.KeyboardArrowDown
-                    },
-                    contentDescription = if (moreFieldsExpanded) "收起" else "展开",
-                    tint = AppFgMuted,
-                )
-            }
-
-            AnimatedVisibility(
-                visible = moreFieldsExpanded,
-                enter = expandVertically(AnimationTokens.tweenEmphasized()) + fadeIn(AnimationTokens.fadeIn()),
-                exit = shrinkVertically(AnimationTokens.tweenStandard()) + fadeOut(AnimationTokens.tweenStandard()),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                    MoreFieldsBlocks(
-                        tags = state.tags,
-                        onTagsChange = onTagsChange,
-                        seriesName = state.seriesName,
-                        onSeriesNameChange = onSeriesNameChange,
-                        platform = state.platform,
-                        onPlatformChange = onPlatformChange,
-                        url = state.url,
-                        onUrlChange = onUrlChange,
-                        note = state.note,
-                        onNoteChange = onNoteChange,
-                    )
-                }
-            }
+            Spacer(modifier = Modifier.height(24.dp))
         }
 
-        Spacer(modifier = Modifier.height(28.dp))
-
+        // ---- 固定在底部的保存按钮：滚动内容再长也不用找 ----
         if (state.saveError != null) {
             Text(
                 text = state.saveError,
@@ -284,9 +139,10 @@ internal fun StepOptions(
         }
 
         PrimaryButton(
-            text = if (isSaving) "保存中..." else "完成",
+            text = if (isSaving) "保存中..." else "保存",
             onClick = onSave,
-            enabled = !isSaving,
+            enabled = state.name.isNotBlank() && state.targetPriceError == null && !isSaving,
         )
     }
 }
+

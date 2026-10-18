@@ -12,26 +12,30 @@ import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.ShoppingList
 import com.buylater.domain.model.partitionDecisionDue
+import com.buylater.domain.model.withEffectiveStatus
 import com.buylater.domain.repository.ShoppingListRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import com.buylater.core.util.AppClock
+import com.buylater.domain.model.categoryName
 import java.time.Instant
 import javax.inject.Inject
 
 enum class PriceRangeFilter(val label: String, val min: Double?, val max: Double?) {
     ALL("全部", null, null),
-    UNDER_100("100元以下", null, 100.0),
-    BETWEEN_100_500("100-500元", 100.0, 500.0),
-    BETWEEN_500_1000("500-1000元", 500.0, 1000.0),
-    OVER_1000("1000元以上", 1000.0, null),
+    UNDER_500("500元以下", null, 500.0),
+    BETWEEN_500_2000("500-2000元", 500.0, 2000.0),
+    OVER_2000("2000元以上", 2000.0, null),
 }
 
 /** 状态筛选的三组划分：把 8 个商品状态归并为用户可理解的三组。 */
 enum class StatusGroupFilter(val label: String, val statuses: Set<ProductStatus>) {
     RECORDED("记录中", setOf(ProductStatus.CAPTURED)),
-    WAITING("等待中", setOf(ProductStatus.COOLING, ProductStatus.WAITING_PRICE, ProductStatus.WAITING_FESTIVAL)),
+    WAITING("等待中", setOf(ProductStatus.COOLING, ProductStatus.WAITING_PRICE, ProductStatus.WAITING_FESTIVAL, ProductStatus.WAITING_DATE)),
     DECIDABLE("该做决定了", setOf(ProductStatus.REVIEW_DUE, ProductStatus.READY_TO_BUY)),
+    BOUGHT("已购买", setOf(ProductStatus.BOUGHT)),
+    ABANDONED("已放弃", setOf(ProductStatus.ABANDONED)),
 }
 
 data class ProductsUiState(
@@ -50,6 +54,10 @@ data class ProductsUiState(
     val activePriorityFilter: Priority? = null,
     val activePriceRange: PriceRangeFilter = PriceRangeFilter.ALL,
     val activeFestivalFilter: String? = null,
+    val activeCategoryFilter: String? = null,
+    val categories: List<Pair<String, String>> = emptyList(),
+    val historyProductCount: Int = 0,
+    val filterSaveError: String? = null,
 
     // "本周需决策"分区展开状态（默认展开；瞬态，不落持久化）
     val decisionExpanded: Boolean = true,
@@ -59,6 +67,8 @@ data class ProductsUiState(
     val filteredProducts: List<Product> = emptyList(),
     val decisionProducts: List<Product> = emptyList(),
     val restProducts: List<Product> = emptyList(),
+    val activeProductCount: Int = 0,
+    val decisionProductCount: Int = 0,
 ) {
     /** 是否应用了任何筛选 */
     val hasAdvancedFilters: Boolean
@@ -67,7 +77,7 @@ data class ProductsUiState(
             activeStatusGroup != null ||
             activePriorityFilter != null ||
             activePriceRange != PriceRangeFilter.ALL ||
-            activeFestivalFilter != null
+            activeFestivalFilter != null || activeCategoryFilter != null
 
     val activeFilterCount: Int
         get() = (if (unlistedOnly) 1 else 0) +
@@ -75,53 +85,71 @@ data class ProductsUiState(
             (if (activeStatusGroup != null) 1 else 0) +
             (if (activePriorityFilter != null) 1 else 0) +
             (if (activePriceRange != PriceRangeFilter.ALL) 1 else 0) +
-            (if (activeFestivalFilter != null) 1 else 0)
+            (if (activeFestivalFilter != null) 1 else 0) + (if (activeCategoryFilter != null) 1 else 0)
 }
 
-/** 应用"未分类"与高级筛选。价格上限为开区间，避免边界值同时命中两个区间（如 100 元）。 */
-private fun computeFilteredProducts(state: ProductsUiState, now: Instant = Instant.now()): List<Product> {
-    var result = state.allProducts.filter { it.status != ProductStatus.BOUGHT && it.status != ProductStatus.ABANDONED }
-
-    // "未分类"：只保留不属于任何清单的商品
-    if (state.unlistedOnly) {
-        result = result.filter { it.listIds.isEmpty() }
+/** 应用所有筛选，保留商品顺序及各价格区间的边界语义。 */
+private fun computeFilteredProducts(state: ProductsUiState): List<Product> {
+    val selectedListIds = state.selectedListIds.toSet()
+    return state.allProducts.filter { product ->
+        val listFilter = state.unlistedOnly || selectedListIds.isNotEmpty()
+        if (listFilter && !(state.unlistedOnly && product.listIds.isEmpty()) &&
+            product.listIds.none { it in selectedListIds }) return@filter false
+        if (state.activeCategoryFilter != null && product.categoryId != state.activeCategoryFilter) return@filter false
+        val statusGroup = state.activeStatusGroup
+        if (statusGroup != null && product.status !in statusGroup.statuses) return@filter false
+        val priority = state.activePriorityFilter
+        if (priority != null && product.priority != priority) return@filter false
+        if (!state.activePriceRange.matches(product.plannedPrice)) return@filter false
+        val festivalId = state.activeFestivalFilter
+        festivalId == null || product.festivalId == festivalId
     }
+}
 
-    // 多清单筛选：有交集即匹配
-    if (state.selectedListIds.isNotEmpty()) {
-        result = result.filter { product -> product.listIds.any { it in state.selectedListIds } }
-    }
-
-    // 状态
-    state.activeStatusGroup?.let { g -> result = result.filter { it.status in g.statuses } }
-
-    // 优先级
-    state.activePriorityFilter?.let { priority -> result = result.filter { it.priority == priority } }
-
-    // 价格区间
-    if (state.activePriceRange != PriceRangeFilter.ALL) {
-        result = result.filter { product ->
-            val price = product.currentPrice ?: return@filter false
-            val minOk = state.activePriceRange.min?.let { price >= it } != false
-            val maxOk = state.activePriceRange.max?.let { price < it } != false
-            minOk && maxOk
-        }
-    }
-
-    // 购物节
-    state.activeFestivalFilter?.let { fid -> result = result.filter { it.festivalId == fid } }
-
-    return result
+private fun PriceRangeFilter.matches(price: Double?): Boolean {
+    if (this == PriceRangeFilter.ALL) return true
+    price ?: return false
+    val minOk = min?.let {
+        if (this == PriceRangeFilter.OVER_2000) price > it else price >= it
+    } != false
+    val maxOk = max?.let {
+        if (this == PriceRangeFilter.BETWEEN_500_2000) price <= it else price < it
+    } != false
+    return minOk && maxOk
 }
 
 /** 重新计算派生数据。任何影响 filteredProducts 的字段变化后都必须调用。 */
 private fun ProductsUiState.withDerived(now: Instant = Instant.now()): ProductsUiState {
-    val filtered = computeFilteredProducts(this, now)
-    val partition = partitionDecisionDue(filtered, now = now, festivals = festivals)
-    return copy(
+    // 列表页原本直接渲染数据库里的持久化状态，而详情页会动态重算，
+    // 二者在条件刚达成、后台刷新还没跑时会不一致。这里统一换算成有效状态。
+    val effectiveProducts = allProducts.withEffectiveStatus(now, festivals)
+    val categories = effectiveProducts.map { it.categoryId to it.categoryName() }.distinct().sortedBy { it.second }
+    val base = copy(allProducts = effectiveProducts, categories = categories,
+        selectedListIds = if (isLoading) selectedListIds else selectedListIds.filter { id -> lists.any { it.id == id } },
+        activeCategoryFilter = activeCategoryFilter?.takeIf { id -> isLoading || categories.any { it.first == id } },
+        activeFestivalFilter = activeFestivalFilter?.takeIf { id -> isLoading || festivals.any { it.id == id } },
+        historyProductCount = effectiveProducts.count { it.status == ProductStatus.BOUGHT || it.status == ProductStatus.ABANDONED })
+    val filtered = computeFilteredProducts(base)
+    val (activeFiltered, terminalFiltered) = filtered.partition {
+        it.status != ProductStatus.BOUGHT && it.status != ProductStatus.ABANDONED
+    }
+    val partition = partitionDecisionDue(activeFiltered, now = now, festivals = festivals)
+    val activeProducts = if (base.hasAdvancedFilters) {
+        effectiveProducts.filterNot { it.status == ProductStatus.BOUGHT || it.status == ProductStatus.ABANDONED }
+    } else {
+        activeFiltered
+    }
+    val allPartition = if (base.hasAdvancedFilters) {
+        partitionDecisionDue(activeProducts, now = now, festivals = festivals)
+    } else {
+        partition
+    }
+    return base.copy(
         filteredProducts = filtered,
         decisionProducts = partition.decision,
-        restProducts = partition.rest,
+        restProducts = (partition.rest + terminalFiltered).sortedByDescending { it.updatedAt },
+        activeProductCount = activeProducts.size,
+        decisionProductCount = allPartition.decision.size,
     )
 }
 
@@ -131,28 +159,37 @@ class ProductsViewModel @Inject constructor(
     private val productRepository: ProductRepository,
     private val festivalRepository: FestivalRepository,
     private val filterPreferences: FilterPreferences,
+    private val clock: AppClock = AppClock(),
 ) : ViewModel() {
 
     private val _uiState: MutableStateFlow<ProductsUiState>
     val uiState: StateFlow<ProductsUiState>
 
+    private var hasOverviewRequest = false
+
     init {
-        _uiState = MutableStateFlow(ProductsUiState().withDerived())
+        _uiState = MutableStateFlow(ProductsUiState().withDerived(clock.now.value))
         uiState = _uiState.asStateFlow()
 
         // 从持久化中恢复筛选状态（单次 DataStore 读取）；
         // 枚举名解析失败时回退默认值（防止枚举重命名后崩溃），状态分组兼容旧版状态 id（已在 parseStatusGroup 处理）
         viewModelScope.launch {
-            val snapshot = filterPreferences.load()
+            val snapshot = try { filterPreferences.load() } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _uiState.update { it.copy(filterSaveError = "无法读取筛选偏好，已使用默认条件") }
+                FilterSnapshot()
+            }
+            if (hasOverviewRequest) return@launch
             _uiState.update {
                 it.copy(
                     unlistedOnly = snapshot.unlistedOnly,
                     selectedListIds = snapshot.selectedListIds.toList(),
                     activeStatusGroup = parseStatusGroup(snapshot.activeStatus),
                     activePriorityFilter = snapshot.activePriority,
-                    activePriceRange = runCatching { PriceRangeFilter.valueOf(snapshot.activePriceRange) }.getOrDefault(PriceRangeFilter.ALL),
+                    activePriceRange = parsePriceRange(snapshot.activePriceRange),
                     activeFestivalFilter = snapshot.activeFestival,
-                ).withDerived()
+                    activeCategoryFilter = snapshot.activeCategory,
+                ).withDerived(clock.now.value)
             }
         }
 
@@ -161,14 +198,18 @@ class ProductsViewModel @Inject constructor(
                 shoppingListRepository.getAllLists(),
                 productRepository.getAllProducts(),
                 festivalRepository.loadPresetFestivalsFlow(),
-            ) { lists, products, festivals ->
+                clock.now,
+            ) { lists, products, festivals, now ->
                 _uiState.value.copy(
                     lists = lists,
                     allProducts = products,
                     festivals = festivals,
                     isLoading = false,
-                )
-            }.collect { _uiState.value = it.withDerived() }
+                    selectedListIds = _uiState.value.selectedListIds.filter { id -> lists.any { it.id == id } },
+                    activeCategoryFilter = _uiState.value.activeCategoryFilter?.takeIf { id -> products.any { it.categoryId == id } },
+                    activeFestivalFilter = _uiState.value.activeFestivalFilter?.takeIf { id -> festivals.any { it.id == id } },
+                ).withDerived(now)
+            }.collect { _uiState.value = it }
         }
     }
 
@@ -183,7 +224,7 @@ class ProductsViewModel @Inject constructor(
         persist: Boolean = true,
         transform: (ProductsUiState) -> ProductsUiState,
     ) {
-        val newState = transform(_uiState.value).let { if (recompute) it.withDerived() else it }
+        val newState = transform(_uiState.value).let { if (recompute) it.withDerived(clock.now.value) else it }
         _uiState.value = newState
         if (persist) persistFilters(newState)
     }
@@ -191,7 +232,13 @@ class ProductsViewModel @Inject constructor(
     /** DataStore 写入为挂起操作：fire-and-forget，单次事务写入整个快照，失败不影响界面状态 */
     private fun persistFilters(state: ProductsUiState) {
         viewModelScope.launch {
-            filterPreferences.save(state.toSnapshot())
+            try {
+                filterPreferences.save(state.toSnapshot())
+                _uiState.update { it.copy(filterSaveError = null) }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _uiState.update { it.copy(filterSaveError = "筛选已生效，但暂未保存到设备") }
+            }
         }
     }
 
@@ -202,6 +249,7 @@ class ProductsViewModel @Inject constructor(
         activePriority = activePriorityFilter,
         activePriceRange = activePriceRange.name,
         activeFestival = activeFestivalFilter,
+        activeCategory = activeCategoryFilter,
     )
 
     // "未分类"筛选（清单区块里的特殊 chip，开关式：再点一次取消）
@@ -225,7 +273,16 @@ class ProductsViewModel @Inject constructor(
     fun onStatusGroupFilter(group: StatusGroupFilter?) { updateState { it.copy(activeStatusGroup = group) } }
     fun onPriorityFilter(priority: Priority?) { updateState { it.copy(activePriorityFilter = priority) } }
     fun onPriceRangeFilter(range: PriceRangeFilter) { updateState { it.copy(activePriceRange = range) } }
+    fun onCategoryFilter(categoryId: String?) { updateState { it.copy(activeCategoryFilter = categoryId) } }
+
     fun onFestivalFilter(festivalId: String?) { updateState { it.copy(activeFestivalFilter = festivalId) } }
+
+    fun showOverviewGroup(group: StatusGroupFilter?) {
+        hasOverviewRequest = true
+        updateState { it.copy(unlistedOnly = false, selectedListIds = emptyList(),
+            activeStatusGroup = group, activePriorityFilter = null, activePriceRange = PriceRangeFilter.ALL,
+            activeFestivalFilter = null, activeCategoryFilter = null, decisionExpanded = true) }
+    }
 
     /** 清空全部筛选，重置为默认"全部" */
     fun clearAllFilters() {
@@ -237,7 +294,7 @@ class ProductsViewModel @Inject constructor(
                 activePriorityFilter = null,
                 activePriceRange = PriceRangeFilter.ALL,
                 activeFestivalFilter = null,
-            )
+                activeCategoryFilter = null,            )
         }
     }
 
@@ -247,10 +304,16 @@ class ProductsViewModel @Inject constructor(
     }
 }
 
-/**
- * 解析持久化的状态筛选分组：优先组枚举名（DECIDABLE），
- * 兼容旧版存的状态枚举名/旧 id（如 "cooling"、"ready_to_buy"），映射到对应组；无法识别回退 null。
- */
+/** 恢复价格区间，兼容旧版区间名；无法识别时回退全部。 */
+private fun parsePriceRange(raw: String): PriceRangeFilter = when (raw) {
+    "UNDER_100", "BETWEEN_100_500" -> PriceRangeFilter.UNDER_500
+    "BETWEEN_500_1000", "OVER_1000" -> PriceRangeFilter.BETWEEN_500_2000
+    "ALL", "UNDER_500", "BETWEEN_500_2000", "OVER_2000" ->
+        runCatching { PriceRangeFilter.valueOf(raw) }.getOrDefault(PriceRangeFilter.ALL)
+    else -> PriceRangeFilter.ALL
+}
+
+/** 优先恢复组枚举名，兼容旧版状态枚举名与状态 id；无法识别时回退 null。 */
 private fun parseStatusGroup(raw: String?): StatusGroupFilter? {
     raw ?: return null
     runCatching { StatusGroupFilter.valueOf(raw) }.getOrNull()?.let { return it }

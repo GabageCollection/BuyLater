@@ -38,4 +38,6 @@ data class ProductEntity(
     val purchasedPrice: Double? = null,
     val abandonedReason: String? = null,
     val lastActionAt: Long? = null,
+    @androidx.room.ColumnInfo(defaultValue = "NULL")
+    val festivalDate: String? = null,
 )

@@ -3,11 +3,7 @@ package com.buylater.ui.shared.navigation
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.runtime.CompositionLocalProvider
-import com.buylater.core.design.LocalNavAnimatedVisibilityScope
-import com.buylater.core.design.LocalSharedTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -28,8 +24,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,17 +55,22 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.R
 import com.buylater.core.design.Dimens
 import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.design.animation.fabEnter
 import com.buylater.core.design.animation.fabExit
 import com.buylater.core.theme.*
-import com.buylater.ui.about.AboutScreen
+import com.buylater.ui.add.AddChooserSheet
 import com.buylater.ui.add.AddProductSheet
 import com.buylater.ui.detail.ProductDetailScreen
+import com.buylater.ui.lists.AddEditListSheet
 import com.buylater.ui.lists.ListDetailScreen
 import com.buylater.ui.lists.ListsScreen
+import com.buylater.ui.lists.ListsViewModel
+import com.buylater.ui.products.StatusGroupFilter
 import com.buylater.ui.products.ProductsScreen
 import com.buylater.ui.search.SearchScreen
 import com.buylater.ui.settings.SettingsScreen
@@ -80,10 +79,13 @@ import com.buylater.ui.settings.SettingsScreen
 private data class BottomTab(val route: String, val title: String, @DrawableRes val icon: Int)
 
 private val BottomTabs = listOf(
-    BottomTab("lists", "清单", R.drawable.ic_lists),
+    BottomTab("lists", "概览", R.drawable.ic_lists),
     BottomTab("products", "商品", R.drawable.ic_products),
     BottomTab("search", "搜索", R.drawable.ic_search),
 )
+
+/** 全局 + FAB 的添加流程：先弹选择面板，再进入商品/清单各自的表单弹窗 */
+private enum class AddFlow { CHOOSER, PRODUCT, LIST }
 
 private fun fadeInTransition() = fadeIn(AnimationTokens.fadeIn())
 private fun fadeOutTransition() = fadeOut(AnimationTokens.tweenStandard())
@@ -107,16 +109,38 @@ private fun AnimatedContentTransitionScope<*>.slideOutToRight(): ExitTransition 
         .plus(fadeOut(AnimationTokens.tweenStandard()))
 
 @Composable
-@OptIn(ExperimentalSharedTransitionApi::class)
-fun MainScaffold(notificationProductId: String? = null) {
+fun MainScaffold(notificationProductId: String? = null, notificationRequestId: Long? = null, onNotificationHandled: () -> Unit = {}) {
     val navController = rememberNavController()
-    var showAddSheet by rememberSaveable { mutableStateOf(false) }
+    var productFilterRequest by remember { mutableStateOf<Pair<StatusGroupFilter?, Long>?>(null) }
+    fun openProducts(group: StatusGroupFilter?) {
+        productFilterRequest = group to System.nanoTime()
+        navController.navigate(Screen.Products.route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    // Activity 作用域实例，仅用于在选择面板里新建清单；清单页自身是导航作用域的另一实例，
+    // 数据经 Repository Flow 自动同步
+    val listsViewModel: ListsViewModel = hiltViewModel()
+    var addFlow by rememberSaveable { mutableStateOf<AddFlow?>(null) }
+    val listSaveState by listsViewModel.listSaveState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(notificationProductId) {
+    // 清单真的写进库之后才关闭弹窗：写入期间保持打开（按钮显示"创建中"），
+    // 失败时展示原因并保留用户填好的内容
+    LaunchedEffect(listSaveState.saved) {
+        if (listSaveState.saved) {
+            listsViewModel.resetListSaveState()
+            addFlow = null
+        }
+    }
+
+    LaunchedEffect(notificationProductId, notificationRequestId) {
         notificationProductId?.let { productId ->
             navController.navigate(Screen.ProductDetail.createRoute(productId)) {
                 launchSingleTop = true
             }
+            onNotificationHandled()
         }
     }
 
@@ -157,7 +181,7 @@ fun MainScaffold(notificationProductId: String? = null) {
                 exit = fabExit(),
             ) {
                 FloatingActionButton(
-                    onClick = { showAddSheet = true },
+                    onClick = { addFlow = AddFlow.CHOOSER },
                     shape = CircleShape,
                     containerColor = AppFg,
                     contentColor = AppCardBg,
@@ -166,12 +190,13 @@ fun MainScaffold(notificationProductId: String? = null) {
                         pressedElevation = 0.dp,
                     ),
                     // 纯圆形加号按钮，默认浮于 dock 栏上方不重叠
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(Dimens.FabSize),
                 ) {
-                    Icon(
-                        Icons.Default.Add,
-                        contentDescription = "记下一个想法",
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_add),
+                        contentDescription = "添加商品或清单",
                         modifier = Modifier.size(22.dp),
+                        colorFilter = ColorFilter.tint(AppCardBg),
                     )
                 }
             }
@@ -180,8 +205,7 @@ fun MainScaffold(notificationProductId: String? = null) {
         // dock 完全悬浮：不消费 bottom padding，内容延伸到导航栏后面滚动；
         // 各顶层页面用 Dimens.BottomDockClearance 自行预留底部留白
         val layoutDirection = LocalLayoutDirection.current
-        SharedTransitionLayout {
-        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+
         NavHost(
             navController = navController,
             startDestination = Screen.Lists.route,
@@ -198,26 +222,34 @@ fun MainScaffold(notificationProductId: String? = null) {
                 ),
         ) {
             composable(Screen.Lists.route) {
-                WithNavScope {
+
                     ListsScreen(
                         onListClick = { id ->
                             navController.navigate(Screen.ListDetail.createRoute(id))
                         },
+                        onProductClick = { id ->
+                            navController.navigate(Screen.ProductDetail.createRoute(id))
+                        },
+                        onAllProductsClick = { openProducts(null) },
+                        onFilteredProductsClick = ::openProducts,
                         onSettingsClick = { navController.navigate(Screen.Settings.route) },
                     )
-                }
+
             }
             composable(Screen.Products.route) {
-                WithNavScope {
+
                     ProductsScreen(
+                        requestedGroup = productFilterRequest?.first,
+                        filterRequestId = productFilterRequest?.second,
+                        onFilterRequestHandled = { productFilterRequest = null },
                         onProductClick = { id ->
                             navController.navigate(Screen.ProductDetail.createRoute(id))
                         },
                     )
-                }
+
             }
             composable(Screen.Search.route) {
-                WithNavScope {
+
                     SearchScreen(
                         onProductClick = { id ->
                             navController.navigate(Screen.ProductDetail.createRoute(id))
@@ -226,7 +258,7 @@ fun MainScaffold(notificationProductId: String? = null) {
                             navController.navigate(Screen.ListDetail.createRoute(id))
                         },
                     )
-                }
+
             }
             composable(
                 route = Screen.ListDetail.route,
@@ -236,14 +268,14 @@ fun MainScaffold(notificationProductId: String? = null) {
                 popEnterTransition = { slideInFromLeft() },
                 popExitTransition = { slideOutToRight() },
             ) {
-                WithNavScope {
+
                     ListDetailScreen(
                         onBack = { navController.popBackStack() },
                         onProductClick = { id ->
                             navController.navigate(Screen.ProductDetail.createRoute(id))
                         },
                     )
-                }
+
             }
             composable(
                 route = Screen.ProductDetail.route,
@@ -254,12 +286,13 @@ fun MainScaffold(notificationProductId: String? = null) {
                 popExitTransition = { slideOutToRight() },
             ) { backStackEntry ->
                 val productId = backStackEntry.arguments?.getString("productId") ?: return@composable
-                WithNavScope {
+
                     ProductDetailScreen(
                         productId = productId,
                         onBack = { navController.popBackStack() },
+                        onListClick = { id -> navController.navigate(Screen.ListDetail.createRoute(id)) },
                     )
-                }
+
             }
             composable(
                 Screen.Settings.route,
@@ -268,31 +301,45 @@ fun MainScaffold(notificationProductId: String? = null) {
                 popEnterTransition = { slideInFromLeft() },
                 popExitTransition = { slideOutToRight() },
             ) {
-                WithNavScope {
+
                     SettingsScreen(
                         onBack = { navController.popBackStack() },
-                        onAboutClick = { navController.navigate(Screen.About.route) },
                     )
-                }
-            }
-            composable(
-                Screen.About.route,
-                enterTransition = { slideInFromRight() },
-                exitTransition = { slideOutToLeft() },
-                popEnterTransition = { slideInFromLeft() },
-                popExitTransition = { slideOutToRight() },
-            ) {
-                WithNavScope {
-                    AboutScreen(onBack = { navController.popBackStack() })
-                }
+
             }
         }
-        }
-        }
+
     }
 
-    if (showAddSheet) {
-        AddProductSheet(onDismiss = { showAddSheet = false })
+    when (addFlow) {
+        AddFlow.CHOOSER -> AddChooserSheet(
+            onAddProduct = { addFlow = AddFlow.PRODUCT },
+            onAddList = {
+                // 清掉上一次的保存状态，避免残留的 saved/error 影响新一次创建
+                listsViewModel.resetListSaveState()
+                addFlow = AddFlow.LIST
+            },
+            onDismiss = { addFlow = null },
+        )
+        AddFlow.PRODUCT -> AddProductSheet(onDismiss = { addFlow = null })
+        AddFlow.LIST -> AddEditListSheet(
+            onDismiss = {
+                listsViewModel.resetListSaveState()
+                addFlow = null
+            },
+            isSaving = listSaveState.isSaving,
+            saveError = listSaveState.error,
+            onSave = { input ->
+                listsViewModel.createList(
+                    name = input.name,
+                    colorHex = input.colorHex,
+                    budgetCap = input.budgetCap,
+                    sortRuleId = input.sortRuleId,
+                    description = input.description,
+                )
+            },
+        )
+        null -> Unit
     }
 }
 
@@ -392,15 +439,5 @@ private fun AppBottomBar(navController: NavHostController) {
         }
     }
     }
-    }
-}
-/**
- * 把导航目的地的 AnimatedVisibilityScope 提供给子树，
- * 供共享元素过渡（列表 → 详情）使用；非导航场景（预览/测试）自动无动画。
- */
-@Composable
-private fun AnimatedVisibilityScope.WithNavScope(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
-        content()
     }
 }

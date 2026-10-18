@@ -22,6 +22,7 @@ class ProductStatusRulesTest {
         festivalId: String? = null,
         currentPrice: Double? = null,
         targetPrice: Double? = null,
+        createdAt: Instant = now,
     ): Product {
         return product(
             id = "test-id",
@@ -34,7 +35,7 @@ class ProductStatusRulesTest {
             festivalId = festivalId,
             reminderDate = reminderDate,
             coolingEndAt = coolingEndAt,
-            createdAt = now,
+            createdAt = createdAt,
             updatedAt = now,
         )
     }
@@ -114,9 +115,9 @@ class ProductStatusRulesTest {
     }
 
     @Test
-    fun `getProductStatus with future reminderDate returns original status`() {
+    fun `getProductStatus with future reminderDate waits for review date`() {
         val product = createProduct(status = ProductStatus.CAPTURED, reminderDate = tomorrow)
-        assertEquals(ProductStatus.CAPTURED, getProductStatus(product, now))
+        assertEquals(ProductStatus.WAITING_DATE, getProductStatus(product, now))
     }
 
     // endregion
@@ -130,9 +131,9 @@ class ProductStatusRulesTest {
     }
 
     @Test
-    fun `getProductStatus READY_TO_BUY returns original status`() {
+    fun `getProductStatus READY_TO_BUY without conditions is recomputed`() {
         val product = createProduct(status = ProductStatus.READY_TO_BUY)
-        assertEquals(ProductStatus.READY_TO_BUY, getProductStatus(product, now))
+        assertEquals(ProductStatus.CAPTURED, getProductStatus(product, now))
     }
 
     // endregion
@@ -382,47 +383,164 @@ class ProductStatusRulesTest {
     // region 展示层与持久层规则统一测试（COOLING + 价格达成）
 
     @Test
-    fun `getProductStatus COOLING not expired with price reached returns READY_TO_BUY`() {
+    fun `getProductStatus COOLING not expired with price reached remains COOLING`() {
         val product = createProduct(
             status = ProductStatus.COOLING,
             coolingEndAt = tomorrow,
             currentPrice = 80.0,
             targetPrice = 100.0,
         )
-        assertEquals(ProductStatus.READY_TO_BUY, getProductStatus(product, now))
+        assertEquals(ProductStatus.COOLING, getProductStatus(product, now))
     }
 
     @Test
-    fun `computePersistentStatus COOLING not expired with price reached returns READY_TO_BUY`() {
+    fun `computePersistentStatus COOLING not expired with price reached remains COOLING`() {
         val product = createProduct(
             status = ProductStatus.COOLING,
             coolingEndAt = tomorrow,
             currentPrice = 80.0,
             targetPrice = 100.0,
         )
-        assertEquals(ProductStatus.READY_TO_BUY, computePersistentStatus(product, now))
+        assertEquals(ProductStatus.COOLING, computePersistentStatus(product, now))
     }
 
     @Test
-    fun `getProductStatus COOLING expired with price reached returns READY_TO_BUY`() {
+    fun `getProductStatus COOLING expired with price reached enters REVIEW_DUE`() {
         val product = createProduct(
             status = ProductStatus.COOLING,
             coolingEndAt = yesterday,
             currentPrice = 80.0,
             targetPrice = 100.0,
         )
-        assertEquals(ProductStatus.READY_TO_BUY, getProductStatus(product, now))
+        assertEquals(ProductStatus.REVIEW_DUE, getProductStatus(product, now))
     }
 
     @Test
-    fun `computePersistentStatus COOLING expired with price reached returns READY_TO_BUY`() {
+    fun `computePersistentStatus COOLING expired with price reached enters REVIEW_DUE`() {
         val product = createProduct(
             status = ProductStatus.COOLING,
             coolingEndAt = yesterday,
             currentPrice = 80.0,
             targetPrice = 100.0,
         )
-        assertEquals(ProductStatus.READY_TO_BUY, computePersistentStatus(product, now))
+        assertEquals(ProductStatus.REVIEW_DUE, computePersistentStatus(product, now))
+    }
+
+    // endregion
+
+    // region 购物节滚年不得撤回已达成的 READY_TO_BUY
+
+    @Test
+    fun `festival rollover to next year does not demote an already ready product`() {
+        // 内置购物节的日期会被解析到"下一次发生"：618 当天过后，同一个 id 的日期会变成明年。
+        // 若不保护，节日当天晋升 READY_TO_BUY 的商品会在次日被后台刷新打回 WAITING_FESTIVAL，
+        // 等于要求用户再等一整年。
+        val onFestivalDay = Instant.parse("2026-06-18T12:00:00Z")
+        val dayAfter = Instant.parse("2026-06-19T12:00:00Z")
+        val day = LocalDate.ofInstant(onFestivalDay, ZoneId.systemDefault())
+
+        val today = ShoppingFestival("618", "618", day.toString(), 0xFFEC4899)
+        val rolledOver = ShoppingFestival("618", "618", day.plusYears(1).toString(), 0xFFEC4899)
+
+        // 商品创建于 618 之前（如 2026-05-01）
+        val product = createProduct(
+            status = ProductStatus.WAITING_FESTIVAL,
+            festivalId = "618",
+            createdAt = Instant.parse("2026-05-01T12:00:00Z"),
+        )
+
+        // 节日当天：条件达成，晋升为可购买
+        val promoted = product.copy(status = computePersistentStatus(product, onFestivalDay, listOf(today)))
+        assertEquals(ProductStatus.READY_TO_BUY, promoted.status)
+
+        // 次日日期滚到明年：状态必须保持 READY_TO_BUY，不能被撤回
+        assertEquals(
+            ProductStatus.READY_TO_BUY,
+            computePersistentStatus(promoted, dayAfter, listOf(rolledOver)),
+        )
+    }
+
+    @Test
+    fun `festival rollover still lets the user restart waiting explicitly`() {
+        // 保护只针对"已达成的 READY_TO_BUY 不会被自动撤销"；
+        // 若用户在节日过后新建/显式改成等下一届购物节（创建时间在节日后），新状态照常为 WAITING_FESTIVAL。
+        val dayAfter = Instant.parse("2026-06-19T12:00:00Z")
+        val rolledOver = ShoppingFestival("618", "618", "2027-06-18", 0xFFEC4899)
+        val product = createProduct(
+            status = ProductStatus.WAITING_FESTIVAL,
+            festivalId = "618",
+            createdAt = dayAfter, // 创建时间在 2026-06-18 之后，表明等的是 2027 年的 618
+        )
+        assertEquals(
+            ProductStatus.WAITING_FESTIVAL,
+            computePersistentStatus(product, dayAfter, listOf(rolledOver)),
+        )
+    }
+
+    @Test
+    fun `editing conditions of a ready product recomputes status properly`() {
+        // 用户在详情页编辑条件：如果把目标价改低（当前价高于目标价）且无其他条件达成，
+        // 状态应正确重算为 WAITING_PRICE，而不是被 READY_TO_BUY 永久锁死。
+        val readyProduct = createProduct(
+            status = ProductStatus.READY_TO_BUY,
+            currentPrice = 80.0,
+            targetPrice = 100.0,
+        )
+        // 用户将目标价降低至 50（当前价 80 > 目标价 50）
+        val edited = readyProduct.copy(targetPrice = 50.0)
+        assertEquals(ProductStatus.WAITING_PRICE, computePersistentStatus(edited, now))
+
+        // 用户清空全部条件，恢复为 CAPTURED
+        val cleared = readyProduct.copy(currentPrice = null, targetPrice = null)
+        assertEquals(ProductStatus.CAPTURED, computePersistentStatus(cleared, now))
+    }
+
+    @Test
+    fun `getProductStatus keeps READY_TO_BUY after festival rolls over`() {
+        // 展示层与持久层口径必须一致，否则列表与详情会显示不同状态。
+        val dayAfter = Instant.parse("2026-06-19T12:00:00Z")
+        val rolledOver = ShoppingFestival("618", "618", "2027-06-18", 0xFFEC4899)
+        val product = createProduct(
+            status = ProductStatus.READY_TO_BUY,
+            festivalId = "618",
+            createdAt = Instant.parse("2026-05-01T12:00:00Z"),
+        )
+        assertEquals(ProductStatus.READY_TO_BUY, getProductStatus(product, dayAfter, listOf(rolledOver)))
+    }
+
+    // endregion
+
+    // region isActive / withEffectiveStatus
+
+    @Test
+    fun `isActive is false only for terminal products`() {
+        assertFalse(createProduct(status = ProductStatus.BOUGHT).isActive())
+        assertFalse(createProduct(status = ProductStatus.ABANDONED).isActive())
+        assertTrue(createProduct(status = ProductStatus.CAPTURED).isActive())
+        assertTrue(createProduct(status = ProductStatus.WAITING_PRICE).isActive())
+        assertTrue(createProduct(status = ProductStatus.READY_TO_BUY).isActive())
+    }
+
+    @Test
+    fun `withEffectiveStatus upgrades products whose condition is met but not yet persisted`() {
+        // 列表页此前直接渲染数据库里的持久化状态，与详情页的动态重算不一致。
+        val products = listOf(
+            createProduct(status = ProductStatus.CAPTURED, currentPrice = 80.0, targetPrice = 100.0),
+            createProduct(status = ProductStatus.CAPTURED),
+        )
+        val effective = products.withEffectiveStatus(now)
+        assertEquals(ProductStatus.READY_TO_BUY, effective[0].status)
+        assertEquals(ProductStatus.CAPTURED, effective[1].status)
+    }
+
+    @Test
+    fun `withEffectiveStatus never touches terminal products`() {
+        val products = listOf(
+            createProduct(status = ProductStatus.BOUGHT, currentPrice = 80.0, targetPrice = 100.0),
+            createProduct(status = ProductStatus.ABANDONED, currentPrice = 80.0, targetPrice = 100.0),
+        )
+        val effective = products.withEffectiveStatus(now)
+        assertEquals(listOf(ProductStatus.BOUGHT, ProductStatus.ABANDONED), effective.map { it.status })
     }
 
     // endregion

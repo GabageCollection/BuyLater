@@ -8,7 +8,9 @@ import androidx.work.WorkerParameters
 import com.buylater.data.local.AppDatabase
 import com.buylater.data.local.dao.ProductDao
 import com.buylater.data.repository.toDomain
+import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.computePersistentStatus
+import com.buylater.domain.model.isTerminal
 import com.buylater.domain.repository.FestivalRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -32,7 +34,6 @@ class RefreshProductStatusWorker @AssistedInject constructor(
         val now = Instant.now()
 
         // 一次性查询，不带清单关联（状态计算用不到 listIds）
-        val products = productDao.getAllProductsOnce().map { it.toDomain() }
 
         // 内置 + 自定义购物节的合并列表（含用户修改过的日期），
         // 否则绑定自定义节日的商品会因找不到节日而被错误降级
@@ -40,7 +41,9 @@ class RefreshProductStatusWorker @AssistedInject constructor(
 
         // 单个事务完成全部状态更新，避免每条状态变更一次磁盘提交
         db.withTransaction {
+            val products = productDao.getAllProductsOnce().map { it.toDomain() }
             products.forEach { product ->
+                if (product.isTerminal()) return@forEach
                 val newStatus = computePersistentStatus(product, now, festivals)
                 if (newStatus != product.status) {
                     // 只更新状态，不触碰 updatedAt，避免污染"最近编辑"/UPDATED_DESC 排序

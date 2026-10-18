@@ -4,12 +4,11 @@ import com.buylater.data.local.FestivalDateStore
 import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.getUpcomingPresetFestivals
 import com.buylater.domain.repository.FestivalRepository
-import javax.inject.Inject
-import javax.inject.Singleton
-
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import javax.inject.Inject
+import javax.inject.Singleton
 
 @Singleton
 class FestivalRepositoryImpl @Inject constructor(
@@ -28,6 +27,17 @@ class FestivalRepositoryImpl @Inject constructor(
     }
 
     override fun loadPresetFestivalsFlow(): Flow<List<ShoppingFestival>> = festivalsFlow.asStateFlow()
+
+    /**
+     * 重新读取存储并通知订阅方。
+     *
+     * 节日列表依赖 SharedPreferences（自定义日期 / 自定义节 / 软删除）与"今天"的滚年计算，
+     * 二者都不会自动反映到 [festivalsFlow] 上：存储变化时无人通知，跨过午夜后滚年结果也会变。
+     * 因此备份恢复等写入路径必须显式调用本方法，否则订阅界面会一直显示进程启动时的旧快照。
+     */
+    override fun refresh() {
+        festivalsFlow.value = loadPresetFestivals()
+    }
 
     private fun ShoppingFestival.withCustomDate(): ShoppingFestival =
         festivalDateStore.getCustomDate(id)?.let { copy(date = it) } ?: this

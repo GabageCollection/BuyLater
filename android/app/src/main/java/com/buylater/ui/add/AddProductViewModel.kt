@@ -3,19 +3,17 @@ package com.buylater.ui.add
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.buylater.domain.repository.FestivalRepository
-import com.buylater.domain.repository.ProductRepository
 import com.buylater.domain.repository.ShoppingListRepository
-import com.buylater.domain.model.PRESET_FESTIVALS
+import com.buylater.domain.model.DEFAULT_LIST_ID
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductCategory
-import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.ShoppingList
 import com.buylater.domain.model.computePersistentStatus
 import com.buylater.core.notification.ExactReminderPlanner
 import com.buylater.core.util.parseReminderDate
 import com.buylater.core.util.validatePriceInput
+import com.buylater.domain.usecase.CreateListUseCase
 import com.buylater.domain.usecase.SaveProductUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -24,62 +22,48 @@ import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
 
-/**
- * 添加商品步骤
- */
-enum class AddProductStep {
-    NAME,       // 步骤 1：名称 + 动机（默认一步完成，可保存）
-    CONDITION,  // 步骤 2：什么时候该买
-    OPTIONS,    // 步骤 3（可选）：整理归类
-}
-
 data class AddProductUiState(
-    // 步骤状态
-    val currentStep: AddProductStep = AddProductStep.NAME,
     val isSaving: Boolean = false,
     val saved: Boolean = false,
-    /** 保存失败提示（写入异常时兜底，不为 null 时在最后一步展示） */
+    /** 保存失败提示（写入异常时兜底，不为 null 时在表单底部展示） */
     val saveError: String? = null,
 
-    // 步骤 1：名称 + 动机
+    // 名称 + 动机
     val name: String = "",
     val reason: String = "",
 
-    // 步骤 2：购买条件
+    // 购买条件与归类
     val currentPrice: String = "",
     val targetPrice: String = "",
-    val targetFestivalId: String? = null,
     val reminderDate: String = "",
 
     // 价格输入错误提示
-    val currentPriceError: String? = null,
     val targetPriceError: String? = null,
 
-    // 步骤 3：整理归类
     val category: ProductCategory = ProductCategory.OTHER,
     val customCategory: String = "",
     val priority: Priority = Priority.OPTIONAL,
+    // 以下字段添加流程不提供入口（保留在详情页编辑），仅作保存逻辑的完整状态
     val coolingDays: Int? = null,
     val tags: String = "",
     val seriesName: String = "",
     val platform: String = "",
     val url: String = "",
     val note: String = "",
-    val selectedListIds: List<String> = listOf("default"),
+    val selectedListIds: List<String> = listOf(DEFAULT_LIST_ID),
     // 进入 sheet 时的清单选择基线（默认清单或来源清单），用于 hasInput 判断，
     // 避免从清单详情页带进 defaultListId 时被误判为用户输入
-    val initialSelectedListIds: List<String> = listOf("default"),
+    val initialSelectedListIds: List<String> = listOf(DEFAULT_LIST_ID),
     val availableLists: List<ShoppingList> = emptyList(),
-
-    // 购物节选择器数据（内置 + 自定义合并列表）
-    val availableFestivals: List<ShoppingFestival> = PRESET_FESTIVALS,
+    val isCreatingList: Boolean = false,
+    val createListError: String? = null,
+    val newListCreated: Boolean = false,
 ) {
     /** 当前是否填写了任何内容（用于丢弃确认） */
     fun hasInput(): Boolean = name.isNotBlank() ||
         reason.isNotBlank() ||
         currentPrice.isNotBlank() ||
         targetPrice.isNotBlank() ||
-        targetFestivalId != null ||
         reminderDate.isNotBlank() ||
         category != ProductCategory.OTHER ||
         customCategory.isNotBlank() ||
@@ -95,9 +79,8 @@ data class AddProductUiState(
 
 @HiltViewModel
 class AddProductViewModel @Inject constructor(
-    private val productRepository: ProductRepository,
     private val shoppingListRepository: ShoppingListRepository,
-    private val festivalRepository: FestivalRepository,
+    private val createListUseCase: CreateListUseCase,
     private val saveProductUseCase: SaveProductUseCase,
     private val exactReminderPlanner: ExactReminderPlanner,
 ) : ViewModel() {
@@ -110,28 +93,15 @@ class AddProductViewModel @Inject constructor(
             shoppingListRepository.getAllLists()
                 .collect { lists -> _uiState.update { it.copy(availableLists = lists) } }
         }
-        viewModelScope.launch {
-            festivalRepository.loadPresetFestivalsFlow()
-                .collect { festivals -> _uiState.update { it.copy(availableFestivals = festivals) } }
-        }
     }
 
-    // ---- 步骤 1：名称 + 动机 ----
-    fun onNameChange(name: String) { _uiState.update { it.copy(name = name) } }
-    fun onReasonChange(reason: String) { _uiState.update { it.copy(reason = reason) } }
+    // ---- 名称 + 动机 ----
+    fun onNameChange(name: String) { if (_uiState.value.isSaving) return; _uiState.update { it.copy(name = name) } }
+    fun onReasonChange(reason: String) { if (_uiState.value.isSaving) return; _uiState.update { it.copy(reason = reason) } }
 
-    // ---- 步骤 2：购买条件 ----
-    fun onCurrentPriceChange(price: String) {
-        val validated = validatePriceInput(price)
-        _uiState.update {
-            it.copy(
-                currentPrice = validated ?: price,
-                currentPriceError = if (validated == null && price.isNotBlank()) "只能输入数字，最多两位小数" else null,
-            )
-        }
-    }
-
+    // ---- 购买条件 ----
     fun onTargetPriceChange(price: String) {
+        if (_uiState.value.isSaving) return
         val validated = validatePriceInput(price)
         _uiState.update {
             it.copy(
@@ -141,31 +111,42 @@ class AddProductViewModel @Inject constructor(
         }
     }
 
-    fun onTargetFestivalChange(festivalId: String?) { _uiState.update { it.copy(targetFestivalId = festivalId) } }
-    fun onReminderDateChange(reminderDate: String) { _uiState.update { it.copy(reminderDate = reminderDate) } }
+    fun onReminderDateChange(reminderDate: String) { if (_uiState.value.isSaving) return; _uiState.update { it.copy(reminderDate = reminderDate) } }
 
-    // ---- 步骤 3：整理归类 ----
-    fun onCategoryChange(category: ProductCategory) { _uiState.update { it.copy(category = category, customCategory = "") } }
-    fun onCustomCategory(name: String) { _uiState.update { it.copy(customCategory = name) } }
-    fun onPriorityChange(priority: Priority) { _uiState.update { it.copy(priority = priority) } }
-    fun onCoolingDaysChange(days: Int?) { _uiState.update { it.copy(coolingDays = days) } }
-    fun onTagsChange(tags: String) { _uiState.update { it.copy(tags = tags) } }
-    fun onSeriesNameChange(seriesName: String) { _uiState.update { it.copy(seriesName = seriesName) } }
-    fun onPlatformChange(platform: String) { _uiState.update { it.copy(platform = platform) } }
-    fun onUrlChange(url: String) { _uiState.update { it.copy(url = url) } }
-    fun onNoteChange(note: String) { _uiState.update { it.copy(note = note) } }
-
-    fun toggleListSelection(listId: String) {
-        _uiState.update { state ->
-            val current = state.selectedListIds
-            val updated = if (listId in current) {
-                // 至少保留一个清单
-                if (current.size > 1) current - listId else current
-            } else {
-                current + listId
+    fun createList(name: String) {
+        if (name.isBlank() || _uiState.value.isCreatingList) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCreatingList = true, createListError = null, newListCreated = false) }
+            try {
+                val list = createListUseCase(name)
+                _uiState.update {
+                    it.copy(
+                        isCreatingList = false,
+                        newListCreated = true,
+                        selectedListIds = listOf(list.id),
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e("AddProductViewModel", "创建清单失败", e)
+                _uiState.update { it.copy(isCreatingList = false, createListError = "创建失败，请重试") }
             }
-            state.copy(selectedListIds = updated)
         }
+    }
+
+    // ---- 归类与补充字段 ----
+    fun onCategoryChange(category: ProductCategory) { if (_uiState.value.isSaving) return; _uiState.update { it.copy(category = category, customCategory = "") } }
+    fun onCustomCategory(name: String) { if (_uiState.value.isSaving) return; _uiState.update { it.copy(customCategory = name) } }
+    fun onPriorityChange(priority: Priority) { if (_uiState.value.isSaving) return; _uiState.update { it.copy(priority = priority) } }
+    fun onCoolingDaysChange(days: Int?) { if (_uiState.value.isSaving) return; _uiState.update { it.copy(coolingDays = days) } }
+    fun onTagsChange(tags: String) { if (_uiState.value.isSaving) return; _uiState.update { it.copy(tags = tags) } }
+    fun onSeriesNameChange(seriesName: String) { if (_uiState.value.isSaving) return; _uiState.update { it.copy(seriesName = seriesName) } }
+    fun onPlatformChange(platform: String) { if (_uiState.value.isSaving) return; _uiState.update { it.copy(platform = platform) } }
+    fun onUrlChange(url: String) { if (_uiState.value.isSaving) return; _uiState.update { it.copy(url = url) } }
+    fun onNoteChange(note: String) { if (_uiState.value.isSaving) return; _uiState.update { it.copy(note = note) } }
+
+    /** 加入清单为单选：选中新清单即替换当前选择，且至少保留一个清单 */
+    fun selectList(listId: String) {
+        _uiState.update { it.copy(selectedListIds = listOf(listId)) }
     }
 
     /**
@@ -181,74 +162,27 @@ class AddProductViewModel @Inject constructor(
     }
 
     /**
-     * 当前步骤是否允许前进。
+     * 保存当前内容。名称为空或价格输入非法时不保存。
      */
-    fun canGoForward(): Boolean {
-        val state = _uiState.value
-        return when (state.currentStep) {
-            AddProductStep.NAME -> state.name.isNotBlank()
-            AddProductStep.CONDITION -> true
-            AddProductStep.OPTIONS -> true
-        }
-    }
+    fun clearCreateListResult() { _uiState.update { it.copy(newListCreated = false, createListError = null) } }
 
-    /**
-     * 前进到下一步。
-     */
-    fun goForward() {
-        if (!canGoForward()) return
-        _uiState.update { state ->
-            val next = when (state.currentStep) {
-                AddProductStep.NAME -> AddProductStep.CONDITION
-                AddProductStep.CONDITION -> AddProductStep.OPTIONS
-                AddProductStep.OPTIONS -> AddProductStep.OPTIONS
-            }
-            state.copy(currentStep = next)
-        }
-    }
-
-    /**
-     * 返回上一步。
-     */
-    fun goBack() {
-        _uiState.update { state ->
-            val prev = when (state.currentStep) {
-                AddProductStep.NAME -> AddProductStep.NAME
-                AddProductStep.CONDITION -> AddProductStep.NAME
-                AddProductStep.OPTIONS -> AddProductStep.CONDITION
-            }
-            state.copy(currentStep = prev)
-        }
-    }
-
-    /**
-     * 直接跳到某一步（导航点使用）。
-     * 只允许回退到已走过的步骤，防止绕过名称必填校验直接跳到最后一步。
-     */
-    fun jumpToStep(step: AddProductStep) {
-        if (step.ordinal > _uiState.value.currentStep.ordinal) return
-        _uiState.update { it.copy(currentStep = step) }
-    }
-
-    /**
-     * 保存当前内容。NAME 步直接保存时只有名称/动机，价格错误只可能在后续步骤产生，
-     * 此时 priceError 恒为 null，校验不会误伤。
-     */
     fun save() {
+        if (_uiState.value.isSaving || _uiState.value.isCreatingList) return
         val state = _uiState.value
         if (state.name.isBlank()) return
-        if (state.currentPriceError != null || state.targetPriceError != null) return
+        if (state.targetPriceError != null) return
         saveProduct(state)
     }
 
     private fun saveProduct(state: AddProductUiState) {
+        _uiState.update { it.copy(isSaving = true, saveError = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true) }
             try {
                 saveProductInternal(state)
                 _uiState.update { it.copy(isSaving = false, saved = true) }
             } catch (e: Exception) {
                 // 写入失败（如数据库约束异常）不应直接崩溃，保留 sheet 让用户可以重试
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.e("AddProductViewModel", "保存商品失败", e)
                 _uiState.update { it.copy(isSaving = false, saveError = "保存失败，请重试") }
             }
@@ -264,7 +198,6 @@ class AddProductViewModel @Inject constructor(
         // 解析提醒日期
         val reminderDateInstant = state.reminderDate.takeIf { it.isNotBlank() }?.let { parseReminderDate(it) }
 
-        val currentPrice = state.currentPrice.toDoubleOrNull()
         val targetPrice = state.targetPrice.toDoubleOrNull()
 
         val coolingStartAt = if (state.coolingDays != null && state.coolingDays > 0) now else null
@@ -282,11 +215,11 @@ class AddProductViewModel @Inject constructor(
             categoryId = categoryId,
             priority = state.priority,
             tags = tagsList,
-            currentPrice = currentPrice,
+            currentPrice = null,
             targetPrice = targetPrice,
             platform = state.platform.takeIf { it.isNotBlank() },
             url = state.url.takeIf { it.isNotBlank() },
-            festivalId = state.targetFestivalId,
+            festivalId = null,
             reminderDate = reminderDateInstant,
             coolingStartAt = coolingStartAt,
             coolingEndAt = coolingEndAt,
@@ -297,9 +230,7 @@ class AddProductViewModel @Inject constructor(
             updatedAt = now,
         )
 
-        // 计算最终应持久化的状态（购物节用内置 + 自定义合并列表，
-        // 否则绑定自定义节日或改过日期的商品初始状态会被算错）
-        val finalStatus = computePersistentStatus(product, now, festivalRepository.loadPresetFestivals())
+        val finalStatus = computePersistentStatus(product, now, emptyList())
         val finalProduct = if (finalStatus != product.status) {
             product.copy(status = finalStatus)
         } else {
@@ -311,5 +242,13 @@ class AddProductViewModel @Inject constructor(
         exactReminderPlanner.planFor(finalProduct)
     }
 
-    fun reset() { _uiState.value = AddProductUiState() }
+    /**
+     * 回到初始态：清单选择重新落回默认清单（[DEFAULT_LIST_ID]），名称/条件等清空。
+     *
+     * 必须保留 [AddProductUiState.availableLists]：它来自仓库 Flow，只有清单表变化时才会再发射，
+     * 重置时一并清空的话，下一次打开添加页「加入清单」区块会整块消失、默认清单也不再显示为选中。
+     */
+    fun reset() {
+        _uiState.update { state -> AddProductUiState(availableLists = state.availableLists) }
+    }
 }

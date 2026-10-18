@@ -4,6 +4,24 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [2.6.0] - 2026-10-18
+
+### 新增与修复
+
+- **全量逻辑与页面体验收敛**：
+  - **JSON 备份防误清与对账**：导入前强校验 BuyLater 特征标识与商品/清单/关联数组完整性，防止无关文件清空数据；恢复后自动取消旧排期任务并精准对账商品状态与提醒。
+  - **HiltWorkerFactory 依赖注入**：Application 实现 `Configuration.Provider`，解决后台 `ReminderWorker` 与 `RefreshProductStatusWorker` 无法注入的问题。
+  - **冷静期与状态判定闭环**：显式冷静优先于到期价格/日期条件；状态流转规则统一；新增 `Product.festivalDate` 具体发生日期字段（Room DB 升级至 v10），解决改期/软删除被预设规则覆盖问题。
+  - **AppClock 全局时钟驱动**：引入全局时钟订阅，前台每 30 秒及页面恢复时自动刷新状态，解决跨日状态未主动刷新的问题。
+  - **表单与弹窗体验安全**：引入 `rememberGuardedFormSheetState` 拦截误触关闭；下拉手势添加阻尼（`FormSheetDragScale`）；保存/删除状态原子锁与错误提示，删除成功后再执行返回。
+  - **各页面视觉与交互统一**：首屏概览结构重塑（待决策/清单入口/等待预览）；筛选面板重构支持 OR/AND 复合过滤与失效标签自愈；清单详情支持历史视图切换与临时排序，商品类型按清单内商品动态呈现；新增 11 个内置分类矢量图标（`ProductCategoryIcon`）。
+  - **设计系统收敛**：规范 `Dimens` 令牌、`AppColors` 陶土暖色主题体系，清理无效的共享元素过渡残留。
+
+### 验证
+
+- 单元测试覆盖扩充至 324 项，全部通过（`testDebugUnitTest`）。
+- APK Release 混淆构建打包正常通过。
+
 ## [2.5.0] - 2026-09-23
 
 ### 变更

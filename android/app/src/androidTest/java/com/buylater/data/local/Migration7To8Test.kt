@@ -36,7 +36,12 @@ class Migration7To8Test {
             }
 
             override fun onUpgrade(db: androidx.sqlite.db.SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
-        }).close()
+        }).let { helper ->
+            // 必须真的碰一次 writableDatabase：SQLiteOpenHelper 是惰性建库的，
+            // 只 close() 的话磁盘上不会出现 version 7 的库，后面一步会走 onCreate 而不是 onUpgrade
+            helper.writableDatabase.close()
+            helper.close()
+        }
 
         val migrated = open(callback = object : SupportSQLiteOpenHelper.Callback(8) {
             override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) = Unit

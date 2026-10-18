@@ -3,131 +3,66 @@ package com.buylater.domain.model
 import java.time.Instant
 import java.time.LocalDate
 
-/**
- * 返回商品在当前时间下的有效状态（用于展示层）。
- *
- * 注意：此函数不修改数据库，仅用于展示层判断。
- */
+fun Product.isTerminal(): Boolean = status == ProductStatus.BOUGHT || status == ProductStatus.ABANDONED
+fun Product.isActive(): Boolean = !isTerminal()
+
 fun getProductStatus(
     product: Product,
     now: Instant = Instant.now(),
     festivals: List<ShoppingFestival> = PRESET_FESTIVALS,
-): ProductStatus {
-    // 终态不变
-    if (product.status == ProductStatus.BOUGHT || product.status == ProductStatus.ABANDONED) {
-        return product.status
+): ProductStatus = computePersistentStatus(product, now, festivals)
+
+fun List<Product>.withEffectiveStatus(
+    now: Instant = Instant.now(),
+    festivals: List<ShoppingFestival> = PRESET_FESTIVALS,
+): List<Product> = map { it.copy(status = getProductStatus(it, now, festivals)) }
+
+/** A removed festival never triggers a reminder. New bindings pin a particular occurrence. */
+fun Product.boundFestivalDate(
+    festivals: List<ShoppingFestival>,
+    now: Instant = Instant.now(),
+): LocalDate? {
+    val festival = festivals.find { it.id == festivalId } ?: return null
+    festivalDate?.let { return runCatching { LocalDate.parse(it) }.getOrNull() }
+    val current = runCatching { LocalDate.parse(festival.date) }.getOrNull() ?: return null
+    // Legacy records have no pinned occurrence. Only apply rollover protection to an
+    // unmodified preset, never to a custom date or an absent/deleted festival.
+    val preset = getUpcomingPresetFestivals(now.toLocalDate()).find { it.id == festival.id }
+    if (preset?.date == festival.date) {
+        return getUpcomingPresetFestivals(createdAt.toLocalDate())
+            .find { it.id == festival.id }?.date?.let(LocalDate::parse) ?: current
     }
-
-    // 任一购买条件已达成 → 可购买（优先于 COOLING 分支，与持久层 computePersistentStatus 保持一致）
-    if (product.isReadyConditionMet(now, festivals)) return ProductStatus.READY_TO_BUY
-
-    // COOLING 状态检查：到期后进入待复盘状态
-    if (product.status == ProductStatus.COOLING) {
-        val coolingEndAt = product.coolingEndAt
-        if (coolingEndAt == null || coolingEndAt.isAfter(now)) {
-            return ProductStatus.COOLING
-        }
-        return ProductStatus.REVIEW_DUE
-    }
-
-    return product.status
+    return current
 }
 
-/**
- * 判断商品是否处于终态。
- */
-fun Product.isTerminal(): Boolean {
-    return status == ProductStatus.BOUGHT || status == ProductStatus.ABANDONED
-}
+fun Product.isReadyConditionMet(
+    now: Instant = Instant.now(),
+    festivals: List<ShoppingFestival> = PRESET_FESTIVALS,
+): Boolean = !isTerminal() && (
+    isPriceReached || reminderDate?.let { !it.isAfter(now) } == true ||
+        boundFestivalDate(festivals, now)?.let { !it.isAfter(now.toLocalDate()) } == true
+    )
 
-/**
- * 判断商品是否已达到购买条件（但不一定状态是 ready_to_buy）。
- */
-fun Product.isReadyConditionMet(now: Instant = Instant.now(), festivals: List<ShoppingFestival> = PRESET_FESTIVALS): Boolean {
-    // 终态返回 false
-    if (isTerminal()) return false
-
-    // 价格达到目标
-    if (isPriceReached) return true
-
-    // 提醒日期已到
-    val reminderDate = this.reminderDate
-    if (reminderDate != null && !reminderDate.isAfter(now)) return true
-
-    // 购物节日期已到
-    val festivalDate = boundFestivalDate(festivals)
-    if (festivalDate != null && !festivalDate.isAfter(today(now))) return true
-
-    return false
-}
-
-/**
- * 计算商品应持久化到数据库的状态。
- *
- * 规则：
- * 1. 终态不变；
- * 2. 任一购买条件已达成 → READY_TO_BUY；
- * 3. 裸等待自持：已是 WAITING_PRICE/WAITING_FESTIVAL 但未设置对应条件 → 保持原状态；
- * 4. 设置了目标价但尚未达成 → WAITING_PRICE；
- * 5. 设置了购物节但尚未到达 → WAITING_FESTIVAL；
- * 6. 设置了冷静期且未到期 → COOLING；
- * 7. 否则保持/恢复为 CAPTURED。
- *
- * 用于新增/编辑商品时确定初始状态，也用于后台任务刷新。
- */
+/** Explicit cooling and a pending review outrank an already-satisfied condition. */
 fun computePersistentStatus(
     product: Product,
     now: Instant = Instant.now(),
     festivals: List<ShoppingFestival> = PRESET_FESTIVALS,
 ): ProductStatus {
-    // 终态不变
     if (product.isTerminal()) return product.status
-
-    // 待复盘是等待用户决策的稳态，只有用户显式动作才能离开
-    if (product.status == ProductStatus.REVIEW_DUE) return ProductStatus.REVIEW_DUE
-
-    // 任一购买条件达成 → READY_TO_BUY（优先于 COOLING 分支，与展示层 getProductStatus 保持一致）
-    if (product.isReadyConditionMet(now, festivals)) return ProductStatus.READY_TO_BUY
-
-    // COOLING：未设置截止日期时保持 COOLING（与展示层一致，避免两侧口径分叉）；到期 → 待复盘
     if (product.status == ProductStatus.COOLING) {
-        val coolingEndAt = product.coolingEndAt
-        if (coolingEndAt == null || coolingEndAt.isAfter(now)) return ProductStatus.COOLING
-        return ProductStatus.REVIEW_DUE
+        return if (product.coolingEndAt?.let { !it.isAfter(now) } == true) {
+            ProductStatus.REVIEW_DUE
+        } else ProductStatus.COOLING
     }
-
-    // 裸等待是用户显式选择的稳态：未设置对应条件时保持等待状态，
-    // 否则每日刷新会把它们打回 CAPTURED（有对应条件时走下面的正常规则）
-    if (product.status == ProductStatus.WAITING_PRICE && product.targetPrice == null) {
-        return ProductStatus.WAITING_PRICE
-    }
-    if (product.status == ProductStatus.WAITING_FESTIVAL && product.festivalId == null) {
-        return ProductStatus.WAITING_FESTIVAL
-    }
-
-    val coolingEndAt = product.coolingEndAt
-
-    // 设置了冷静期且未到期 → COOLING
-    if (coolingEndAt != null && coolingEndAt.isAfter(now)) {
-        return ProductStatus.COOLING
-    }
-
-    // 设置了目标价但尚未达成 → WAITING_PRICE
-    if (product.targetPrice != null && !product.isPriceReached) {
-        return ProductStatus.WAITING_PRICE
-    }
-
-    // 设置了购物节但尚未到达 → WAITING_FESTIVAL
-    val festivalDate = product.boundFestivalDate(festivals)
-    if (festivalDate != null && festivalDate.isAfter(today(now))) {
-        return ProductStatus.WAITING_FESTIVAL
-    }
-
+    if (product.coolingEndAt?.isAfter(now) == true) return ProductStatus.COOLING
+    if (product.status == ProductStatus.REVIEW_DUE) return ProductStatus.REVIEW_DUE
+    if (product.isReadyConditionMet(now, festivals)) return ProductStatus.READY_TO_BUY
+    if (product.targetPrice != null) return ProductStatus.WAITING_PRICE
+    if (product.boundFestivalDate(festivals, now) != null) return ProductStatus.WAITING_FESTIVAL
+    if (product.reminderDate?.isAfter(now) == true) return ProductStatus.WAITING_DATE
+    // Legacy explicit waits remain editable; new UI always opens a condition form.
+    if (product.status == ProductStatus.WAITING_PRICE && product.targetPrice == null) return product.status
+    if (product.status == ProductStatus.WAITING_FESTIVAL && product.festivalId == null) return product.status
     return ProductStatus.CAPTURED
 }
-
-/** 关联购物节的日期；未绑定或节日不存在时返回 null */
-private fun Product.boundFestivalDate(festivals: List<ShoppingFestival>): LocalDate? =
-    festivals.find { it.id == festivalId }?.let { LocalDate.parse(it.date) }
-
-private fun today(now: Instant): LocalDate = now.toLocalDate()

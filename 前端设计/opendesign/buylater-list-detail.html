@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>清单详情 · BuyLater 陶土暖色原型</title>
+<script>
+  /* 首帧前恢复主题，避免闪烁 */
+  try {
+    var t = localStorage.getItem('buylater_proto_theme') || 'system';
+    if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<style>
+  /* ─── 令牌：唯一允许出现原始色值的地方（取自 android/core/theme/Color.kt）─── */
+  :root {
+    --bg: #FAF7F0;            /* 暖白纸底 */
+    --surface: #FFFDF8;       /* 卡片米白 */
+    --subtle: #F1E7DC;        /* 图标瓦片 / 弱底 */
+    --disabled: #E8DED4;
+    --fg: #2F2A24;            /* 墨色 */
+    --fg-2: #7C736A;          /* 次级文字（小字对比度 ≥4.5） */
+    --muted: #756B61;         /* 占位 / 装饰性弱文字 */
+    --accent: #C65F3A;        /* 陶土：仅"注意力"语义 */
+    --accent-strong: #B85C3B; /* 陶土小字版（白底 ≥4.5） */
+    --border: #E5DCD2;
+    --border-subtle: #D8CEC2;
+    --dot: #B8ADA2;
+
+    --accent-soft: color-mix(in oklch, var(--accent) 10%, transparent);
+    --fg-soft: color-mix(in oklch, var(--fg) 5%, transparent);
+    --scrim: color-mix(in oklch, var(--fg) 34%, transparent);
+
+    --font-display: 'Iowan Old Style', 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif;
+    --font-body: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+    --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+
+    --r-card: 20px; --r-sheet: 28px; --r-tile: 14px;
+  }
+  [data-theme="dark"] {
+    --bg: #1C1915;
+    --surface: #26231E;
+    --subtle: #332D25;
+    --disabled: #3D362C;
+    --fg: #F5F2ED;
+    --fg-2: #B8B3AB;
+    --muted: #AAA095;
+    --accent: #E08F72;
+    --accent-strong: #E5845C;
+    --border: #3D3832;
+    --border-subtle: #312C26;
+    --dot: #59524A;
+  }
+
+  /* ─── 基础 ─── */
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100dvh;
+    background: color-mix(in oklch, var(--bg) 82%, var(--fg));
+    display: flex; justify-content: center;
+    font-family: var(--font-body); font-size: 15px; line-height: 1.55; color: var(--fg);
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+  button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; padding: 0; }
+  input { font: inherit; color: inherit; }
+  p { text-wrap: pretty; }
+  h1, h2 { text-wrap: balance; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+  /* ─── 手机壳：桌面居中一栏，移动全屏 ─── */
+  .phone {
+    position: relative; width: min(430px, 100%); height: 100dvh;
+    background: var(--bg); display: flex; flex-direction: column; overflow: hidden;
+  }
+  @media (min-width: 521px) {
+    .phone {
+      border-inline: 1px solid var(--border-subtle);
+      box-shadow: 0 24px 80px color-mix(in oklch, var(--fg) 22%, transparent);
+    }
+  }
+
+  /* ─── 状态栏 ─── */
+  .statusbar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 24px 2px; font-family: var(--font-mono); font-size: 12px;
+  }
+  .statusbar .sic { display: flex; gap: 6px; align-items: center; }
+  .statusbar svg { width: 17px; height: 17px; }
+
+  /* ─── 顶栏（对齐 ListDetailScreen：返回 + 清单名 + 筛选徽标 + 编辑）─── */
+  .topbar { display: flex; align-items: center; gap: 4px; padding: 8px 20px 4px; }
+  .icon-btn {
+    flex: none; width: 44px; height: 44px; border-radius: 50%;
+    display: grid; place-items: center; color: var(--fg);
+    transition: background .15s;
+  }
+  .icon-btn:hover { background: var(--fg-soft); }
+  .icon-btn svg { width: 22px; height: 22px; }
+  .icon-btn.dim { color: var(--muted); }
+  .topbar-title {
+    flex: 1; min-width: 0; font-size: 17px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .filter-wrap { position: relative; flex: none; }
+  .filter-badge {
+    position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px;
+    padding-inline: 5px; border-radius: 9px;
+    background: var(--fg); color: var(--surface);
+    font-family: var(--font-mono); font-size: 11px; line-height: 1;
+    display: grid; place-items: center; pointer-events: none;
+  }
+
+  /* ─── 内容区 ─── */
+  .scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 20px 130px; }
+  .scroll section { margin-top: 20px; }
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+
+  /* ─── 清单信息头（对齐 ListInfoHeader）─── */
+  .list-head {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card);
+    padding: 18px;
+  }
+  .ltile {
+    flex: none; width: 44px; height: 44px; border-radius: var(--r-tile);
+    display: grid; place-items: center; font-size: 18px; font-weight: 600;
+  }
+  .lhead-count { flex: none; font-size: 14px; color: var(--fg-2); }
+  .budget { flex: 1; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+  .budget-fill { height: 100%; border-radius: 2px; background: var(--fg); transition: width .4s; }
+
+  /* ─── 图标瓦片 + 状态点（对齐 ProductRow）─── */
+  .tile {
+    position: relative; flex: none; width: 46px; height: 46px;
+    border-radius: var(--r-tile); background: var(--subtle);
+    display: grid; place-items: center; color: var(--fg-2);
+  }
+  .tile svg { width: 22px; height: 22px; }
+  .tile .sdot { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--dot); }
+  .tile .sdot.attention { background: var(--accent-strong); }
+
+  /* ─── 商品行（对齐 ProductRow）─── */
+  .prow {
+    display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card);
+    padding: 12px 14px; transition: background .15s;
+  }
+  .prow:hover { background: color-mix(in oklch, var(--surface) 93%, var(--fg)); }
+  .prow-info { flex: 1; min-width: 0; }
+  .prow-name { display: block; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prow-meta { display: block; font-size: 13px; color: var(--fg-2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prow-date { flex: none; font-family: var(--font-mono); font-size: 12px; color: var(--fg-2); }
+
+  /* ─── 分组头 / 其余标签 ─── */
+  .grp-head {
+    width: 100%; display: flex; align-items: baseline; gap: 8px;
+    padding: 2px 0 12px; text-align: left;
+  }
+  .grp-head h2 { font-family: var(--font-display); font-size: 21px; font-weight: 600; letter-spacing: -.01em; margin: 0; flex: 1; }
+  .grp-head .num { font-size: 12px; color: var(--fg-2); }
+  .grp-head svg { width: 16px; height: 16px; color: var(--fg-2); align-self: center; transition: transform .2s; }
+  .grp-head.collapsed svg { transform: rotate(-90deg); }
+  .grp-label { font-size: 13px; color: var(--fg-2); margin: 0 0 12px; }
+
+  /* ─── 空状态 ─── */
+  .empty { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); padding: 28px 20px; text-align: center; }
+  .empty-title { font-family: var(--font-display); font-size: 18px; margin: 0 0 6px; }
+  .empty-sub { font-size: 13px; color: var(--fg-2); margin: 0; }
+
+  /* ─── 墨色 FAB ─── */
+  .fab {
+    position: absolute; right: 20px; bottom: 24px; z-index: 20;
+    width: 44px; height: 44px; border-radius: 50%;
+    background: var(--fg); color: var(--surface);
+    display: grid; place-items: center;
+    transition: transform .15s, background .15s;
+  }
+  .fab:hover { transform: scale(1.08); }
+  .fab:active { transform: scale(.96); }
+  .fab svg { width: 20px; height: 20px; }
+
+  /* ─── 遮罩 + 底部弹窗 ─── */
+  .overlay { position: absolute; inset: 0; z-index: 30; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .overlay.open { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 40;
+    background: var(--surface); border: 1px solid var(--border); border-bottom: 0;
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+    padding: 10px 20px 26px; max-height: 86%; overflow-y: auto;
+    transform: translateY(103%); transition: transform .3s cubic-bezier(.32,.72,.24,1);
+  }
+  .sheet.open { transform: translateY(0); }
+  .sheet-handle { width: 36px; height: 4px; border-radius: 2px; background: var(--border-subtle); margin: 2px auto 14px; }
+  .sheet h2 { font-family: var(--font-display); font-size: 22px; font-weight: 600; margin: 0 0 2px; }
+  .sheet-sub { font-size: 13px; color: var(--fg-2); margin: 0 0 18px; }
+  .field { margin-bottom: 16px; }
+  .field-label { display: block; font-size: 13px; color: var(--fg-2); margin-bottom: 8px; }
+  .input {
+    width: 100%; height: 46px; padding: 0 14px;
+    border: 1px solid var(--border); border-radius: 12px; background: var(--bg); font-size: 15px;
+  }
+  .input::placeholder { color: var(--muted); }
+  .input:focus { outline: none; border-color: var(--fg-2); box-shadow: 0 0 0 3px var(--fg-soft); }
+  .form-row { display: flex; gap: 10px; }
+  .form-row .field { flex: 1; min-width: 0; }
+  .cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .cat-opt {
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    min-height: 64px; padding: 10px 4px;
+    border: 1px solid var(--border); border-radius: var(--r-tile);
+    color: var(--fg-2); font-size: 11px; line-height: 1.2;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  .cat-opt svg { width: 20px; height: 20px; }
+  .cat-opt:hover { border-color: var(--border-subtle); color: var(--fg); }
+  .cat-opt.selected { border-color: var(--fg); color: var(--fg); background: var(--fg-soft); }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill-opt {
+    height: 44px; padding-inline: 16px;
+    border: 1px solid var(--border); border-radius: 999px;
+    font-size: 14px; color: var(--fg-2);
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  .pill-opt:hover { border-color: var(--border-subtle); color: var(--fg); }
+  .pill-opt.selected { border-color: var(--fg); color: var(--fg); background: var(--fg-soft); }
+  .btn-save {
+    width: 100%; height: 50px; border-radius: 14px;
+    background: var(--fg); color: var(--surface);
+    font-size: 16px; font-weight: 600; margin-top: 4px;
+    transition: background .15s, transform .05s;
+  }
+  .btn-save:hover { background: color-mix(in oklch, var(--fg) 86%, black); }
+  .btn-save:active { transform: translateY(1px); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 44px; padding-inline: 16px; border-radius: 12px;
+    font-size: 14px; font-weight: 500;
+    transition: background .15s, border-color .15s, color .15s, transform .05s;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-solid { background: var(--fg); color: var(--surface); }
+  .btn-solid:hover { background: color-mix(in oklch, var(--fg) 86%, black); }
+  .btn-ghost { border: 1px solid var(--border); color: var(--fg-2); }
+  .btn-ghost:hover { border-color: var(--fg-2); color: var(--fg); }
+  .sheet-foot { display: flex; gap: 10px; margin-top: 8px; }
+  .sheet-foot .btn { flex: 1; }
+
+  /* ─── 颜色色块（对齐 ListColorOptions）─── */
+  .swatch-row { display: flex; flex-wrap: wrap; gap: 12px; }
+  .swatch {
+    width: 34px; height: 34px; border-radius: 50%;
+    transition: box-shadow .15s, transform .15s;
+  }
+  .swatch:hover { transform: scale(1.08); }
+  .swatch.selected { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--fg); }
+
+  /* ─── 删除清单（危险操作，陶土文字）─── */
+  .btn-danger {
+    width: 100%; height: 48px; border-radius: 14px; margin-top: 10px;
+    border: 1px solid var(--border); color: var(--accent-strong); font-size: 14px; font-weight: 500;
+    transition: background .15s;
+  }
+  .btn-danger:hover { background: var(--accent-soft); }
+
+  /* ─── 居中确认弹窗 ─── */
+  .scrim {
+    position: absolute; inset: 0; z-index: 50;
+    background: var(--scrim);
+    display: none; align-items: center; justify-content: center; padding: 32px;
+  }
+  .scrim.open { display: flex; }
+  .dialog {
+    width: 100%; max-width: 320px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card);
+    padding: 20px;
+  }
+  .dialog-title { font-size: 17px; font-weight: 600; margin: 0 0 8px; }
+  .dialog-body { font-size: 14px; color: var(--fg-2); margin: 0; line-height: 1.6; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 4px; margin-top: 16px; }
+  .dialog-actions button { height: 40px; padding-inline: 14px; border-radius: 10px; font-size: 14px; }
+  .dlg-cancel { color: var(--fg-2); }
+  .dlg-cancel:hover { background: var(--fg-soft); }
+  .dlg-confirm { color: var(--accent-strong); font-weight: 600; }
+  .dlg-confirm:hover { background: var(--accent-soft); }
+
+  /* ─── Toast ─── */
+  .toast {
+    position: absolute; left: 50%; bottom: 96px; z-index: 60;
+    transform: translate(-50%, 8px);
+    background: var(--fg); color: var(--surface);
+    padding: 10px 18px; border-radius: 999px;
+    font-size: 13px; font-weight: 500; text-align: center; max-width: 82%;
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+<link rel="stylesheet" href="audit-sync.css">
+</head>
+<body>
+<div class="phone" id="phone">
+
+  <div class="statusbar">
+    <span>9:41</span>
+    <span class="sic">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 9.5a14 14 0 0 1 19 0M5.5 13a9.5 9.5 0 0 1 13 0M8.6 16.4a5 5 0 0 1 6.8 0"/><circle cx="12" cy="19.4" r="1" fill="currentColor" stroke="none"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.5" y="8" width="17" height="9" rx="2.5"/><rect x="5" y="10.5" width="9" height="4" rx="1" fill="currentColor" stroke="none"/><path d="M21.5 11v3" stroke-linecap="round"/></svg>
+    </span>
+  </div>
+
+  <div class="topbar" data-od-id="topbar">
+    <button class="icon-btn" id="backBtn" aria-label="返回">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg>
+    </button>
+    <h1 class="topbar-title" id="topTitle">清单详情</h1>
+    <span class="filter-wrap">
+      <button class="icon-btn dim" id="filterBtn" data-od-id="filter-btn" aria-label="筛选商品">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6.5h16M7 12h10M10 17.5h4"/></svg>
+      </button>
+      <span class="filter-badge" id="filterBadge" hidden>0</span>
+    </span>
+    <button class="icon-btn" id="editBtn" data-od-id="edit-list-btn" aria-label="编辑清单">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.8 4.2a2.1 2.1 0 0 1 3 3L8.5 18.5 4 19.5l1-4.5L16.8 4.2z"/></svg>
+    </button>
+  </div>
+
+  <main class="scroll" id="scroll">
+    <section data-od-id="list-head" id="listHead" style="margin-top:6px"></section>
+    <section data-od-id="decision-group" id="decisionGroup"></section>
+    <section data-od-id="rest-group" id="restGroup"></section>
+  </main>
+
+  <button class="fab" id="fabBtn" data-od-id="fab-add" aria-label="添加商品">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg>
+  </button>
+
+  <div class="overlay" id="overlay"></div>
+
+  <!-- 添加商品（默认归入本清单） -->
+  <div class="sheet" id="sheet" data-od-id="add-sheet" role="dialog" aria-modal="true" aria-label="添加商品">
+    <div class="sheet-handle"></div>
+    <h2>想买什么？</h2>
+    <p class="sheet-sub">先记下来，不急着买。</p>
+    <div class="field">
+      <label class="field-label" for="addName">商品名称</label>
+      <input class="input" id="addName" placeholder="比如：Steam Deck OLED" autocomplete="off">
+    </div>
+    <div class="field">
+      <span class="field-label">分类</span>
+      <div class="cat-grid" id="catGrid"></div>
+    </div>
+    <div class="field">
+      <span class="field-label">状态</span>
+      <div class="pill-row" id="statusPills"></div>
+    </div>
+    <div class="form-row">
+      <div class="field">
+        <label class="field-label" for="addCurrent">当前价格（可选）</label>
+        <input class="input" id="addCurrent" type="number" min="0" placeholder="¥ 0">
+      </div>
+      <div class="field">
+        <label class="field-label" for="addTarget">目标价格（可选）</label>
+        <input class="input" id="addTarget" type="number" min="0" placeholder="¥ 0">
+      </div>
+    </div>
+    <button class="btn-save" id="saveBtn">保存到清单</button>
+  </div>
+
+  <!-- 筛选（对齐 ListFilterSheet：优先级 + 分类） -->
+  <div class="sheet" id="filterSheet" data-od-id="filter-sheet" role="dialog" aria-modal="true" aria-label="筛选商品">
+    <div class="sheet-handle"></div>
+    <h2>筛选</h2>
+    <p class="sheet-sub">只看这个清单里特定的一批。</p>
+    <div class="field">
+      <span class="field-label">优先级</span>
+      <div class="pill-row" id="fPriority"></div>
+    </div>
+    <div class="field">
+      <span class="field-label">分类</span>
+      <div class="pill-row" id="fCategory"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-ghost" id="filterClear">清空</button>
+      <button class="btn btn-solid" id="filterDone">完成</button>
+    </div>
+  </div>
+
+  <!-- 编辑清单（对齐 AddEditListSheet） -->
+  <div class="sheet" id="editSheet" data-od-id="edit-list-sheet" role="dialog" aria-modal="true" aria-label="编辑清单">
+    <div class="sheet-handle"></div>
+    <h2>编辑清单</h2>
+    <p class="sheet-sub">名称、颜色、预算与排序方式。</p>
+    <div class="field">
+      <label class="field-label" for="editName">清单名称</label>
+      <input class="input" id="editName" placeholder="比如：搬家置办" autocomplete="off">
+    </div>
+    <div class="field">
+      <span class="field-label">颜色</span>
+      <div class="swatch-row" id="editColors"></div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="editBudget">预算上限（可选）</label>
+      <input class="input" id="editBudget" type="number" min="0" placeholder="¥ 0">
+    </div>
+    <div class="field">
+      <span class="field-label">商品排序</span>
+      <div class="pill-row" id="editSort"></div>
+    </div>
+    <button class="btn-save" id="editSave">保存</button>
+    <button class="btn-danger" id="editDelete">删除清单</button>
+  </div>
+
+  <!-- 删除清单确认 -->
+  <div class="scrim" id="dlgScrim">
+    <div class="dialog" role="dialog" aria-modal="true">
+      <h3 class="dialog-title">删除清单</h3>
+      <p class="dialog-body">删除后，清单里的商品会保留，但不再属于任何清单。确定删除吗？</p>
+      <div class="dialog-actions">
+        <button class="dlg-cancel" id="dlgCancel">取消</button>
+        <button class="dlg-confirm" id="dlgConfirm">删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+/* ─── 图标（monoline SVG，替代 App 端 emoji）─── */
+const ICON_PATHS = {
+  tech:      '<rect x="3" y="4.5" width="18" height="12.5" rx="2"/><path d="M9 20.5h6M12 17v3.5"/>',
+  clothing:  '<path d="M16 4c-1.2 1.6-2.5 2.4-4 2.4S9.2 5.6 8 4L3.5 7 5.5 10.5 8 9.5V20h8V9.5l2.5 1L20.5 7 16 4z"/>',
+  appliance: '<rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M6 8.5h12"/><circle cx="9.5" cy="5.3" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="15" r="3.4"/>',
+  beauty:    '<rect x="8.5" y="10.5" width="7" height="9.5" rx="2"/><path d="M9.8 10.5V7.5h4.4v3M9.8 7.5V5h2.5"/>',
+  food:      '<path d="M4.5 17h15M7 17V8.5a5 5 0 0 1 10 0V17"/><path d="M12 3.5v1.5"/>',
+  books:     '<path d="M12 6.5C10.5 5 8.4 4.5 4.5 4.5v14c3.9 0 6 .5 7.5 2 1.5-1.5 3.6-2 7.5-2v-14c-3.9 0-6 .5-7.5 2z"/><path d="M12 6.5v14"/>',
+  sports:    '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5c2.5 2.4 2.5 14.6 0 17M4 9.2c2.9 1.7 13.1 1.7 16 0"/>',
+  digital:   '<rect x="3.5" y="6.5" width="13" height="11" rx="2.5"/><path d="M16.5 10.5l4-2.5v8l-4-2.5"/>',
+  travel:    '<rect x="5.5" y="7" width="13" height="13.5" rx="2.5"/><path d="M9 7V5a3 3 0 0 1 6 0v2M12 10.5v6.5"/>',
+  car:       '<path d="M5 13.5l1.4-3.8A2 2 0 0 1 8.3 8.3h7.4a2 2 0 0 1 1.9 1.4L19 13.5"/><rect x="4" y="13.5" width="16" height="5" rx="1.5"/><circle cx="8" cy="18.5" r="1.6"/><circle cx="16" cy="18.5" r="1.6"/>',
+  other:     '<path d="M12 4.5l6.5 3.75v7.5L12 19.5l-6.5-3.75v-7.5L12 4.5z"/>'
+};
+const ICONS = {};
+Object.entries(ICON_PATHS).forEach(([k, p]) => {
+  ICONS[k] = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+});
+
+/* ─── 分类 / 状态 / 优先级（对齐 domain 层枚举）─── */
+const CATS = [
+  ['tech', '数码电子'], ['clothing', '服饰鞋包'], ['appliance', '家居家电'], ['beauty', '美妆个护'],
+  ['food', '食品饮料'], ['books', '图书影音'], ['sports', '运动户外'], ['digital', '数码内容'],
+  ['travel', '旅游出行'], ['car', '汽车用品'], ['other', '其他']
+];
+const CAT_NAME = Object.fromEntries(CATS);
+const STATUS_LABEL = {
+  captured: '刚记录', cooling: '冷静中', review_due: '待复盘',
+  waiting_price: '等降价', waiting_festival: '等购物节',
+  ready_to_buy: '可购买', bought: '已购买', abandoned: '已放弃'
+};
+const STATUS_SIMPLE = {
+  captured: '记录中', cooling: '等待中', review_due: '该做决定了',
+  waiting_price: '等待中', waiting_festival: '等待中',
+  ready_to_buy: '该做决定了', bought: '已购买', abandoned: '已放弃'
+};
+const SIMPLE_ATTENTION = { review_due: true, ready_to_buy: true };
+const ADD_STATUS_OPTS = ['captured', 'cooling', 'waiting_price', 'waiting_festival'];
+const PRIORITY_LABEL = { must: '高优先级', optional: '想要', casual: '只是看看' };
+
+/* ─── 数据（localStorage 持久化，全部页面共享同一份）─── */
+const DB_KEY = 'buylater_proto_products_v3';
+const LISTS_KEY = 'buylater_proto_lists_v2';
+const DAY = 864e5;
+function daysAgo(n) { return Date.now() - n * DAY; }
+function daysFromNow(n) { return Date.now() + n * DAY; }
+function seedLists() {
+  return [
+    { id: 'l1', name: '数码升级', color: '#C65F3A', budget: 12000, sortRule: 'created_desc' },
+    { id: 'l2', name: '搬家置办', color: '#5A7A6A', budget: 6000, sortRule: 'created_desc' },
+    { id: 'l3', name: '秋冬衣橱', color: '#8B6914', budget: 3000, sortRule: 'created_desc' }
+  ];
+}
+function seed() {
+  return [
+    { id: 'p1', name: 'Sony WH-1000XM5 头戴降噪耳机', category: 'tech', status: 'review_due', price: 2499, target: 1999, createdAt: daysAgo(14), updatedAt: daysAgo(1), priority: 'must', platform: '京东', reason: '通勤地铁太吵，旧耳机耳罩已经掉皮，想换回一副降噪能打的头戴。', note: '对比过 Bose QC Ultra，XM5 更轻，通话降噪也更稳。', tags: ['通勤', '降噪'], listIds: ['l1'] },
+    { id: 'p2', name: 'MacBook Air M3 13 英寸', category: 'tech', status: 'waiting_price', price: 8999, target: 7800, createdAt: daysAgo(24), updatedAt: daysAgo(2), priority: 'must', platform: 'Apple 官网', reason: '现役笔记本一剪视频风扇就起飞，M3 降到 7800 以内就出手。', tags: ['工作机'], listIds: ['l1'] },
+    { id: 'p3', name: '优衣库 U 系列连帽卫衣', category: 'clothing', status: 'waiting_festival', price: 199, createdAt: daysAgo(9), updatedAt: daysAgo(9), priority: 'optional', festivalId: 'f1111', reason: 'U 系列版型适合秋冬叠穿，等双 11 凑单入手。', listIds: ['l3'] },
+    { id: 'p4', name: 'MUJI 香薰机', category: 'appliance', status: 'cooling', price: 399, createdAt: daysAgo(3), updatedAt: daysAgo(3), priority: 'casual', platform: 'MUJI 天猫旗舰店', coolingEndAt: daysFromNow(4), reason: '搬家后卧室想要一点淡淡的味道，超声波款好打理。', listIds: ['l2'] },
+    { id: 'p5', name: 'Kindle Paperwhite 6', category: 'books', status: 'ready_to_buy', price: 1499, target: 1499, createdAt: daysAgo(41), updatedAt: daysAgo(4), priority: 'optional', platform: '亚马逊中国', reason: '睡前刷手机太影响睡眠，想回归纸感阅读。', note: '蹲到的历史低价就是 1499，已经到了。', listIds: ['l1'] },
+    { id: 'p6', name: 'Patagonia 抓绒外套', category: 'clothing', status: 'captured', price: 1599, createdAt: daysAgo(2), updatedAt: daysAgo(2), priority: 'casual', reason: '刷到的经典款 Snap-T，先去店里试试尺码再说。', listIds: ['l3'] },
+    { id: 'p7', name: '雅诗兰黛小棕瓶精华 50ml', category: 'beauty', status: 'waiting_price', price: 680, target: 520, createdAt: daysAgo(17), updatedAt: daysAgo(3), priority: 'optional', platform: '丝芙兰', reason: '囤货，上一瓶还剩三分之一，不急着买。', tags: ['囤货'] },
+    { id: 'p8', name: '任天堂 Switch 2', category: 'digital', status: 'captured', price: 2999, createdAt: daysAgo(5), updatedAt: daysAgo(5), priority: 'optional', reason: '发布会看完了，等首发评测出来再决定。', listIds: ['l1'] },
+    { id: 'p9', name: 'IKEA 马尔姆抽屉柜', category: 'appliance', status: 'cooling', price: 499, createdAt: daysAgo(11), updatedAt: daysAgo(6), priority: 'optional', platform: 'IKEA 商场', coolingEndAt: daysFromNow(1), reason: '搬家后次卧缺收纳，四层抽屉刚好塞进墙角。', note: '先量好尺寸：80×100cm。', listIds: ['l2'] },
+    { id: 'p10', name: '新秀丽行李箱 28 寸', category: 'travel', status: 'captured', price: 2299, target: 1799, createdAt: daysAgo(7), updatedAt: daysAgo(7), priority: 'casual', reason: '国庆出行托运要用，28 寸刚好，等活动价。', tags: ['旅行'] }
+  ];
+}
+function loadProducts() {
+  try { const raw = localStorage.getItem(DB_KEY); if (raw) return JSON.parse(raw); } catch (e) {}
+  const s = seed(); saveProducts(s); return s;
+}
+function saveProducts(list) { try { localStorage.setItem(DB_KEY, JSON.stringify(list)); } catch (e) {} }
+function loadLists() {
+  try { const raw = localStorage.getItem(LISTS_KEY); if (raw) return JSON.parse(raw); } catch (e) {}
+  const s = seedLists(); saveLists(s); return s;
+}
+function saveLists(list) { try { localStorage.setItem(LISTS_KEY, JSON.stringify(list)); } catch (e) {} }
+let products = loadProducts();
+let lists = loadLists();
+
+/* ─── 工具 ─── */
+const $ = (sel, el) => (el || document).querySelector(sel);
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function fmtDate(ts) { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()}`; }
+function fmtPrice(n) { return n == null ? '' : '¥' + Number(n).toLocaleString('zh-CN'); }
+function isTerminal(p) { return ['bought', 'abandoned'].includes(p.status); }
+
+/* ─── 共享渲染：状态点 / 商品行（对齐 ProductRow）─── */
+function tileHtml(p) {
+  const attention = SIMPLE_ATTENTION[p.status] ? ' attention' : '';
+  return `<span class="tile">${ICONS[p.category] || ICONS.other}<i class="sdot${attention}"></i></span>`;
+}
+function metaText(p) {
+  const parts = [STATUS_SIMPLE[p.status] || '记录中'];
+  if (p.price != null) parts.push(fmtPrice(p.price));
+  parts.push(CAT_NAME[p.category] || '其他');
+  if (p.target != null && p.price != null && p.status === 'waiting_price') {
+    parts.push(p.price <= p.target ? '已到目标价' : `目标 ${fmtPrice(p.target)}`);
+  }
+  return parts.join(' · ');
+}
+function productRow(p) {
+  return `
+    <button class="prow" data-action="open" data-id="${p.id}" data-od-id="row-${p.id}">
+      ${tileHtml(p)}
+      <span class="prow-info">
+        <span class="prow-name">${esc(p.name)}</span>
+        <span class="prow-meta">${metaText(p)}</span>
+      </span>
+      <span class="prow-date">${fmtDate(p.createdAt)}</span>
+    </button>`;
+}
+function decisionItems(list) {
+  return (list || products)
+    .filter(p => ['review_due', 'ready_to_buy'].includes(p.status))
+    .sort((a, b) => (a.status === 'ready_to_buy' ? 0 : 1) - (b.status === 'ready_to_buy' ? 0 : 1) || a.createdAt - b.createdAt);
+}
+
+/* ─── Toast ─── */
+let toastTimer = null;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+/* ─── 底部弹窗：添加商品（默认归入本清单）─── */
+function initAddSheet(opts) {
+  opts = opts || {};
+  const fab = $('#fabBtn');
+  if (!fab) return;
+  const sheet = $('#sheet'), overlay = $('#overlay');
+  let sheetCat = 'tech', sheetStatus = 'cooling';
+  function renderSheetOptions() {
+    $('#catGrid').innerHTML = CATS.map(([k, name]) => `
+      <button type="button" class="cat-opt${k === sheetCat ? ' selected' : ''}" data-cat="${k}">${ICONS[k]}<span>${name}</span></button>`).join('');
+    $('#statusPills').innerHTML = ADD_STATUS_OPTS.map(s => `
+      <button type="button" class="pill-opt${s === sheetStatus ? ' selected' : ''}" data-status="${s}">${STATUS_LABEL[s]}</button>`).join('');
+  }
+  function openSheet() {
+    renderSheetOptions();
+    sheet.classList.add('open');
+    overlay.classList.add('open');
+    setTimeout(() => $('#addName').focus(), 320);
+  }
+  function closeSheet() {
+    sheet.classList.remove('open');
+    overlay.classList.remove('open');
+  }
+  fab.addEventListener('click', openSheet);
+  overlay.addEventListener('click', closeSheet);
+  $('#catGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-cat]');
+    if (!b) return;
+    sheetCat = b.dataset.cat;
+    renderSheetOptions();
+  });
+  $('#statusPills').addEventListener('click', e => {
+    const b = e.target.closest('[data-status]');
+    if (!b) return;
+    sheetStatus = b.dataset.status;
+    renderSheetOptions();
+  });
+  $('#saveBtn').addEventListener('click', () => {
+    const name = $('#addName').value.trim();
+    if (!name) { toast('先填个名字'); $('#addName').focus(); return; }
+    const cur = parseFloat($('#addCurrent').value);
+    const tgt = parseFloat($('#addTarget').value);
+    products.unshift({
+      id: 'p' + Date.now(),
+      name,
+      category: sheetCat,
+      status: sheetStatus,
+      price: isNaN(cur) ? null : cur,
+      target: isNaN(tgt) ? null : tgt,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      priority: 'optional',
+      listIds: opts.listIds || []
+    });
+    saveProducts(products);
+    closeSheet();
+    $('#addName').value = ''; $('#addCurrent').value = ''; $('#addTarget').value = '';
+    sheetCat = 'tech'; sheetStatus = 'cooling';
+    if (opts.onAdded) opts.onAdded();
+    toast('已记下，不急着买');
+  });
+}
+
+/* ─── 商品行 → 详情页 ─── */
+function initRowNavigation() {
+  const sc = $('#scroll');
+  if (!sc) return;
+  sc.addEventListener('click', e => {
+    const b = e.target.closest('[data-action="open"]');
+    if (b) location.href = 'buylater-product-detail.html?id=' + encodeURIComponent(b.dataset.id);
+  });
+}
+
+/* ─── 清单颜色与排序（对齐 ListColorOptions / ListSortRule）─── */
+const LIST_COLORS = [
+  ['#C65F3A', '陶土'], ['#D97757', '暖橙'], ['#B85C3B', '深陶土'],
+  ['#8B6914', '暖褐'], ['#7C736A', '灰褐'], ['#5A7A6A', '墨绿'],
+  ['#5B6E8C', '灰蓝'], ['#0A84FF', '经典蓝'], ['#8B5CF6', '紫']
+];
+const SORT_OPTS = [
+  ['created_desc', '最新添加'], ['created_asc', '最早添加'], ['updated_desc', '最近编辑'],
+  ['price_asc', '价格从低到高'], ['price_desc', '价格从高到低'], ['priority_desc', '优先级'], ['title_asc', '名称']
+];
+const PRIORITY_RANK = { must: 0, optional: 1, casual: 2 };
+function sortProducts(list, rule) {
+  const arr = list.slice();
+  switch (rule) {
+    case 'created_asc': return arr.sort((a, b) => a.createdAt - b.createdAt);
+    case 'updated_desc': return arr.sort((a, b) => b.updatedAt - a.updatedAt);
+    case 'price_asc': return arr.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
+    case 'price_desc': return arr.sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
+    case 'priority_desc': return arr.sort((a, b) => (PRIORITY_RANK[a.priority] ?? 1) - (PRIORITY_RANK[b.priority] ?? 1));
+    case 'title_asc': return arr.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+    default: return arr.sort((a, b) => b.createdAt - a.createdAt);
+  }
+}
+
+/* ─── 当前清单 ─── */
+const params = new URLSearchParams(location.search);
+let list = lists.find(l => l.id === params.get('id')) || lists[0] || null;
+const filter = { priority: 'all', category: 'all' };
+let decisionExpanded = true;
+
+function members() {
+  if (!list) return [];
+  return products.filter(p => (p.listIds || []).includes(list.id));
+}
+function applyFilter(arr) {
+  return arr.filter(p => {
+    if (filter.priority !== 'all' && (p.priority || 'optional') !== filter.priority) return false;
+    if (filter.category !== 'all' && p.category !== filter.category) return false;
+    return true;
+  });
+}
+function activeFilterCount() {
+  return (filter.priority !== 'all' ? 1 : 0) + (filter.category !== 'all' ? 1 : 0);
+}
+
+/* ─── 渲染 ─── */
+function renderHead() {
+  const ms = members();
+  $('#topTitle').textContent = list.name;
+  document.title = `${list.name} · BuyLater 陶土暖色原型`;
+  const activeTotal = ms.filter(p => !isTerminal(p)).reduce((sum, p) => sum + (p.price || 0), 0);
+  const pct = list.budget ? Math.min(100, Math.max(0, Math.round(activeTotal / list.budget * 100))) : 0;
+  $('#listHead').innerHTML = `
+    <div class="list-head">
+      <span class="ltile" style="background:color-mix(in oklch, ${list.color} 14%, transparent);color:${list.color}">${esc(list.name.trim().charAt(0))}</span>
+      <span class="lhead-count">${ms.length} 件商品</span>
+      ${list.budget ? `<span class="budget" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" title="预算已占 ${pct}%"><span class="budget-fill" style="width:${pct}%"></span></span>` : ''}
+    </div>`;
+}
+function renderBadge() {
+  const n = activeFilterCount();
+  const b = $('#filterBadge');
+  b.hidden = !n;
+  b.textContent = n;
+  $('#filterBtn').classList.toggle('dim', !n);
+}
+function renderGroups() {
+  const dg = $('#decisionGroup'), rg = $('#restGroup');
+  const ms = members();
+  if (!ms.length) {
+    dg.innerHTML = '';
+    rg.innerHTML = `
+      <div class="empty" data-od-id="empty-state">
+        <p class="empty-title">这个清单还没有商品</p>
+        <p class="empty-sub">点击右下角 + 添加</p>
+      </div>`;
+    return;
+  }
+  const filtered = applyFilter(sortProducts(ms, list.sortRule));
+  if (!filtered.length) {
+    dg.innerHTML = '';
+    rg.innerHTML = `
+      <div class="empty" data-od-id="empty-filtered">
+        <p class="empty-title">没有符合筛选条件的商品</p>
+        <p class="empty-sub">试试调整筛选条件</p>
+      </div>`;
+    return;
+  }
+  const due = decisionItems(filtered);
+  const dueIds = new Set(due.map(p => p.id));
+  const rest = filtered.filter(p => !dueIds.has(p.id));
+  dg.innerHTML = due.length ? `
+    <button class="grp-head${decisionExpanded ? '' : ' collapsed'}" id="grpToggle" aria-expanded="${decisionExpanded}">
+      <h2>待决策</h2>
+      <span class="num">${due.length}</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>
+    </button>
+    ${decisionExpanded ? `<div class="stack">${due.map(productRow).join('')}</div>` : ''}` : '';
+  rg.innerHTML = (due.length ? `<p class="grp-label">其余</p>` : '') +
+    (rest.length ? `<div class="stack">${rest.map(productRow).join('')}</div>` : '');
+  const t = $('#grpToggle');
+  if (t) t.addEventListener('click', () => {
+    decisionExpanded = !decisionExpanded;
+    renderGroups();
+  });
+}
+function render() {
+  if (!list) return;
+  renderHead();
+  renderBadge();
+  renderGroups();
+}
+
+/* ─── 遮罩统一关闭 ─── */
+function closeAll() {
+  ['#sheet', '#filterSheet', '#editSheet'].forEach(s => $(s).classList.remove('open'));
+  $('#overlay').classList.remove('open');
+}
+$('#overlay').addEventListener('click', closeAll);
+function openSheet(sel) {
+  closeAll();
+  $(sel).classList.add('open');
+  $('#overlay').classList.add('open');
+}
+
+/* ─── 筛选弹窗（优先级 + 分类）─── */
+function pillRow(el, opts, current) {
+  el.innerHTML = opts.map(([v, label]) =>
+    `<button type="button" class="pill-opt${v === current ? ' selected' : ''}" data-v="${v}">${label}</button>`).join('');
+}
+function renderFilterSheet() {
+  pillRow($('#fPriority'), [['all', '全部'], ['must', '高优先级'], ['optional', '想要'], ['casual', '只是看看']], filter.priority);
+  pillRow($('#fCategory'), [['all', '全部'], ...CATS], filter.category);
+}
+$('#filterBtn').addEventListener('click', () => { renderFilterSheet(); openSheet('#filterSheet'); });
+$('#fPriority').addEventListener('click', e => {
+  const b = e.target.closest('[data-v]');
+  if (!b) return;
+  filter.priority = b.dataset.v;
+  renderFilterSheet(); render();
+});
+$('#fCategory').addEventListener('click', e => {
+  const b = e.target.closest('[data-v]');
+  if (!b) return;
+  filter.category = b.dataset.v;
+  renderFilterSheet(); render();
+});
+$('#filterClear').addEventListener('click', () => {
+  filter.priority = 'all'; filter.category = 'all';
+  renderFilterSheet(); render();
+});
+$('#filterDone').addEventListener('click', closeAll);
+
+/* ─── 编辑清单 ─── */
+let editColor = null, editSort = 'created_desc';
+function renderEditSheet() {
+  $('#editColors').innerHTML = LIST_COLORS.map(([hex, name]) =>
+    `<button type="button" class="swatch${hex === editColor ? ' selected' : ''}" style="background:${hex}" data-c="${hex}" aria-label="${name}" title="${name}"></button>`).join('');
+  pillRow($('#editSort'), SORT_OPTS, editSort);
+}
+$('#editBtn').addEventListener('click', () => {
+  $('#editName').value = list.name;
+  $('#editBudget').value = list.budget ?? '';
+  editColor = list.color;
+  editSort = list.sortRule || 'created_desc';
+  renderEditSheet();
+  openSheet('#editSheet');
+});
+$('#editColors').addEventListener('click', e => {
+  const b = e.target.closest('[data-c]');
+  if (!b) return;
+  editColor = b.dataset.c;
+  renderEditSheet();
+});
+$('#editSort').addEventListener('click', e => {
+  const b = e.target.closest('[data-v]');
+  if (!b) return;
+  editSort = b.dataset.v;
+  renderEditSheet();
+});
+$('#editSave').addEventListener('click', () => {
+  const name = $('#editName').value.trim();
+  if (!name) { toast('先给清单起个名字'); $('#editName').focus(); return; }
+  list.name = name;
+  list.color = editColor;
+  list.sortRule = editSort;
+  const budget = parseFloat($('#editBudget').value);
+  if (isNaN(budget) || budget <= 0) delete list.budget;
+  else list.budget = budget;
+  saveLists(lists);
+  closeAll();
+  render();
+  toast('已保存');
+});
+
+/* ─── 删除清单 ─── */
+$('#editDelete').addEventListener('click', () => {
+  closeAll();
+  $('#dlgScrim').classList.add('open');
+});
+$('#dlgCancel').addEventListener('click', () => $('#dlgScrim').classList.remove('open'));
+$('#dlgScrim').addEventListener('click', e => { if (e.target === e.currentTarget) $('#dlgScrim').classList.remove('open'); });
+$('#dlgConfirm').addEventListener('click', () => {
+  products.forEach(p => {
+    if ((p.listIds || []).includes(list.id)) {
+      p.listIds = p.listIds.filter(id => id !== list.id);
+    }
+  });
+  lists = lists.filter(l => l.id !== list.id);
+  saveProducts(products);
+  saveLists(lists);
+  location.href = 'buylater-home.html';
+});
+
+/* ─── 返回 / 启动 ─── */
+$('#backBtn').addEventListener('click', () => { location.href = 'buylater-home.html'; });
+if (!list) {
+  $('#fabBtn').style.display = 'none';
+  $('#filterBtn').style.display = 'none';
+  $('#editBtn').style.display = 'none';
+  $('#listHead').innerHTML = '';
+  $('#decisionGroup').innerHTML = '';
+  $('#restGroup').innerHTML = `
+    <div class="empty" data-od-id="empty-missing">
+      <p class="empty-title">找不到该清单</p>
+      <p class="empty-sub">它可能已经被删除</p>
+    </div>`;
+} else {
+  initAddSheet({ listIds: [list.id], onAdded: render });
+  initRowNavigation();
+  render();
+}
+</script>
+<script src="audit-sync.js"></script>
+</body>
+</html>

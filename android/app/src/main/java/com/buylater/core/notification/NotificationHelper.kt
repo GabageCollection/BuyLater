@@ -23,6 +23,9 @@ object NotificationHelper {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) return false
 
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+        val channel = context.getSystemService(android.app.NotificationManager::class.java).getNotificationChannel(BuyLaterApplication.CHANNEL_ID)
+        if (channel?.importance == android.app.NotificationManager.IMPORTANCE_NONE) return false
         val intent = Intent(context, MainActivity::class.java).apply {
             putExtra(EXTRA_PRODUCT_ID, productId)
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP

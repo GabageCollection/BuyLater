@@ -61,6 +61,55 @@ class ProductsViewModelTest {
     }
 
     @Test
+    fun `无筛选时包含已购买和已放弃商品`() = runTest {
+        productsFlow.value = listOf(
+            createProduct("p1", "已购买", 100.0, status = ProductStatus.BOUGHT),
+            createProduct("p2", "已放弃", 200.0, status = ProductStatus.ABANDONED),
+            createProduct("p3", "记录中", 300.0, status = ProductStatus.CAPTURED),
+        )
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(setOf("p1", "p2", "p3"), viewModel.uiState.value.filteredProducts.map { it.id }.toSet())
+        assertEquals(setOf("p1", "p2", "p3"), viewModel.uiState.value.restProducts.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `终态筛选只返回对应状态商品`() = runTest {
+        productsFlow.value = listOf(
+            createProduct("bought", "已购买", 100.0, status = ProductStatus.BOUGHT),
+            createProduct("abandoned", "已放弃", 200.0, status = ProductStatus.ABANDONED),
+            createProduct("active", "记录中", 300.0, status = ProductStatus.CAPTURED),
+        )
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.onStatusGroupFilter(StatusGroupFilter.BOUGHT)
+        assertEquals(listOf("bought"), viewModel.uiState.value.filteredProducts.map { it.id })
+
+        viewModel.onStatusGroupFilter(StatusGroupFilter.ABANDONED)
+        assertEquals(listOf("abandoned"), viewModel.uiState.value.filteredProducts.map { it.id })
+    }
+
+    @Test
+    fun `统计眉题只统计活动商品和待决策商品`() = runTest {
+        productsFlow.value = listOf(
+            createProduct("decision", "待决策", 100.0, status = ProductStatus.READY_TO_BUY),
+            createProduct("active", "记录中", 200.0, status = ProductStatus.CAPTURED),
+            createProduct("bought", "已购买", 300.0, status = ProductStatus.BOUGHT),
+            createProduct("abandoned", "已放弃", 400.0, status = ProductStatus.ABANDONED),
+        )
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.activeProductCount)
+        assertEquals(1, viewModel.uiState.value.decisionProductCount)
+    }
+
+    @Test
     fun `未分类筛选排除清单商品`() = runTest {
         productsFlow.value = listOf(
             createProduct("p1", "清单商品", 100.0, listIds = listOf("default")),
@@ -77,6 +126,7 @@ class ProductsViewModelTest {
 
     @Test
     fun `多清单筛选`() = runTest {
+        listsFlow.value = listOf(com.buylater.testing.shoppingList(id = "l1"), com.buylater.testing.shoppingList(id = "l2"))
         productsFlow.value = listOf(
             createProduct("p1", "A", 100.0, listIds = listOf("l1")),
             createProduct("p2", "B", 200.0, listIds = listOf("l2")),
@@ -166,19 +216,36 @@ class ProductsViewModelTest {
         productsFlow.value = listOf(
             createProduct("p1", "可购买", 100.0, status = ProductStatus.READY_TO_BUY),
             createProduct("p2", "普通", 200.0, status = ProductStatus.CAPTURED),
-            createProduct("p3", "达目标价", 300.0, status = ProductStatus.CAPTURED, targetPrice = 500.0),
+            // 目标价 100 低于当前价 300，尚未达成 → 留在其余分区
+            createProduct("p3", "未到目标价", 300.0, status = ProductStatus.CAPTURED, targetPrice = 100.0),
         )
 
         val viewModel = createViewModel()
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        // updatedAt 均取当前时间，倒序相对顺序不稳定，这里用集合断言
-        assertEquals(setOf("p1", "p3"), state.decisionProducts.map { it.id }.toSet())
-        assertEquals(listOf("p2"), state.restProducts.map { it.id })
+        assertEquals(listOf("p1"), state.decisionProducts.map { it.id })
+        assertEquals(listOf("p3", "p2"), state.restProducts.map { it.id })
         // 互斥：同一商品只出现一次
         val all = state.decisionProducts + state.restProducts
         assertEquals(all.size, all.map { it.id }.toSet().size)
+    }
+
+    @Test
+    fun `条件已达成但尚未刷新入库的商品也进决策分区`() = runTest {
+        // 列表页此前直接渲染数据库中的持久化状态，导致"已达成目标价但后台还没刷新"的
+        // 商品在列表显示"记录中"、点进详情才显示"可购买"。这里断言两个页面口径一致。
+        productsFlow.value = listOf(
+            createProduct("p1", "已到目标价", 300.0, status = ProductStatus.CAPTURED, targetPrice = 500.0),
+        )
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(ProductStatus.READY_TO_BUY, state.allProducts.first().status)
+        assertEquals(listOf("p1"), state.decisionProducts.map { it.id })
+        assertTrue(state.restProducts.isEmpty())
     }
 
     @Test
@@ -242,24 +309,62 @@ class ProductsViewModelTest {
     @Test
     fun `价格区间边界值只命中一个区间`() = runTest {
         productsFlow.value = listOf(
-            createProduct("p1", "九十九", 99.0),
-            createProduct("p2", "一百", 100.0),
-            createProduct("p3", "五百", 500.0),
+            createProduct("p1", "四百九十九", 499.0),
+            createProduct("p2", "五百", 500.0),
+            createProduct("p3", "两千", 2000.0),
+            createProduct("p4", "两千零一", 2001.0),
         )
 
         val viewModel = createViewModel()
         advanceUntilIdle()
 
-        // 上限为开区间：100 不属于"100元以下"
-        viewModel.onPriceRangeFilter(PriceRangeFilter.UNDER_100)
+        viewModel.onPriceRangeFilter(PriceRangeFilter.UNDER_500)
         assertEquals(listOf("p1"), viewModel.uiState.value.filteredProducts.map { it.id })
 
-        // 100 命中"100-500元"，500 不命中
-        viewModel.onPriceRangeFilter(PriceRangeFilter.BETWEEN_100_500)
-        assertEquals(listOf("p2"), viewModel.uiState.value.filteredProducts.map { it.id })
+        viewModel.onPriceRangeFilter(PriceRangeFilter.BETWEEN_500_2000)
+        assertEquals(listOf("p2", "p3"), viewModel.uiState.value.filteredProducts.map { it.id })
 
-        viewModel.onPriceRangeFilter(PriceRangeFilter.BETWEEN_500_1000)
-        assertEquals(listOf("p3"), viewModel.uiState.value.filteredProducts.map { it.id })
+        viewModel.onPriceRangeFilter(PriceRangeFilter.OVER_2000)
+        assertEquals(listOf("p4"), viewModel.uiState.value.filteredProducts.map { it.id })
+    }
+
+    @Test
+    fun `combined filters preserve order price semantics and global counts`() = runTest {
+        listsFlow.value = listOf(com.buylater.testing.shoppingList(id = "l1"), com.buylater.testing.shoppingList(id = "l2"))
+        festivalsFlow.value = listOf(com.buylater.testing.festival(id = "f1"), com.buylater.testing.festival(id = "f2"))
+        productsFlow.value = listOf(
+            product(id = "match1", listIds = listOf("l1", "l1"), status = ProductStatus.READY_TO_BUY,
+                currentPrice = 500.0, targetPrice = 500.0, festivalId = "f1"),
+            product(id = "match2", listIds = listOf("l2"), status = ProductStatus.REVIEW_DUE,
+                currentPrice = 2000.0, festivalId = "f1"),
+            product(id = "wrongFestival", listIds = listOf("l1"), status = ProductStatus.READY_TO_BUY,
+                currentPrice = 600.0, targetPrice = 600.0, festivalId = "f2"),
+            product(id = "noPrice", listIds = listOf("l1"), status = ProductStatus.REVIEW_DUE,
+                festivalId = "f1"),
+            product(id = "nan", listIds = listOf("l1"), status = ProductStatus.REVIEW_DUE,
+                currentPrice = Double.NaN, festivalId = "f1"),
+            product(id = "bought", listIds = listOf("l1"), status = ProductStatus.BOUGHT,
+                currentPrice = 600.0, festivalId = "f1"),
+        )
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.toggleListFilter("l1")
+        viewModel.toggleListFilter("l2")
+        viewModel.onStatusGroupFilter(StatusGroupFilter.DECIDABLE)
+        viewModel.onPriorityFilter(com.buylater.domain.model.Priority.OPTIONAL)
+        viewModel.onPriceRangeFilter(PriceRangeFilter.BETWEEN_500_2000)
+        viewModel.onFestivalFilter("f1")
+
+        assertEquals(listOf("match1", "match2"), viewModel.uiState.value.filteredProducts.map { it.id })
+        assertEquals(5, viewModel.uiState.value.activeProductCount)
+        assertEquals(5, viewModel.uiState.value.decisionProductCount)
+
+        viewModel.onUnlistedToggle()
+        assertEquals(listOf("match1", "match2"), viewModel.uiState.value.filteredProducts.map { it.id })
+        viewModel.clearAllFilters()
+        assertEquals(productsFlow.value, viewModel.uiState.value.filteredProducts)
+        assertEquals(5, viewModel.uiState.value.decisionProducts.size)
+        assertEquals(listOf("bought"), viewModel.uiState.value.restProducts.map { it.id })
     }
 
     private fun createViewModel(): ProductsViewModel {
@@ -284,7 +389,7 @@ class ProductsViewModelTest {
         categoryId = "digital",
         status = status,
         currentPrice = price,
-        targetPrice = targetPrice,
+        targetPrice = targetPrice ?: price.takeIf { status == ProductStatus.READY_TO_BUY },
         listIds = listIds,
         createdAt = Instant.now(),
         updatedAt = Instant.now(),

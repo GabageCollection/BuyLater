@@ -7,6 +7,8 @@ import com.buylater.data.local.AppDatabase
 import com.buylater.data.local.FestivalDateStore
 import com.buylater.data.local.SettingsPreferences
 import com.buylater.data.local.entity.ProductListCrossRef
+import com.buylater.data.repository.toDomain
+import com.buylater.domain.repository.FestivalRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -24,6 +26,8 @@ class BackupManager @Inject constructor(
     private val db: AppDatabase,
     private val festivalDateStore: FestivalDateStore,
     private val settingsPreferences: SettingsPreferences,
+    private val festivalRepository: FestivalRepository,
+    private val reminderPlanner: com.buylater.core.notification.ExactReminderPlanner,
 ) {
 
     /**
@@ -71,6 +75,7 @@ class BackupManager @Inject constructor(
      * 清空与插入都走 DAO 批量接口：3 条语句完成，不再逐行 INSERT。
      */
     suspend fun restoreBackup(data: BackupData) {
+        val oldProducts = db.productDao().getAllProductsOnce()
         db.withTransaction {
             val productDao = db.productDao()
             val listDao = db.shoppingListDao()
@@ -87,7 +92,11 @@ class BackupManager @Inject constructor(
         if (data.preferencesIncluded) {
             festivalDateStore.restore(data.festivalDates)
             settingsPreferences.restore(data.settings)
+            // FestivalRepository 的 Flow 不会自动感知存储变化，恢复后必须显式重读，
+            // 否则订阅它的界面（首页 / 商品页 / 详情页）会一直显示恢复前的旧购物节。
+            festivalRepository.refresh()
         }
+        reminderPlanner.reconcile(data.products.map { it.toDomain() }, oldProducts.map { it.id })
     }
 
     private fun java.io.InputStream.readLimited(maxBytes: Int): ByteArray {

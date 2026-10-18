@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设置 · BuyLater 陶土暖色原型</title>
+<script>
+  /* 首帧前恢复主题，避免闪烁 */
+  try {
+    var t = localStorage.getItem('buylater_proto_theme') || 'system';
+    if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<style>
+  /* ─── 令牌：唯一允许出现原始色值的地方（取自 android/core/theme/Color.kt）─── */
+  :root {
+    --bg: #FAF7F0;            /* 暖白纸底 */
+    --surface: #FFFDF8;       /* 卡片米白 */
+    --subtle: #F1E7DC;        /* 图标瓦片 / 弱底 */
+    --disabled: #E8DED4;
+    --fg: #2F2A24;            /* 墨色 */
+    --fg-2: #7C736A;          /* 次级文字（小字对比度 ≥4.5） */
+    --muted: #756B61;         /* 占位 / 装饰性弱文字 */
+    --accent: #C65F3A;        /* 陶土：仅"注意力"语义 */
+    --accent-strong: #B85C3B; /* 陶土小字版（白底 ≥4.5） */
+    --border: #E5DCD2;
+    --border-subtle: #D8CEC2;
+    --dot: #B8ADA2;
+
+    --accent-soft: color-mix(in oklch, var(--accent) 10%, transparent);
+    --fg-soft: color-mix(in oklch, var(--fg) 5%, transparent);
+    --scrim: color-mix(in oklch, var(--fg) 34%, transparent);
+
+    --font-display: 'Iowan Old Style', 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif;
+    --font-body: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+    --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+
+    --r-card: 20px; --r-sheet: 28px; --r-tile: 14px;
+  }
+  [data-theme="dark"] {
+    --bg: #1C1915;
+    --surface: #26231E;
+    --subtle: #332D25;
+    --disabled: #3D362C;
+    --fg: #F5F2ED;
+    --fg-2: #B8B3AB;
+    --muted: #AAA095;
+    --accent: #E08F72;
+    --accent-strong: #E5845C;
+    --border: #3D3832;
+    --border-subtle: #312C26;
+    --dot: #59524A;
+  }
+
+  /* ─── 基础 ─── */
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100dvh;
+    background: color-mix(in oklch, var(--bg) 82%, var(--fg));
+    display: flex; justify-content: center;
+    font-family: var(--font-body); font-size: 15px; line-height: 1.55; color: var(--fg);
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+  button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; padding: 0; }
+  p { text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+  /* ─── 手机壳：桌面居中一栏，移动全屏 ─── */
+  .phone {
+    position: relative; width: min(430px, 100%); height: 100dvh;
+    background: var(--bg); display: flex; flex-direction: column; overflow: hidden;
+  }
+  @media (min-width: 521px) {
+    .phone {
+      border-inline: 1px solid var(--border-subtle);
+      box-shadow: 0 24px 80px color-mix(in oklch, var(--fg) 22%, transparent);
+    }
+  }
+
+  /* ─── 状态栏 ─── */
+  .statusbar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 24px 2px; font-family: var(--font-mono); font-size: 12px;
+  }
+  .statusbar .sic { display: flex; gap: 6px; align-items: center; }
+  .statusbar svg { width: 17px; height: 17px; }
+
+  /* ─── 顶栏（对齐 SettingsScreen TopAppBar）─── */
+  .topbar { display: flex; align-items: center; gap: 4px; padding: 8px 20px 4px; }
+  .icon-btn {
+    flex: none; width: 44px; height: 44px; border-radius: 50%;
+    display: grid; place-items: center; color: var(--fg);
+    transition: background .15s;
+  }
+  .icon-btn:hover { background: var(--fg-soft); }
+  .icon-btn svg { width: 22px; height: 22px; }
+  .topbar-title { font-size: 17px; font-weight: 600; }
+
+  /* ─── 内容区 ─── */
+  .scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 20px 40px; }
+  .scroll section { margin-top: 24px; }
+  .scroll section:first-child { margin-top: 0; }
+  .sec-title { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+  .rows { display: flex; flex-direction: column; gap: 10px; }
+
+  /* ─── 主题三段选择（对齐 ThemeSelector：选中=陶土底）─── */
+  .theme-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .theme-pill {
+    flex: 1; height: 44px; border-radius: 999px;
+    border: 1px solid var(--border); font-size: 14px; color: var(--fg-2);
+    transition: all .15s;
+  }
+  .theme-pill:hover { border-color: var(--border-subtle); color: var(--fg); }
+  .theme-pill.selected { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+
+  /* ─── 设置行（对齐 SettingsSwitchRow / SettingsActionRow）─── */
+  .srow {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    width: 100%; text-align: left;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card);
+    padding: 18px; transition: background .15s;
+  }
+  .srow:hover { background: color-mix(in oklch, var(--surface) 93%, var(--fg)); }
+  .srow-label { font-size: 16px; font-weight: 500; }
+  .srow-sub { font-size: 13px; color: var(--fg-2); margin-top: 2px; }
+  .srow > svg { flex: none; width: 20px; height: 20px; color: var(--muted); }
+
+  /* ─── 开关（对齐 Switch：选中轨道陶土）─── */
+  .switch {
+    flex: none; position: relative; width: 46px; height: 28px; border-radius: 999px;
+    background: var(--border); transition: background .2s;
+  }
+  .switch::after {
+    content: ''; position: absolute; top: 3px; left: 3px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--surface);
+    box-shadow: 0 1px 3px color-mix(in oklch, var(--fg) 30%, transparent);
+    transition: transform .2s;
+  }
+  .switch.on { background: var(--accent); }
+  .switch.on::after { transform: translateX(18px); }
+
+  /* ─── 居中确认弹窗（恢复备份）─── */
+  .scrim {
+    position: absolute; inset: 0; z-index: 50;
+    background: var(--scrim);
+    display: none; align-items: center; justify-content: center; padding: 32px;
+  }
+  .scrim.open { display: flex; }
+  .dialog {
+    width: 100%; max-width: 320px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card);
+    padding: 20px;
+  }
+  .dialog-title { font-size: 17px; font-weight: 600; margin: 0 0 8px; }
+  .dialog-body { font-size: 14px; color: var(--fg-2); margin: 0; line-height: 1.6; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 4px; margin-top: 16px; }
+  .dialog-actions button { height: 40px; padding-inline: 14px; border-radius: 10px; font-size: 14px; }
+  .dlg-cancel { color: var(--fg-2); }
+  .dlg-cancel:hover { background: var(--fg-soft); }
+  .dlg-confirm { color: var(--accent-strong); font-weight: 600; }
+  .dlg-confirm:hover { background: var(--accent-soft); }
+
+  /* ─── 关于底部弹层 ─── */
+  .overlay { position: absolute; inset: 0; z-index: 30; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .overlay.open { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 40;
+    background: var(--surface); border: 1px solid var(--border); border-bottom: 0;
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+    padding: 10px 24px 30px;
+    transform: translateY(103%); transition: transform .3s cubic-bezier(.32,.72,.24,1);
+    text-align: center;
+  }
+  .sheet.open { transform: translateY(0); }
+  .sheet-handle { width: 36px; height: 4px; border-radius: 2px; background: var(--border-subtle); margin: 2px auto 20px; }
+  .about-logo {
+    width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 18px;
+    background: var(--subtle); color: var(--fg-2);
+    display: grid; place-items: center;
+    font-family: var(--font-display); font-size: 30px; font-weight: 600;
+  }
+  .about-name { font-family: var(--font-display); font-size: 22px; font-weight: 600; margin: 0; }
+  .about-ver { font-family: var(--font-mono); font-size: 12px; color: var(--fg-2); margin: 6px 0 14px; }
+  .about-desc { font-size: 14px; color: var(--fg-2); line-height: 1.7; margin: 0 auto 22px; max-width: 280px; }
+  .btn-done {
+    width: 100%; height: 50px; border-radius: 14px;
+    background: var(--fg); color: var(--surface);
+    font-size: 16px; font-weight: 600;
+    transition: background .15s;
+  }
+  .btn-done:hover { background: color-mix(in oklch, var(--fg) 86%, black); }
+
+  /* ─── Toast ─── */
+  .toast {
+    position: absolute; left: 50%; bottom: 40px; z-index: 60;
+    transform: translate(-50%, 8px);
+    background: var(--fg); color: var(--surface);
+    padding: 10px 18px; border-radius: 999px;
+    font-size: 13px; font-weight: 500; text-align: center; max-width: 82%;
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+<link rel="stylesheet" href="audit-sync.css">
+</head>
+<body>
+<div class="phone" id="phone">
+
+  <div class="statusbar">
+    <span>9:41</span>
+    <span class="sic">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 9.5a14 14 0 0 1 19 0M5.5 13a9.5 9.5 0 0 1 13 0M8.6 16.4a5 5 0 0 1 6.8 0"/><circle cx="12" cy="19.4" r="1" fill="currentColor" stroke="none"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.5" y="8" width="17" height="9" rx="2.5"/><rect x="5" y="10.5" width="9" height="4" rx="1" fill="currentColor" stroke="none"/><path d="M21.5 11v3" stroke-linecap="round"/></svg>
+    </span>
+  </div>
+
+  <div class="topbar" data-od-id="settings-topbar">
+    <button class="icon-btn" id="backBtn" aria-label="返回">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg>
+    </button>
+    <h1 class="topbar-title">设置</h1>
+  </div>
+
+  <main class="scroll" id="scroll">
+    <section data-od-id="sec-prefs">
+      <h2 class="sec-title">偏好</h2>
+      <div class="theme-row" id="themeRow" data-od-id="theme-selector"></div>
+      <button class="srow" id="reminderRow" data-od-id="row-reminder" aria-pressed="false">
+        <span>
+          <span class="srow-label">每日提醒</span>
+          <span class="srow-sub" style="display:block">在合适的时间提醒你回顾购物决策</span>
+        </span>
+        <span class="switch" id="reminderSwitch" role="switch" aria-checked="false" aria-label="每日提醒"></span>
+      </button>
+    </section>
+
+    <section data-od-id="sec-data">
+      <h2 class="sec-title">数据</h2>
+      <div class="rows">
+        <button class="srow" id="exportRow" data-od-id="row-export">
+          <span>
+            <span class="srow-label">导出备份</span>
+            <span class="srow-sub" style="display:block">将商品和清单导出为 JSON 文件</span>
+          </span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg>
+        </button>
+        <button class="srow" id="importRow" data-od-id="row-import">
+          <span>
+            <span class="srow-label">从备份恢复</span>
+            <span class="srow-sub" style="display:block">从 JSON 备份恢复</span>
+          </span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg>
+        </button>
+        <button class="srow" id="aboutRow" data-od-id="row-about">
+          <span>
+            <span class="srow-label">关于 BuyLater</span>
+            <span class="srow-sub num" style="display:block">版本 1.0.0</span>
+          </span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <input type="file" id="fileInput" accept=".json,application/json" hidden>
+
+  <!-- 恢复备份确认 -->
+  <div class="scrim" id="dlgScrim">
+    <div class="dialog" role="dialog" aria-modal="true">
+      <h3 class="dialog-title">确认恢复备份</h3>
+      <p class="dialog-body" id="restoreText"></p>
+      <div class="dialog-actions">
+        <button class="dlg-cancel" id="dlgCancel">取消</button>
+        <button class="dlg-confirm" id="dlgConfirm">确认覆盖</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 关于 -->
+  <div class="overlay" id="overlay"></div>
+  <div class="sheet" id="aboutSheet" data-od-id="about-sheet" role="dialog" aria-modal="true" aria-label="关于 BuyLater">
+    <div class="sheet-handle"></div>
+    <div class="about-logo">买</div>
+    <h2 class="about-name">BuyLater</h2>
+    <p class="about-ver">版本 1.0.0（原型）</p>
+    <p class="about-desc">先冷静，再购买。BuyLater 帮你把"想买"记下来，用冷静期把冲动变成从容的决策。</p>
+    <button class="btn-done" id="aboutDone">完成</button>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+/* ─── 键位（与全部页面共享同一份数据）─── */
+const DB_KEY = 'buylater_proto_products_v3';
+const LISTS_KEY = 'buylater_proto_lists_v2';
+const THEME_KEY = 'buylater_proto_theme';
+const REMINDER_KEY = 'buylater_proto_reminder';
+
+const $ = (sel, el) => (el || document).querySelector(sel);
+
+/* ─── Toast ─── */
+let toastTimer = null;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+/* ─── 主题（对齐 ThemeSelector：跟随系统 / 浅色 / 深色）─── */
+const THEME_OPTS = [['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']];
+function currentThemeMode() {
+  try { return localStorage.getItem(THEME_KEY) || 'system'; } catch (e) { return 'system'; }
+}
+function resolveTheme(mode) {
+  return mode === 'system'
+    ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    : mode;
+}
+function renderThemeRow() {
+  const mode = currentThemeMode();
+  $('#themeRow').innerHTML = THEME_OPTS.map(([v, label]) =>
+    `<button class="theme-pill${v === mode ? ' selected' : ''}" data-mode="${v}" role="radio" aria-checked="${v === mode}">${label}</button>`).join('');
+}
+$('#themeRow').addEventListener('click', e => {
+  const b = e.target.closest('[data-mode]');
+  if (!b) return;
+  const mode = b.dataset.mode;
+  try { localStorage.setItem(THEME_KEY, mode); } catch (err) {}
+  document.documentElement.dataset.theme = resolveTheme(mode);
+  renderThemeRow();
+  toast(mode === 'system' ? '已跟随系统外观' : mode === 'dark' ? '已切换到深色' : '已切换到浅色');
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  if (currentThemeMode() === 'system') {
+    document.documentElement.dataset.theme = resolveTheme('system');
+  }
+});
+
+/* ─── 每日提醒 ─── */
+function reminderOn() {
+  try { return localStorage.getItem(REMINDER_KEY) === '1'; } catch (e) { return false; }
+}
+function renderReminder() {
+  const on = reminderOn();
+  $('#reminderSwitch').classList.toggle('on', on);
+  $('#reminderSwitch').setAttribute('aria-checked', String(on));
+  $('#reminderRow').setAttribute('aria-pressed', String(on));
+}
+$('#reminderRow').addEventListener('click', () => {
+  const on = !reminderOn();
+  try { localStorage.setItem(REMINDER_KEY, on ? '1' : '0'); } catch (e) {}
+  renderReminder();
+  toast(on ? '已开启每日提醒' : '已关闭每日提醒');
+});
+
+/* ─── 导出备份 ─── */
+function pad(n) { return String(n).padStart(2, '0'); }
+$('#exportRow').addEventListener('click', () => {
+  let products = [], lists = [];
+  try { products = JSON.parse(localStorage.getItem(DB_KEY)) || []; } catch (e) {}
+  try { lists = JSON.parse(localStorage.getItem(LISTS_KEY)) || []; } catch (e) {}
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    products,
+    lists
+  };
+  const d = new Date();
+  const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `buylater_backup_${stamp}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast(`已导出 ${products.length} 件商品、${lists.length} 个清单`);
+});
+
+/* ─── 从备份恢复 ─── */
+let pendingBackup = null;
+$('#importRow').addEventListener('click', () => $('#fileInput').click());
+$('#fileInput').addEventListener('change', () => {
+  const file = $('#fileInput').files[0];
+  $('#fileInput').value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!data || !Array.isArray(data.products)) throw new Error('bad');
+      pendingBackup = data;
+      const lc = Array.isArray(data.lists) ? data.lists.length : 0;
+      $('#restoreText').textContent =
+        `将用备份中的 ${data.products.length} 件商品、${lc} 个清单覆盖当前数据。此操作无法撤销。`;
+      $('#dlgScrim').classList.add('open');
+    } catch (e) {
+      toast('备份文件无法识别');
+    }
+  };
+  reader.readAsText(file);
+});
+$('#dlgCancel').addEventListener('click', () => {
+  pendingBackup = null;
+  $('#dlgScrim').classList.remove('open');
+});
+$('#dlgScrim').addEventListener('click', e => {
+  if (e.target === e.currentTarget) { pendingBackup = null; $('#dlgScrim').classList.remove('open'); }
+});
+$('#dlgConfirm').addEventListener('click', () => {
+  if (!pendingBackup) return;
+  try {
+    localStorage.setItem(DB_KEY, JSON.stringify(pendingBackup.products));
+    if (Array.isArray(pendingBackup.lists)) {
+      localStorage.setItem(LISTS_KEY, JSON.stringify(pendingBackup.lists));
+    }
+  } catch (e) {}
+  pendingBackup = null;
+  $('#dlgScrim').classList.remove('open');
+  toast('已恢复备份');
+});
+
+/* ─── 关于 ─── */
+$('#aboutRow').addEventListener('click', () => {
+  $('#aboutSheet').classList.add('open');
+  $('#overlay').classList.add('open');
+});
+function closeAbout() {
+  $('#aboutSheet').classList.remove('open');
+  $('#overlay').classList.remove('open');
+}
+$('#aboutDone').addEventListener('click', closeAbout);
+$('#overlay').addEventListener('click', closeAbout);
+
+/* ─── 返回 / 启动 ─── */
+$('#backBtn').addEventListener('click', () => {
+  if (history.length > 1) history.back();
+  else location.href = 'buylater-home.html';
+});
+renderThemeRow();
+renderReminder();
+</script>
+<script src="audit-sync.js"></script>
+</body>
+</html>
