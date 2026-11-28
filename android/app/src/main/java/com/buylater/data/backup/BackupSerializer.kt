@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.decodeFromJsonElement
 import com.buylater.core.util.MAX_AMOUNT
+import com.buylater.domain.model.ProductStatus
 import java.time.LocalDate
 
 /**
@@ -121,14 +122,21 @@ object BackupSerializer {
         return data
     }
 
-    /** 缺省值兜底：老备份可能没有时间戳，用当前时间填充，避免出现 1970 年 */
-    private fun ProductEntity.withFallbackDefaults(now: Long): ProductEntity = copy(
-        createdAt = if (createdAt > 0L) createdAt else now,
-        updatedAt = if (updatedAt > 0L) updatedAt else now,
-        categoryId = categoryId.ifBlank { DEFAULT_CATEGORY_ID },
-        status = status.ifBlank { DEFAULT_STATUS },
-        priority = priority.ifBlank { DEFAULT_PRIORITY },
-    )
+    /** 缺省值兜底：老备份可能没有时间戳，用当前时间填充，避免出现 1970 年；并将 v1 旧状态归一到新版存储 ID */
+    private fun ProductEntity.withFallbackDefaults(now: Long): ProductEntity {
+        val rawStatus = status.ifBlank { DEFAULT_STATUS }
+        val normalizedStatus = ProductStatus.fromIdOrNull(rawStatus)?.id ?: rawStatus
+        return copy(
+            createdAt = if (createdAt > 0L) createdAt else now,
+            updatedAt = if (updatedAt > 0L) updatedAt else now,
+            categoryId = categoryId.ifBlank { DEFAULT_CATEGORY_ID },
+            status = normalizedStatus,
+            priority = priority.ifBlank { DEFAULT_PRIORITY },
+        )
+    }
+
+    private fun isSafeRouteId(id: String): Boolean =
+        id.isNotBlank() && id.none { it == '/' || it == '?' || it == '#' || it.isISOControl() }
 
     private fun validate(data: BackupData) {
         fun duplicate(values: List<String>): String? = values.groupingBy { it }.eachCount()
@@ -145,12 +153,12 @@ object BackupSerializer {
             throw invalid("存在指向不存在商品或清单的关联")
         }
 
-        val statuses = setOf("captured", "cooling", "review_due", "waiting_price", "waiting_festival", "waiting_date", "ready_to_buy", "bought", "abandoned")
         val priorities = setOf("must", "optional", "casual")
         data.products.forEach { product ->
             product.festivalDate?.let { validateDate(it, "商品购物节日期") }
             if (product.id.isBlank() || product.title.isBlank()) throw invalid("商品 ID 和名称不能为空")
-            if (product.status !in statuses) throw invalid("商品「${product.title}」的状态无效")
+            if (!isSafeRouteId(product.id)) throw invalid("商品 ID「${product.id}」包含非法字符")
+            if (ProductStatus.fromIdOrNull(product.status) == null) throw invalid("商品「${product.title}」的状态无效")
             if (product.priority !in priorities) throw invalid("商品「${product.title}」的优先级无效")
             listOf(product.currentPrice, product.targetPrice, product.purchasedPrice).forEach { price ->
                 if (price != null && (!price.isFinite() || price < 0 || price > MAX_AMOUNT)) {
@@ -159,6 +167,8 @@ object BackupSerializer {
             }
         }
         data.shoppingLists.forEach { list ->
+            if (list.id.isBlank() || list.name.isBlank()) throw invalid("清单 ID 和名称不能为空")
+            if (!isSafeRouteId(list.id)) throw invalid("清单 ID「${list.id}」包含非法字符")
             if (list.budgetCap != null && (!list.budgetCap.isFinite() || list.budgetCap < 0 || list.budgetCap > MAX_AMOUNT)) {
                 throw invalid("清单「${list.name}」包含无效预算")
             }

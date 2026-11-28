@@ -21,7 +21,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.R
 import com.buylater.core.design.AppBackButton
@@ -44,7 +44,6 @@ import com.buylater.core.util.firstDisplayChar
 import com.buylater.domain.model.DEFAULT_LIST_ID
 import com.buylater.domain.model.ListSortRule
 import com.buylater.domain.model.ShoppingList
-import com.buylater.domain.model.partitionDecisionDueWith
 
 @Composable
 fun ListDetailScreen(
@@ -58,15 +57,6 @@ fun ListDetailScreen(
     androidx.activity.compose.BackHandler(enabled = listSaveState.isSaving) {}
     val list = uiState.list
     val products = uiState.sortedProducts
-    // 分组仍按"本周需决策 / 其余"，但组内顺序沿用清单自己的排序规则，
-    // 否则用户选了"按价格从高到低"后，决策组内会退回默认的创建时间顺序。
-    val partition = remember(products, uiState.festivals, list?.sortRule, uiState.sortOverride) {
-        partitionDecisionDueWith(
-            products = products,
-            order = { (uiState.sortOverride ?: list?.sortRule ?: ListSortRule.CREATED_DESC).sort(it) },
-            festivals = uiState.festivals,
-        )
-    }
     var decisionExpanded by rememberSaveable { mutableStateOf(true) }
     var showAddProductSheet by remember { mutableStateOf(false) }
 
@@ -185,9 +175,9 @@ fun ListDetailScreen(
                     .padding(horizontal = 20.dp, vertical = 20.dp),
             )
         } else {
-            // 两组都已按清单排序规则排好（见 partitionDecisionDueWith），无需再重排
-            val decisionProducts = partition.decision
-            val restProducts = partition.rest
+            // 两组都已在 ListDetailViewModel 中按清单排序规则排好，避免重组期重复计算
+            val decisionProducts = uiState.decisionProducts
+            val restProducts = uiState.restProducts
 
             LazyColumn(
                 modifier = Modifier
@@ -202,8 +192,8 @@ fun ListDetailScreen(
                         list = list,
                         productCount = uiState.productCount,
                         totalCurrentPrice = uiState.totalCurrentPrice,
-                        unknownPriceCount = uiState.unknownPriceCount,
                         modifier = Modifier.padding(bottom = 8.dp),
+                        unknownPriceCount = uiState.unknownPriceCount,
                     )
                 }
 
@@ -223,11 +213,21 @@ fun ListDetailScreen(
                     }
                 }
                 if (products.isEmpty()) {
+                    val (emptyTitle, emptyMessage) = when {
+                        uiState.showHistory && uiState.historyProducts.isEmpty() ->
+                            "还没有历史记录" to "已购买或已放弃的商品会收在这里"
+                        uiState.showHistory ->
+                            "没有匹配的历史记录" to "试试调整筛选条件"
+                        uiState.products.isEmpty() ->
+                            "这个清单还没有活跃计划" to "点击右下角 + 添加"
+                        else ->
+                            "没有符合筛选条件的商品" to "试试调整筛选条件"
+                    }
                     item(key = "empty") {
                         EmptyState(
                             icon = "",
-                            title = if (uiState.showHistory) "没有匹配的历史记录" else if (uiState.products.isEmpty()) "这个清单还没有活跃计划" else "没有符合筛选条件的商品",
-                            message = if (uiState.products.isEmpty()) "点击右下角 + 添加" else "试试调整筛选条件",
+                            title = emptyTitle,
+                            message = emptyMessage,
                             carded = true,
                             modifier = Modifier.fillMaxWidth().height(120.dp),
                         )
@@ -352,8 +352,11 @@ fun ListDetailScreen(
 
 @Composable
 private fun ListInfoHeader(
-    list: ShoppingList, productCount: Int, totalCurrentPrice: Double,
-    unknownPriceCount: Int = 0, modifier: Modifier = Modifier,
+    list: ShoppingList,
+    productCount: Int,
+    totalCurrentPrice: Double,
+    modifier: Modifier = Modifier,
+    unknownPriceCount: Int = 0,
 ) {
     val cap = list.budgetCap
     val percentage = when { cap == null || cap <= 0 -> if (totalCurrentPrice > 0 && cap != null) 100 else 0

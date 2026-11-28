@@ -234,4 +234,19 @@ class AddProductViewModelTest {
         viewModel.selectList("default")
         assertTrue(viewModel.uiState.value.hasInput())
     }
+
+    @Test
+    fun `保存进行中忽略切换清单`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coEvery { saveProductUseCase.insert(any()) } coAnswers { gate.await() }
+        viewModel.onNameChange("Test Product")
+        viewModel.save()
+        runCurrent()
+
+        viewModel.selectList("l2")
+        assertEquals(listOf(DEFAULT_LIST_ID), viewModel.uiState.value.selectedListIds)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+    }
 }

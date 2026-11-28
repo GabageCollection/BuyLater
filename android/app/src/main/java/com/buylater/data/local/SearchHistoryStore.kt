@@ -2,6 +2,7 @@ package com.buylater.data.local
 
 import android.content.Context
 import android.util.Log
+import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
@@ -26,7 +27,7 @@ class SearchHistoryStore @Inject constructor(@ApplicationContext context: Contex
     }
 
     fun save(history: List<String>) {
-        prefs.edit().putString(KEY_HISTORY, json.encodeToString(history)).apply()
+        prefs.edit { putString(KEY_HISTORY, json.encodeToString(history)) }
     }
 
     private companion object {

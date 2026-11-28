@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
 import com.buylater.data.local.AppDatabase
+import com.buylater.data.local.DefaultList
 import com.buylater.data.local.FestivalDateStore
 import com.buylater.data.local.SettingsPreferences
 import com.buylater.data.local.entity.ProductListCrossRef
@@ -35,13 +36,14 @@ class BackupManager @Inject constructor(
      * @throws IOException 目标不可写时
      */
     suspend fun exportBackup(uri: Uri) = withContext(Dispatchers.IO) {
-        val productsWithLists = db.productDao().getAllProducts().first()
+        val (productsWithLists, lists) = db.withTransaction {
+            db.productDao().getAllProductsWithListsOnce() to db.shoppingListDao().getAllListsOnce()
+        }
         val products = productsWithLists.map { it.product }
         // ProductWithLists 已通过 Junction 加载所属清单，直接还原关联表记录
         val crossRefs = productsWithLists.flatMap { p ->
             p.lists.map { ProductListCrossRef(p.product.id, it.id) }
         }
-        val lists = db.shoppingListDao().getAllLists().first()
 
         val json = BackupSerializer.toJson(
             BackupData(
@@ -74,7 +76,7 @@ class BackupManager @Inject constructor(
      * 已由 [readBackup] 完整校验过的数据才会传入；单事务全量替换（先清后插，失败整体回滚）。
      * 清空与插入都走 DAO 批量接口：3 条语句完成，不再逐行 INSERT。
      */
-    suspend fun restoreBackup(data: BackupData) {
+    suspend fun restoreBackup(data: BackupData) = withContext(Dispatchers.IO) {
         val oldProducts = db.productDao().getAllProductsOnce()
         db.withTransaction {
             val productDao = db.productDao()
@@ -85,6 +87,10 @@ class BackupManager @Inject constructor(
             listDao.deleteAllLists()
 
             listDao.insertLists(data.shoppingLists)
+            // 确保内置默认清单始终存在，避免空清单备份或精简备份导致添加商品外键缺失
+            if (data.shoppingLists.none { it.id == DefaultList.ID }) {
+                listDao.insertListIfAbsent(DefaultList.ENTITY)
+            }
             productDao.insertProducts(data.products)
             listDao.insertCrossRefs(data.crossRefs)
         }

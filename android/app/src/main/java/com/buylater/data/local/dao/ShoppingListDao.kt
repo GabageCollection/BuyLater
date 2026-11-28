@@ -11,6 +11,10 @@ interface ShoppingListDao {
     @Query("SELECT * FROM shopping_lists ORDER BY name ASC")
     fun getAllLists(): Flow<List<ShoppingListEntity>>
 
+    /** 一次性读取全部清单（备份导出单事务快照用） */
+    @Query("SELECT * FROM shopping_lists ORDER BY name ASC")
+    suspend fun getAllListsOnce(): List<ShoppingListEntity>
+
     @Query("SELECT * FROM shopping_lists WHERE id = :id")
     fun getListById(id: String): Flow<ShoppingListEntity?>
 
@@ -22,11 +26,11 @@ interface ShoppingListDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertListIfAbsent(list: ShoppingListEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertList(list: ShoppingListEntity)
 
-    /** 备份恢复用：批量插入，避免逐行 INSERT */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    /** 备份恢复用：批量写入，避免逐行 INSERT 及 REPLACE 触发级联删除 */
+    @Upsert
     suspend fun insertLists(lists: List<ShoppingListEntity>)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)

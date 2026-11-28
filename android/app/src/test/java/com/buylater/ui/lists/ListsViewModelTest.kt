@@ -9,13 +9,11 @@ import com.buylater.domain.repository.FestivalRepository
 import com.buylater.domain.usecase.ExecuteProductActionUseCase
 import com.buylater.domain.usecase.SaveProductUseCase
 import java.time.Instant
-import com.buylater.domain.model.ListSortRule
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ShoppingList
 import com.buylater.domain.model.isActive
 import com.buylater.domain.repository.ProductRepository
 import com.buylater.domain.repository.ShoppingListRepository
-import com.buylater.domain.usecase.CreateListUseCase
 import com.buylater.testing.MainDispatcherRule
 import com.buylater.testing.product
 import com.buylater.testing.shoppingList
@@ -36,7 +34,6 @@ class ListsViewModelTest {
 
     private lateinit var shoppingListRepository: ShoppingListRepository
     private lateinit var productRepository: ProductRepository
-    private lateinit var createListUseCase: CreateListUseCase
     private lateinit var festivalRepository: FestivalRepository
     private lateinit var saveProductUseCase: SaveProductUseCase
     private lateinit var exactReminderPlanner: ExactReminderPlanner
@@ -51,7 +48,6 @@ class ListsViewModelTest {
         shoppingListRepository = mockk(relaxed = true)
         productRepository = mockk()
         festivalRepository = mockk()
-        createListUseCase = mockk(relaxed = true)
         saveProductUseCase = mockk(relaxed = true)
         exactReminderPlanner = mockk(relaxed = true)
         listsFlow.value = emptyList()
@@ -78,59 +74,6 @@ class ListsViewModelTest {
         assertEquals(2, viewModel.uiState.value.listProductCounts["l1"])
         assertEquals(1, viewModel.uiState.value.listProductCounts["l2"])
         assertFalse(viewModel.uiState.value.isLoading)
-    }
-
-    @Test
-    fun `创建清单调用 UseCase`() = runTest {
-        val viewModel = createViewModel()
-        advanceUntilIdle()
-
-        viewModel.createList("新清单", "0xFF34C759", null, "created_desc", null)
-        advanceUntilIdle()
-
-        coVerify { createListUseCase.invoke("新清单", "0xFF34C759", null, ListSortRule.CREATED_DESC, null) }
-    }
-
-    @Test
-    fun `创建清单成功后置为已保存`() = runTest {
-        val viewModel = createViewModel()
-        advanceUntilIdle()
-
-        viewModel.createList("新清单", "0xFF34C759", 500.0, "created_desc", null)
-        advanceUntilIdle()
-
-        assertTrue(viewModel.listSaveState.value.saved)
-        assertFalse(viewModel.listSaveState.value.isSaving)
-        assertNull(viewModel.listSaveState.value.error)
-    }
-
-    @Test
-    fun `创建清单失败时给出错误而不是抛出`() = runTest {
-        coEvery {
-            createListUseCase.invoke(any(), any(), any(), any(), any())
-        } throws IllegalStateException("db error")
-
-        val viewModel = createViewModel()
-        advanceUntilIdle()
-
-        viewModel.createList("新清单", "0xFF34C759", null, "created_desc", null)
-        advanceUntilIdle()
-
-        assertFalse(viewModel.listSaveState.value.saved)
-        assertFalse(viewModel.listSaveState.value.isSaving)
-        assertEquals(ListSaveState.SAVE_ERROR, viewModel.listSaveState.value.error)
-    }
-
-    @Test
-    fun `重置保存状态回到初始值`() = runTest {
-        val viewModel = createViewModel()
-        advanceUntilIdle()
-        viewModel.createList("新清单", "0xFF34C759", null, "created_desc", null)
-        advanceUntilIdle()
-
-        viewModel.resetListSaveState()
-
-        assertEquals(ListSaveState(), viewModel.listSaveState.value)
     }
 
     @Test
@@ -250,7 +193,6 @@ class ListsViewModelTest {
             shoppingListRepository = shoppingListRepository,
             productRepository = productRepository,
             festivalRepository = festivalRepository,
-            createListUseCase = createListUseCase,
             executeProductActionUseCase = executeProductActionUseCase,
             saveProductUseCase = saveProductUseCase,
             exactReminderPlanner = exactReminderPlanner,

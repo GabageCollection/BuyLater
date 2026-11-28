@@ -88,4 +88,13 @@ class ProductEditFormStateTest {
         assertNotEquals(initial, initial.copy(reason = ""))
         assertEquals(initial, initial.copy(reason = "").copy(reason = "旅行"))
     }
+
+    @Test fun customCategoryTrimsWhitespaceAndFallsBackWhenBlank() {
+        val original = product()
+        val trimmed = ProductEditFormState.from(original).copy(categoryId = "custom_  桌游 配件  ").applyTo(original)
+        assertEquals("custom_桌游 配件", trimmed.categoryId)
+
+        val blank = ProductEditFormState.from(original).copy(categoryId = "custom_   ").applyTo(original)
+        assertEquals("other", blank.categoryId)
+    }
 }

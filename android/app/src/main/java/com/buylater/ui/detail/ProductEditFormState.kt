@@ -4,6 +4,7 @@ import com.buylater.core.util.parseReminderDate
 import com.buylater.core.util.validatePriceInput
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
+import com.buylater.domain.model.ProductCategory
 import com.buylater.domain.model.toLocalDate
 import com.buylater.domain.model.isTerminal
 import com.buylater.domain.model.ProductStatus
@@ -37,10 +38,16 @@ internal data class ProductEditFormState(
 
     fun applyTo(product: Product, now: Instant = Instant.now()): Product {
         require(canSave)
+        val normalizedCategoryId = if (categoryId.startsWith("custom_")) {
+            val trimmed = categoryId.removePrefix("custom_").trim()
+            if (trimmed.isEmpty()) ProductCategory.OTHER.id else "custom_$trimmed"
+        } else {
+            categoryId
+        }
         return product.copy(
             title = title.trim(),
             reason = reason.trim().ifEmpty { null },
-            categoryId = categoryId,
+            categoryId = normalizedCategoryId,
             priority = priority,
             currentPrice = currentPrice.toDoubleOrNull(),
             targetPrice = targetPrice.toDoubleOrNull(),

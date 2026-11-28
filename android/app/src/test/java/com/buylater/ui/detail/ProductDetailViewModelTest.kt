@@ -223,36 +223,37 @@ class ProductDetailViewModelTest {
     }
 
     @Test
-    fun `等降价切换到等待降价状态`() = runTest {
-        val product = createProduct("p1", "测试商品", status = ProductStatus.REVIEW_DUE)
+    fun `重新想买在持久化成功后才关闭确认弹窗`() = runTest {
+        val product = createProduct("p1", "测试商品", status = ProductStatus.BOUGHT)
         productFlow.value = product
+        coEvery { saveProductUseCase.update(any()) } throws IllegalStateException("db error")
 
         val viewModel = createViewModel()
         viewModel.loadProduct("p1")
         advanceUntilIdle()
-        viewModel.executeAction(ProductAction.WaitForPrice)
-        advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.editMode)
-        coVerify(exactly = 0) { saveProductUseCase.update(any()) }
-    }
+        viewModel.executeAction(ProductAction.ReCapture)
+        assertTrue(viewModel.uiState.value.showRecaptureConfirm)
 
-    @Test
-    fun `等购物节切换到等待购物节状态`() = runTest {
-        val product = createProduct("p1", "测试商品", status = ProductStatus.REVIEW_DUE)
-        productFlow.value = product
+        viewModel.confirmRecapture()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showRecaptureConfirm)
+        assertNotNull(viewModel.uiState.value.actionError)
 
-        val viewModel = createViewModel()
-        viewModel.loadProduct("p1")
+        coEvery { saveProductUseCase.update(any()) } just Runs
+        viewModel.confirmRecapture()
         advanceUntilIdle()
-        viewModel.executeAction(ProductAction.WaitForFestival)
-        advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.editMode)
-        coVerify(exactly = 0) { saveProductUseCase.update(any()) }
+        assertFalse(viewModel.uiState.value.showRecaptureConfirm)
     }
 
     @Test
     fun `executeAction 根据操作分发`() = runTest {
-        val product = createProduct("p1", "测试商品", status = ProductStatus.COOLING)
+        val now = Instant.now()
+        val product = createProduct(
+            "p1", "测试商品",
+            status = ProductStatus.COOLING,
+            coolingStartAt = now,
+            coolingEndAt = now.plusSeconds(86_400L),
+        )
         productFlow.value = product
 
         val viewModel = createViewModel()
@@ -269,7 +270,13 @@ class ProductDetailViewModelTest {
 
     @Test
     fun `可用操作列表根据商品状态生成`() = runTest {
-        val product = createProduct("p1", "测试商品", status = ProductStatus.COOLING)
+        val now = Instant.now()
+        val product = createProduct(
+            "p1", "测试商品",
+            status = ProductStatus.COOLING,
+            coolingStartAt = now,
+            coolingEndAt = now.plusSeconds(86_400L),
+        )
         productFlow.value = product
 
         val viewModel = createViewModel()

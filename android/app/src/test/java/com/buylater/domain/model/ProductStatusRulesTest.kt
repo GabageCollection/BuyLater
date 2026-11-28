@@ -59,9 +59,9 @@ class ProductStatusRulesTest {
     // region getProductStatus - COOLING 测试
 
     @Test
-    fun `getProductStatus COOLING with null coolingEndAt returns COOLING`() {
+    fun `getProductStatus COOLING with null coolingEndAt returns REVIEW_DUE`() {
         val product = createProduct(status = ProductStatus.COOLING, coolingEndAt = null)
-        assertEquals(ProductStatus.COOLING, getProductStatus(product, now))
+        assertEquals(ProductStatus.REVIEW_DUE, getProductStatus(product, now))
     }
 
     @Test

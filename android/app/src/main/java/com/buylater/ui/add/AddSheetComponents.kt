@@ -11,34 +11,27 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.buylater.core.design.Dimens
 import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.design.animation.pressableClickable
 import com.buylater.core.design.cardChrome
 import com.buylater.core.theme.*
-import androidx.compose.material.icons.filled.Close
-import com.buylater.core.design.Dimens
 
 @Composable
 internal fun FormSheetHeader(title: String, subtitle: String, onClose: () -> Unit, enabled: Boolean = true) {
@@ -140,25 +133,6 @@ internal fun FieldBlock(label: String, content: @Composable ColumnScope.() -> Un
             color = AppFg,
         )
         content()
-    }
-}
-
-@Composable
-internal fun StepTitle(title: String, subtitle: String? = null) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = AppFg,
-        )
-        if (subtitle != null) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = AppFgMuted,
-            )
-        }
     }
 }
 
@@ -291,43 +265,5 @@ internal fun SecondaryButton(
             fontWeight = FontWeight.Medium,
             color = contentColor,
         )
-    }
-}
-
-
-/** 保存成功反馈：勾号弹性放大 + 引导文案，短暂展示后由调用方关闭 Sheet。 */
-@Composable
-internal fun SaveSuccessContent(modifier: Modifier = Modifier) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { visible = true }
-    val scale by animateFloatAsState(
-        targetValue = if (visible) 1f else 0.4f,
-        animationSpec = AnimationTokens.springPop(),
-        label = "successScale",
-    )
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .graphicsLayer { scaleX = scale; scaleY = scale }
-                .clip(CircleShape)
-                .background(AppAccent.copy(alpha = 0.10f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Check,
-                contentDescription = null,
-                tint = AppAccentStrong,
-                modifier = Modifier.size(32.dp),
-            )
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Text("已记录，先别急", style = MaterialTheme.typography.headlineMedium, color = AppFg)
-        Spacer(modifier = Modifier.height(4.dp))
-        Text("到合适的时候再回来决定", style = MaterialTheme.typography.bodySmall, color = AppFgMuted)
     }
 }

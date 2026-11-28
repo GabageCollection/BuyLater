@@ -67,9 +67,9 @@ import com.buylater.ui.add.AddChooserSheet
 import com.buylater.ui.add.AddProductSheet
 import com.buylater.ui.detail.ProductDetailScreen
 import com.buylater.ui.lists.AddEditListSheet
+import com.buylater.ui.lists.CreateListViewModel
 import com.buylater.ui.lists.ListDetailScreen
 import com.buylater.ui.lists.ListsScreen
-import com.buylater.ui.lists.ListsViewModel
 import com.buylater.ui.products.StatusGroupFilter
 import com.buylater.ui.products.ProductsScreen
 import com.buylater.ui.search.SearchScreen
@@ -120,17 +120,16 @@ fun MainScaffold(notificationProductId: String? = null, notificationRequestId: L
             restoreState = true
         }
     }
-    // Activity 作用域实例，仅用于在选择面板里新建清单；清单页自身是导航作用域的另一实例，
-    // 数据经 Repository Flow 自动同步
-    val listsViewModel: ListsViewModel = hiltViewModel()
+    // 仅用于全局选择面板里新建清单，避免在根作用域重复订阅全量清单/商品/购物节流
+    val createListViewModel: CreateListViewModel = hiltViewModel()
     var addFlow by rememberSaveable { mutableStateOf<AddFlow?>(null) }
-    val listSaveState by listsViewModel.listSaveState.collectAsStateWithLifecycle()
+    val listSaveState by createListViewModel.listSaveState.collectAsStateWithLifecycle()
 
     // 清单真的写进库之后才关闭弹窗：写入期间保持打开（按钮显示"创建中"），
     // 失败时展示原因并保留用户填好的内容
     LaunchedEffect(listSaveState.saved) {
         if (listSaveState.saved) {
-            listsViewModel.resetListSaveState()
+            createListViewModel.resetListSaveState()
             addFlow = null
         }
     }
@@ -316,7 +315,7 @@ fun MainScaffold(notificationProductId: String? = null, notificationRequestId: L
             onAddProduct = { addFlow = AddFlow.PRODUCT },
             onAddList = {
                 // 清掉上一次的保存状态，避免残留的 saved/error 影响新一次创建
-                listsViewModel.resetListSaveState()
+                createListViewModel.resetListSaveState()
                 addFlow = AddFlow.LIST
             },
             onDismiss = { addFlow = null },
@@ -324,13 +323,13 @@ fun MainScaffold(notificationProductId: String? = null, notificationRequestId: L
         AddFlow.PRODUCT -> AddProductSheet(onDismiss = { addFlow = null })
         AddFlow.LIST -> AddEditListSheet(
             onDismiss = {
-                listsViewModel.resetListSaveState()
+                createListViewModel.resetListSaveState()
                 addFlow = null
             },
             isSaving = listSaveState.isSaving,
             saveError = listSaveState.error,
             onSave = { input ->
-                listsViewModel.createList(
+                createListViewModel.createList(
                     name = input.name,
                     colorHex = input.colorHex,
                     budgetCap = input.budgetCap,

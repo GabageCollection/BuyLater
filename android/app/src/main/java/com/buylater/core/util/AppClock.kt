@@ -5,9 +5,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 
-val LocalAppNow = staticCompositionLocalOf { Instant.now() }
+val LocalAppNow = compositionLocalOf { Instant.now() }
 
 @Singleton
 class AppClock @Inject constructor() {

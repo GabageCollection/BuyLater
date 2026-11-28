@@ -10,6 +10,7 @@ import com.buylater.domain.model.ProductCategory
 import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.ShoppingList
 import com.buylater.domain.model.isActive
+import com.buylater.domain.model.partitionDecisionDueWith
 import com.buylater.domain.model.withEffectiveStatus
 import com.buylater.domain.repository.FestivalRepository
 import com.buylater.domain.repository.ShoppingListRepository
@@ -32,6 +33,8 @@ data class ListDetailUiState(
     val activeCategoryFilter: String? = null,
     /** 按清单默认排序规则排序、并应用筛选后的商品（在 ViewModel 算一次，避免重组期重复计算） */
     val sortedProducts: List<Product> = emptyList(),
+    val decisionProducts: List<Product> = emptyList(),
+    val restProducts: List<Product> = emptyList(),
     val productCount: Int = 0,
     val totalCurrentPrice: Double = 0.0,
     val festivals: List<ShoppingFestival> = emptyList(),
@@ -56,7 +59,7 @@ class ListDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val shoppingListRepository: ShoppingListRepository,
     festivalRepository: FestivalRepository,
-    clock: AppClock = AppClock(),
+    private val clock: AppClock = AppClock(),
 ) : ViewModel() {
 
     private val listId: String = checkNotNull(savedStateHandle["listId"])
@@ -86,16 +89,26 @@ class ListDetailViewModel @Inject constructor(
                 val effective = activeProducts.withEffectiveStatus(now, festivals)
                 val history = products.filterNot { it.isActive() }
                 val visible = if (state.showHistory) history else effective
-                val sorted = (state.sortOverride ?: list?.sortRule ?: ListSortRule.CREATED_DESC).sort(visible)
+                val sortRule = state.sortOverride ?: list?.sortRule ?: ListSortRule.CREATED_DESC
+                val sorted = sortRule.sort(visible)
                 val categories = visible.presentCategories()
                 val categoryFilter = state.activeCategoryFilter?.takeIf { id -> categories.any { it.first == id } }
+                val filtered = sorted.applyFilter(state.activePriorityFilter, categoryFilter)
+                val partition = partitionDecisionDueWith(
+                    products = filtered,
+                    order = { sortRule.sort(it) },
+                    now = now,
+                    festivals = festivals,
+                )
                 state.copy(
                     list = list,
                     products = effective,
                     categories = categories,
                     activeCategoryFilter = categoryFilter,
                     historyProducts = history,
-                    sortedProducts = sorted.applyFilter(state.activePriorityFilter, categoryFilter),
+                    sortedProducts = filtered,
+                    decisionProducts = partition.decision,
+                    restProducts = partition.rest,
                     productCount = effective.size,
                     totalCurrentPrice = summarizeBudget(effective, list?.budgetCap).planned,
                     unknownPriceCount = effective.count { it.plannedPrice == null },
@@ -147,12 +160,22 @@ class ListDetailViewModel @Inject constructor(
 
     private fun ListDetailUiState.withFilter(priority: Priority?, categoryId: String?): ListDetailUiState {
         val visible = if (showHistory) historyProducts else products
-        val sorted = (sortOverride ?: list?.sortRule ?: ListSortRule.CREATED_DESC).sort(visible)
+        val sortRule = sortOverride ?: list?.sortRule ?: ListSortRule.CREATED_DESC
+        val sorted = sortRule.sort(visible)
+        val filtered = sorted.applyFilter(priority, categoryId)
+        val partition = partitionDecisionDueWith(
+            products = filtered,
+            order = { sortRule.sort(it) },
+            now = clock.now.value,
+            festivals = festivals,
+        )
         return copy(
             activePriorityFilter = priority,
             activeCategoryFilter = categoryId,
             categories = visible.presentCategories(),
-            sortedProducts = sorted.applyFilter(priority, categoryId),
+            sortedProducts = filtered,
+            decisionProducts = partition.decision,
+            restProducts = partition.rest,
         )
     }
 

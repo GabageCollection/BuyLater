@@ -43,7 +43,7 @@ class ProductRepositoryImpl @Inject constructor(
 
     override suspend fun saveProductWithLists(product: Product) {
         db.withTransaction {
-            // insertProduct 是 OnConflictStrategy.REPLACE，新增与更新通用
+            // insertProduct 是 @Upsert，新增与更新通用且不会触发 REPLACE 的外键级联删除
             productDao.insertProduct(product.toEntity())
             // Empty membership is a deliberate, stable unlisted state; new-product UI selects the default.
             shoppingListDao.replaceProductLists(

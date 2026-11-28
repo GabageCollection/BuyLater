@@ -88,4 +88,13 @@ class AuditRegressionTest {
         val data = BackupData(listOf(com.buylater.testing.productEntity(status = "waiting_date", festivalDate = "2027-06-18")), emptyList(), emptyList())
         assertEquals(data, BackupSerializer.fromJson(BackupSerializer.toJson(data)))
     }
+    @Test fun `路由参数编码转义斜杠问号井号与空格`() {
+        assertEquals("detail/a%2Fb%3Fc%23d%20e", com.buylater.ui.shared.navigation.Screen.ProductDetail.createRoute("a/b?c#d e"))
+        assertEquals("listDetail/l%2F1", com.buylater.ui.shared.navigation.Screen.ListDetail.createRoute("l/1"))
+    }
+    @Test fun `relativeTime 支持注入固定时间`() {
+        val base = Instant.parse("2026-10-16T12:00:00Z")
+        assertEquals("刚刚", relativeTime(base.minusSeconds(30), base))
+        assertEquals("15分钟前", relativeTime(base.minusSeconds(900), base))
+    }
 }

@@ -146,7 +146,7 @@ internal fun ProductDetailContent(
                 InfoRow("实际购买价", formatPrice(product.purchasedPrice))
             } else InfoRow("放弃原因", product.abandonedReason ?: "未填写")
         }
-        Text("最后修改 · ${relativeTime(product.updatedAt)}", style = AppNumLabel, color = AppFgSecondary)
+        Text("最后修改 · ${relativeTime(product.updatedAt, LocalAppNow.current)}", style = AppNumLabel, color = AppFgSecondary)
 
     }
 }

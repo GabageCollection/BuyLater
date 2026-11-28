@@ -139,7 +139,7 @@ fun ProductDetailScreen(
             title = { Text("重新记录这个想法？") },
             text = { Text("将清除这条记录的购买时间、成交价、放弃原因，以及目标价、购物节、提醒日期和冷静期。名称、动机、归属及补充记录保留。") },
             confirmButton = { TextButton(onClick = viewModel::confirmRecapture, enabled = !uiState.isActionRunning) { Text("确认重新记录") } },
-            dismissButton = { TextButton(onClick = viewModel::dismissRecapture) { Text("取消") } })
+            dismissButton = { TextButton(onClick = viewModel::dismissRecapture, enabled = !uiState.isActionRunning) { Text("取消") } })
     }
 
     if (uiState.showDeleteConfirm) {

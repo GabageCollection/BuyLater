@@ -362,6 +362,25 @@ class ListDetailViewModelTest {
         assertEquals(listOf("digital"), viewModel.uiState.value.categories.map { it.first })
     }
 
+    @Test
+    fun `ViewModel 预计算决策分区并沿用清单排序规则`() = runTest {
+        listFlow.value = testList().copy(sortRule = ListSortRule.PRICE_ASC)
+        productsFlow.value = listOf(
+            createProduct("r2", "决策高价", 300.0).copy(status = ProductStatus.REVIEW_DUE),
+            createProduct("r1", "决策低价", 100.0).copy(status = ProductStatus.REVIEW_DUE),
+            createProduct("o1", "其余", 200.0).copy(status = ProductStatus.CAPTURED),
+        )
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(listOf("r1", "r2"), viewModel.uiState.value.decisionProducts.map { it.id })
+        assertEquals(listOf("o1"), viewModel.uiState.value.restProducts.map { it.id })
+
+        viewModel.setSort(ListSortRule.PRICE_DESC)
+        assertEquals(listOf("r2", "r1"), viewModel.uiState.value.decisionProducts.map { it.id })
+    }
+
     // endregion
 
     private fun createViewModel(): ListDetailViewModel {

@@ -21,7 +21,7 @@ class ExecuteProductActionUseCase @Inject constructor() {
         abandonReason: String? = null,
         coolingDays: Int = 7,
     ): Product = when (action) {
-        ProductAction.MarkAsBought, ProductAction.BuyEarly -> product.copy(
+        ProductAction.MarkAsBought -> product.copy(
             status = ProductStatus.BOUGHT,
             purchasedPrice = actualPrice ?: product.currentPrice,
             purchasedAt = now,
@@ -38,16 +38,6 @@ class ExecuteProductActionUseCase @Inject constructor() {
             status = ProductStatus.COOLING,
             coolingStartAt = now,
             coolingEndAt = now.plusSeconds(coolingDays * 24L * 60L * 60L),
-            updatedAt = now,
-        )
-
-        ProductAction.WaitForPrice -> product.copy(
-            status = ProductStatus.WAITING_PRICE,
-            updatedAt = now,
-        )
-
-        ProductAction.WaitForFestival -> product.copy(
-            status = ProductStatus.WAITING_FESTIVAL,
             updatedAt = now,
         )
 

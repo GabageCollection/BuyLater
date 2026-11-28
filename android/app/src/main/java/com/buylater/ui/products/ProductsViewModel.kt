@@ -15,6 +15,7 @@ import com.buylater.domain.model.partitionDecisionDue
 import com.buylater.domain.model.withEffectiveStatus
 import com.buylater.domain.repository.ShoppingListRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import com.buylater.core.util.AppClock
@@ -165,11 +166,26 @@ class ProductsViewModel @Inject constructor(
     private val _uiState: MutableStateFlow<ProductsUiState>
     val uiState: StateFlow<ProductsUiState>
 
-    private var hasOverviewRequest = false
+    /** 在初始化 load() 完成前若已有用户手动筛选或概览跳转请求，禁止异步 load() 回覆盖 */
+    private var hasFilterMutation = false
+    private val persistChannel = Channel<FilterSnapshot>(Channel.CONFLATED)
 
     init {
         _uiState = MutableStateFlow(ProductsUiState().withDerived(clock.now.value))
         uiState = _uiState.asStateFlow()
+
+        // 串行持久化最新筛选快照：避免并发协程乱序写 DataStore 导致旧快照覆盖新快照
+        viewModelScope.launch {
+            for (snapshot in persistChannel) {
+                try {
+                    filterPreferences.save(snapshot)
+                    _uiState.update { it.copy(filterSaveError = null) }
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    _uiState.update { it.copy(filterSaveError = "筛选已生效，但暂未保存到设备") }
+                }
+            }
+        }
 
         // 从持久化中恢复筛选状态（单次 DataStore 读取）；
         // 枚举名解析失败时回退默认值（防止枚举重命名后崩溃），状态分组兼容旧版状态 id（已在 parseStatusGroup 处理）
@@ -179,7 +195,7 @@ class ProductsViewModel @Inject constructor(
                 _uiState.update { it.copy(filterSaveError = "无法读取筛选偏好，已使用默认条件") }
                 FilterSnapshot()
             }
-            if (hasOverviewRequest) return@launch
+            if (hasFilterMutation) return@launch
             _uiState.update {
                 it.copy(
                     unlistedOnly = snapshot.unlistedOnly,
@@ -224,22 +240,15 @@ class ProductsViewModel @Inject constructor(
         persist: Boolean = true,
         transform: (ProductsUiState) -> ProductsUiState,
     ) {
+        if (persist) hasFilterMutation = true
         val newState = transform(_uiState.value).let { if (recompute) it.withDerived(clock.now.value) else it }
         _uiState.value = newState
         if (persist) persistFilters(newState)
     }
 
-    /** DataStore 写入为挂起操作：fire-and-forget，单次事务写入整个快照，失败不影响界面状态 */
+    /** DataStore 写入为挂起操作：经 CONFLATED Channel 串行写入最新快照，失败不影响界面状态 */
     private fun persistFilters(state: ProductsUiState) {
-        viewModelScope.launch {
-            try {
-                filterPreferences.save(state.toSnapshot())
-                _uiState.update { it.copy(filterSaveError = null) }
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                _uiState.update { it.copy(filterSaveError = "筛选已生效，但暂未保存到设备") }
-            }
-        }
+        persistChannel.trySend(state.toSnapshot())
     }
 
     private fun ProductsUiState.toSnapshot() = FilterSnapshot(
@@ -278,7 +287,7 @@ class ProductsViewModel @Inject constructor(
     fun onFestivalFilter(festivalId: String?) { updateState { it.copy(activeFestivalFilter = festivalId) } }
 
     fun showOverviewGroup(group: StatusGroupFilter?) {
-        hasOverviewRequest = true
+        hasFilterMutation = true
         updateState { it.copy(unlistedOnly = false, selectedListIds = emptyList(),
             activeStatusGroup = group, activePriorityFilter = null, activePriceRange = PriceRangeFilter.ALL,
             activeFestivalFilter = null, activeCategoryFilter = null, decisionExpanded = true) }

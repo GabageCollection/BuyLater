@@ -1,14 +1,11 @@
 package com.buylater.ui.lists
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.buylater.core.notification.ExactReminderPlanner
 import com.buylater.domain.model.DEFAULT_LIST_ID
-import com.buylater.domain.model.ListSortRule
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductAction
-import com.buylater.domain.model.ProductStatus
 import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.ShoppingList
 import com.buylater.domain.model.isActive
@@ -17,7 +14,6 @@ import com.buylater.domain.model.withEffectiveStatus
 import com.buylater.domain.repository.FestivalRepository
 import com.buylater.domain.repository.ProductRepository
 import com.buylater.domain.repository.ShoppingListRepository
-import com.buylater.domain.usecase.CreateListUseCase
 import com.buylater.domain.usecase.ExecuteProductActionUseCase
 import com.buylater.domain.usecase.SaveProductUseCase
 import com.buylater.core.util.AppClock
@@ -118,7 +114,6 @@ class ListsViewModel @Inject constructor(
     private val shoppingListRepository: ShoppingListRepository,
     private val productRepository: ProductRepository,
     private val festivalRepository: FestivalRepository,
-    private val createListUseCase: CreateListUseCase,
     private val executeProductActionUseCase: ExecuteProductActionUseCase,
     private val saveProductUseCase: SaveProductUseCase,
     private val exactReminderPlanner: ExactReminderPlanner,
@@ -127,9 +122,6 @@ class ListsViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(ListsUiState())
     val uiState: StateFlow<ListsUiState> = _uiState.asStateFlow()
-
-    private val _listSaveState = MutableStateFlow(ListSaveState())
-    val listSaveState: StateFlow<ListSaveState> = _listSaveState.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -162,39 +154,5 @@ class ListsViewModel @Inject constructor(
                 _uiState.update { it.copy(busyProductIds = it.busyProductIds - product.id) }
             }
         }
-    }
-
-    /**
-     * 创建清单。写入失败不抛出（否则协程异常会让应用崩溃、或让弹窗静默关闭而清单没建出来），
-     * 而是把错误放进 [listSaveState] 由弹窗展示。
-     */
-    fun createList(name: String, colorHex: String, budgetCap: Double?, sortRuleId: String, description: String?) {
-        if (_listSaveState.value.isSaving) return
-        _listSaveState.value = ListSaveState(isSaving = true)
-        viewModelScope.launch {
-            _listSaveState.value = try {
-                createListUseCase(
-                    name = name,
-                    colorHex = colorHex,
-                    budgetCap = budgetCap,
-                    sortRule = ListSortRule.fromId(sortRuleId),
-                    description = description,
-                )
-                ListSaveState(saved = true)
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                Log.e(TAG, "创建清单失败", e)
-                ListSaveState(error = ListSaveState.SAVE_ERROR)
-            }
-        }
-    }
-
-    /** 关闭新增清单弹窗时调用：清掉"保存中/已保存/失败"残留，避免下次打开直接触发关闭或显示旧错误 */
-    fun resetListSaveState() {
-        _listSaveState.value = ListSaveState()
-    }
-
-    private companion object {
-        const val TAG = "ListsViewModel"
     }
 }

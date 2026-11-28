@@ -51,7 +51,7 @@ fun computePersistentStatus(
 ): ProductStatus {
     if (product.isTerminal()) return product.status
     if (product.status == ProductStatus.COOLING) {
-        return if (product.coolingEndAt?.let { !it.isAfter(now) } == true) {
+        return if (product.coolingEndAt == null || !product.coolingEndAt.isAfter(now)) {
             ProductStatus.REVIEW_DUE
         } else ProductStatus.COOLING
     }

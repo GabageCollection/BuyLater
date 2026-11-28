@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
 import com.buylater.core.theme.AppFgSecondary
@@ -30,13 +29,13 @@ internal fun ProductCategory.iconRes(): Int = when (this) {
 @Composable
 fun ProductCategoryIcon(
     categoryId: String,
-    modifier: Modifier = Modifier.size(22.dp),
+    modifier: Modifier = Modifier,
 ) {
     val category = ProductCategory.fromId(categoryId)
     Icon(
         painter = painterResource(category.iconRes()),
         contentDescription = null,
         tint = AppFgSecondary,
-        modifier = modifier,
+        modifier = modifier.size(22.dp),
     )
 }

@@ -65,7 +65,7 @@ internal fun AddProductForm(
                     value = state.targetPrice,
                     onValueChange = onTargetPriceChange,
                     placeholder = "目标价格",
-                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
                     isError = state.targetPriceError != null,
                     errorText = state.targetPriceError,
                 )

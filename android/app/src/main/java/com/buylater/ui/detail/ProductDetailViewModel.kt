@@ -118,10 +118,10 @@ class ProductDetailViewModel @Inject constructor(
     fun executeAction(action: ProductAction) {
         if (_uiState.value.isActionRunning || _uiState.value.isSavingEdit) return
         when (action) {
-            ProductAction.MarkAsBought, ProductAction.BuyEarly -> toggleBuyDialog()
+            ProductAction.MarkAsBought -> toggleBuyDialog()
             ProductAction.Abandon -> toggleAbandonDialog()
             ProductAction.DeleteProduct -> toggleDeleteConfirm()
-            ProductAction.EditConditions, ProductAction.WaitForPrice, ProductAction.WaitForFestival -> enterEditMode()
+            ProductAction.EditConditions -> enterEditMode()
             ProductAction.ReCapture -> _uiState.update { it.copy(showRecaptureConfirm = true) }
             else -> applyAction(action)
         }
@@ -135,11 +135,22 @@ class ProductDetailViewModel @Inject constructor(
         runAction { saveAndPlanReminder(updated) }
     }
 
-    fun dismissRecapture() { _uiState.update { it.copy(showRecaptureConfirm = false) } }
-    fun confirmRecapture() {
+    fun dismissRecapture() {
         if (_uiState.value.isActionRunning) return
-        applyAction(ProductAction.ReCapture)
-        dismissRecapture()
+        _uiState.update { it.copy(showRecaptureConfirm = false) }
+    }
+
+    fun confirmRecapture() {
+        val product = _uiState.value.product ?: return
+        val updated = executeProductActionUseCase(product, ProductAction.ReCapture)
+        if (updated == product) {
+            dismissRecapture()
+            return
+        }
+        runAction {
+            saveAndPlanReminder(updated)
+            _uiState.update { it.copy(showRecaptureConfirm = false) }
+        }
     }
 
     private fun runAction(block: suspend () -> Unit) {

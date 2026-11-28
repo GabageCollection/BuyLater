@@ -367,6 +367,24 @@ class ProductsViewModelTest {
         assertEquals(listOf("bought"), viewModel.uiState.value.restProducts.map { it.id })
     }
 
+    @Test
+    fun `初始化 load 完成前的手动筛选不会被异步旧快照覆盖`() = runTest {
+        val loadGate = kotlinx.coroutines.CompletableDeferred<FilterSnapshot>()
+        coEvery { filterPreferences.load() } coAnswers { loadGate.await() }
+        productsFlow.value = listOf(
+            createProduct("p1", "已购买", 100.0, status = ProductStatus.BOUGHT),
+            createProduct("p2", "记录中", 200.0, status = ProductStatus.CAPTURED),
+        )
+
+        val viewModel = createViewModel()
+        viewModel.onStatusGroupFilter(StatusGroupFilter.BOUGHT)
+        loadGate.complete(FilterSnapshot(activeStatus = "RECORDED"))
+        advanceUntilIdle()
+
+        assertEquals(StatusGroupFilter.BOUGHT, viewModel.uiState.value.activeStatusGroup)
+        assertEquals(listOf("p1"), viewModel.uiState.value.filteredProducts.map { it.id })
+    }
+
     private fun createViewModel(): ProductsViewModel {
         return ProductsViewModel(
             shoppingListRepository = shoppingListRepository,
@@ -390,6 +408,7 @@ class ProductsViewModelTest {
         status = status,
         currentPrice = price,
         targetPrice = targetPrice ?: price.takeIf { status == ProductStatus.READY_TO_BUY },
+        coolingEndAt = Instant.now().plusSeconds(86_400L).takeIf { status == ProductStatus.COOLING },
         listIds = listIds,
         createdAt = Instant.now(),
         updatedAt = Instant.now(),

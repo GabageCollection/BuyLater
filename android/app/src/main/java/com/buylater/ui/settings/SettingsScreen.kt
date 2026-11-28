@@ -1,6 +1,11 @@
 package com.buylater.ui.settings
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -18,7 +23,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,7 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.BuildConfig
 import com.buylater.R
@@ -61,6 +68,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     LifecycleResumeEffect(Unit) { viewModel.refreshNotificationAccess(); onPauseOrDispose { } }
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     var showAboutSheet by remember { mutableStateOf(false) }
     var showLicensesDialog by remember { mutableStateOf(false) }
 
@@ -128,7 +136,10 @@ fun SettingsScreen(
                     subtitle = if (uiState.notificationsEnabled && !uiState.systemNotificationsEnabled) "系统通知未开放，暂时无法收到提醒" else "到期时提醒回顾；价格由你手动更新",
                     checked = uiState.notificationsEnabled,
                     onCheckedChange = { enabled ->
-                        if (enabled && viewModel.shouldRequestNotificationPermission()) {
+                        if (enabled &&
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            viewModel.shouldRequestNotificationPermission()
+                        ) {
                             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         } else viewModel.setNotificationsEnabled(enabled)
                     },
@@ -137,8 +148,24 @@ fun SettingsScreen(
 
             if (!uiState.systemNotificationsEnabled) {
                 TextButton(onClick = {
-                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
+                    try {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        )
+                    } catch (_: ActivityNotFoundException) {
+                        try {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = Uri.fromParts("package", context.packageName, null)
+                                }
+                            )
+                        } catch (_: ActivityNotFoundException) {
+                            scope.launch {
+                                snackbarHostState.showSnackbar("无法打开系统通知设置，请前往系统设置手动开启")
+                            }
+                        }
+                    }
                 }) { Text("打开系统通知设置") }
             }
             if (uiState.isBusy) Text("正在处理备份，请稍候…", style = MaterialTheme.typography.bodySmall, color = AppFgSecondary)

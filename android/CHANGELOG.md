@@ -4,6 +4,28 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### 修复与优化
+
+- **高优先级缺陷修复**：
+  - **Android 8–12 通知修复**：`NotificationHelper.showReminder` 仅在 Android 13+（`SDK_INT >= TIRAMISU`）检查 `POST_NOTIFICATIONS` 权限，修复 API 26–32 通知永远无法弹出的问题。
+  - **消除 30 秒整树重组**：`LocalAppNow` 由 `staticCompositionLocalOf` 改为 `compositionLocalOf`，仅重组读取当前时间的节点。
+  - **备份与路由健壮性**：`BackupSerializer` 兼容并归一 v1 旧状态、补全清单 ID/名称与路由安全字符校验；`Screen` 路由参数统一 URL 编码；`BackupManager` 单事务导出快照、`restoreBackup` 切至 `Dispatchers.IO` 并兜底保留默认清单；Room DAO 写入迁移至 `@Upsert` 防止外键级联误删关联。
+- **中优先级并发与体验修复**：
+  - 修复 `SettingsViewModel` / `AddProductViewModel` 协程 `CancellationException` 被吞问题；补齐 `AddProductViewModel.selectList` 保存锁与 `AddProductSheet` 无输入关闭重置；`ProductsViewModel` 改为 `Channel(CONFLATED)` 串行持久化筛选并阻止异步 `load()` 覆盖用户新选条件；`ProductDetailViewModel.confirmRecapture` 改为写入成功后关闭确认框。
+  - 根导航新建清单抽离为轻量 `CreateListViewModel`，避免在 `MainScaffold` 重复订阅全量流。
+  - 表单与展示细节：目标价与清单预算键盘改为 `KeyboardType.Decimal`；编辑自定义分类退格不闪退并在保存时 `trim`；`EditConditionsSheet` 基线纳入 `rememberSaveable`；清单详情决策分区移入 `ListDetailViewModel` 预计算并修正历史空态文案；购物节通知不再把未知价格显示为 `¥0`；异常缺失 `coolingEndAt` 的 `COOLING` 记录自动落回 `REVIEW_DUE`。
+  - 视觉与系统适配：浅色次级文字 `LightFgSecondary` 加深至 `#5E564E` 恢复层级；`MainActivity` 同步导航栏深浅色；系统通知设置跳转补齐 `ActivityNotFoundException` 兜底。
+- **工程与构建清理**：
+  - 全仓 `hiltViewModel` 迁至 `androidx.hilt.lifecycle.viewmodel.compose`；开启 Release `isShrinkResources = true` 并迁至 Kotlin `compilerOptions`；修正 `proguard-rules.pro` 并移除根目录冗余副本。
+  - 清理 11 个未使用的旧分类图标、死代码分支与 3 条 `ic_launcher` 资源规范 Lint 警告（移动至 `drawable-nodpi/ic_launcher_foreground.png`）；`AnimationTokens.motionScale` 改由 `mutableFloatStateOf` 驱动，移除 `Pressable` 多余 `composed` 包装；缓存 `DateFormatter` 并为 `relativeTime` 注入时钟；配置 Android 自动备份规则排除 `reminder_delivery.xml`。
+
+### 验证
+
+- `testDebugUnitTest`：30 个测试套件、330 项单元测试全部通过。
+- `compileDebugAndroidTestKotlin`、`lintDebug`（应用自身 0 errors / 0 warnings）、`assembleDebug`、`assembleRelease` 全部通过。
+
 ## [2.6.0] - 2026-10-18
 
 ### 新增与修复

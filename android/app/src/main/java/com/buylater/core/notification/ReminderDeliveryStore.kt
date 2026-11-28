@@ -1,6 +1,7 @@
 package com.buylater.core.notification
 
 import android.content.Context
+import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -17,7 +18,7 @@ class ReminderDeliveryStore @Inject constructor(@ApplicationContext context: Con
 
     fun markDelivered(key: String, nowMillis: Long) {
         prune(nowMillis)
-        prefs.edit().putLong(key, nowMillis).apply()
+        prefs.edit { putLong(key, nowMillis) }
     }
 
     private fun prune(nowMillis: Long) {
@@ -26,7 +27,7 @@ class ReminderDeliveryStore @Inject constructor(@ApplicationContext context: Con
             .filterValues { value -> value is Long && value < cutoff }
             .keys
         if (expired.isNotEmpty()) {
-            prefs.edit().apply { expired.forEach(::remove) }.apply()
+            prefs.edit { expired.forEach(::remove) }
         }
     }
 

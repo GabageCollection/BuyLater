@@ -41,7 +41,7 @@
 # ---------- Hilt ----------
 # Hilt 依赖自带 consumer rules，这里仅防御性保留生成类
 -keep class dagger.hilt.** { *; }
--keep class * extends dagger.hilt.android.lifecycle.HiltViewModel { *; }
+-keep @dagger.hilt.android.lifecycle.HiltViewModel class * { *; }
 -dontwarn dagger.hilt.**
 
 # ---------- Compose ----------

@@ -6,11 +6,8 @@ sealed class ProductAction(val label: String) {
     object MarkAsBought : ProductAction("标记已购买")
     object Abandon : ProductAction("放弃")
     object CoolAgain : ProductAction("再冷静 7 天")
-    object WaitForPrice : ProductAction("设置目标价格")
-    object WaitForFestival : ProductAction("选择购物节")
     object SkipCooling : ProductAction("结束冷静，回顾一下")
     object EditConditions : ProductAction("调整计划")
-    object BuyEarly : ProductAction("标记已购买")
     object ReCapture : ProductAction("重新想买")
     object DeleteProduct : ProductAction("删除商品")
 }

@@ -16,7 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.core.design.AppBottomSheet
 import com.buylater.core.design.FormSheetDragScale
@@ -35,13 +35,18 @@ fun AddProductSheet(
     var showDiscardConfirm by remember { mutableStateOf(false) }
     var showCreateList by remember { mutableStateOf(false) }
     var newListName by remember { mutableStateOf("") }
+    // 关闭时统一重置表单与残留错误（AddProductViewModel 绑定在宿主作用域，不随 Sheet 销毁）
+    val handleDismiss = {
+        viewModel.reset()
+        onDismiss()
+    }
 
     // 防误关：有未保存内容时下拉/甩动/点遮罩/系统返回都会被回弹，改弹"放弃编辑？"确认框；
     // 已保存（成功反馈页）的内容不算输入，不拦
     val guardedSheet = rememberGuardedFormSheetState(
         guardDismiss = { uiState.isSaving || uiState.isCreatingList || (uiState.hasInput() && !uiState.saved) },
         onDismissBlocked = { if (!uiState.isSaving && !uiState.isCreatingList) showDiscardConfirm = true },
-        onDismiss = onDismiss,
+        onDismiss = handleDismiss,
     )
 
     LaunchedEffect(defaultListId) {
@@ -51,12 +56,12 @@ fun AddProductSheet(
     }
 
     LaunchedEffect(uiState.saved) {
-        if (uiState.saved) { viewModel.reset(); onDismiss() }
+        if (uiState.saved) handleDismiss()
     }
     LaunchedEffect(uiState.newListCreated) {
         if (uiState.newListCreated) { showCreateList = false; newListName = "" }
     }
-    AppBottomSheet(onDismiss = onDismiss, sheetState = guardedSheet.sheetState, dragScale = FormSheetDragScale) {
+    AppBottomSheet(onDismiss = handleDismiss, sheetState = guardedSheet.sheetState, dragScale = FormSheetDragScale) {
         Column(Modifier.formSheetContentChrome()) {
             AddProductForm(
                 state = uiState,

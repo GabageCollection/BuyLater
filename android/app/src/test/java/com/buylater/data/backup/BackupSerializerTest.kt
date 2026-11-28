@@ -207,4 +207,36 @@ class BackupSerializerTest {
         assertEquals("DARK", data.settings.theme)
         assertEquals(false, data.settings.notificationsEnabled)
     }
+
+    @Test
+    fun `v1 备份旧状态可正常恢复并归一到新版状态`() {
+        val data = decode(
+            """{"shoppingLists":[],"crossRefs":[],"version":1,"products":[
+                {"id":"p1","title":"旧记录","status":"want"},
+                {"id":"p2","title":"旧复盘","status":"pending"},
+                {"id":"p3","title":"旧已买","status":"purchased"}
+            ]}"""
+        )
+        assertEquals(listOf("captured", "review_due", "bought"), data.products.map { it.status })
+    }
+
+    @Test
+    fun `清单缺少或空白 ID 和名称时拒绝恢复`() {
+        assertThrows(BackupFormatException::class.java) {
+            decode("""{"products":[],"crossRefs":[],"format":"BuyLater","version":3,"shoppingLists":[{"id":" ","name":"清单"}]}""")
+        }
+        assertThrows(BackupFormatException::class.java) {
+            decode("""{"products":[],"crossRefs":[],"format":"BuyLater","version":3,"shoppingLists":[{"id":"l1","name":"  "}]}""")
+        }
+    }
+
+    @Test
+    fun `路由不安全字符的 ID 拒绝恢复`() {
+        assertThrows(BackupFormatException::class.java) {
+            decode("""{"shoppingLists":[],"crossRefs":[],"format":"BuyLater","version":3,"products":[{"id":"p/1","title":"坏ID"}]}""")
+        }
+        assertThrows(BackupFormatException::class.java) {
+            decode("""{"products":[],"crossRefs":[],"format":"BuyLater","version":3,"shoppingLists":[{"id":"l?1","name":"坏清单"}]}""")
+        }
+    }
 }

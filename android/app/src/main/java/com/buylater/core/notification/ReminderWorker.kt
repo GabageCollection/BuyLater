@@ -84,12 +84,17 @@ class ReminderWorker @AssistedInject constructor(
 
         for ((key, items) in festivalItems) {
             val festival = festivals.find { it.id == key.first }?.copy(date = key.second) ?: continue
+            val knownTotal = items.sumOf { p -> (p.targetPrice ?: p.currentPrice) ?: 0.0 }
+            val unknownCount = items.count { p -> (p.targetPrice ?: p.currentPrice) == null }
+            val priceSummary = when {
+                unknownCount == items.size -> "价格均未填写"
+                unknownCount > 0 -> "已知目标总价 ¥${formatEventPrice(knownTotal)}（另有 $unknownCount 件未填价格）"
+                else -> "目标总价 ¥${formatEventPrice(knownTotal)}"
+            }
             notifyOnce(
                 key = "festival:${festival.id}:${festival.date}",
                 title = "${festival.name}快到了",
-                body = "你有 ${items.size} 件商品正在等待 ${festival.name}，目标总价 ¥${
-                    formatEventPrice(items.sumOf { p -> (p.targetPrice ?: p.currentPrice) ?: 0.0 })
-                }",
+                body = "你有 ${items.size} 件商品正在等待 ${festival.name}，$priceSummary",
                 productId = null,
                 now = now,
             )

@@ -10,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,12 +43,6 @@ internal fun ProductEditForm(
     lists: List<ShoppingList> = emptyList(),
     allowCooling: Boolean = true,
 ) {
-    val customCategoryPills = remember(originalCategoryId) {
-        if (originalCategoryId.startsWith("custom_")) {
-            listOf(originalCategoryId to originalCategoryId.removePrefix("custom_"))
-        } else emptyList()
-    }
-
     Column(modifier = modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
@@ -80,7 +73,7 @@ internal fun ProductEditForm(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            EditFormSection("01", "商品信息", "记下它，也记下为什么想要。") {
+            EditFormSection("商品信息") {
                 FieldBlock("想买什么") {
                     AppTextField(
                         value = state.title,
@@ -112,7 +105,7 @@ internal fun ProductEditForm(
                 )
             }
 
-            EditFormSection("02", "决策条件", "价格与时间，留给下一次判断。") {
+            EditFormSection("决策条件") {
                 PriceFieldsBlock(
                     currentPrice = state.currentPrice,
                     targetPrice = state.targetPrice,
@@ -149,7 +142,7 @@ internal fun ProductEditForm(
                 if (allowCooling) Text(if (state.coolingChanged) "保存后应用新的冷静期。" else "不选择则保留现有冷静期。", style = MaterialTheme.typography.bodySmall, color = AppFgSecondary)
             }
 
-            EditFormSection("03", "补充记录", "把购买线索留在这里，之后不用再找。") {
+            EditFormSection("补充记录") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     com.buylater.core.design.SelectablePill("不加入清单", state.listIds.isEmpty(), { onStateChange(state.copy(listIds = emptyList())) })
                     lists.forEach { list ->
@@ -181,7 +174,7 @@ internal fun ProductEditForm(
         if (saveError != null) Text(
             text = saveError,
             style = MaterialTheme.typography.bodySmall,
-            color = if (saveError == null) AppFgSecondary else AppAccentStrong,
+            color = AppAccentStrong,
             modifier = Modifier.padding(vertical = 10.dp),
         )
         PrimaryButton(
@@ -194,9 +187,7 @@ internal fun ProductEditForm(
 
 @Composable
 private fun EditFormSection(
-    number: String,
     title: String,
-    description: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

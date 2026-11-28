@@ -18,12 +18,13 @@ fun formatFestivalDate(dateStr: String): String {
     }
 }
 
+private val StandardDateFormatter = DateTimeFormatter.ofPattern("yyyy/MM/dd")
 private val ListDateFormatter = DateTimeFormatter.ofPattern("M/d")
 
 fun formatDate(instant: Instant?): String {
     if (instant == null) return "未设置"
     val local = instant.atZone(ZoneId.systemDefault()).toLocalDateTime()
-    return local.format(DateTimeFormatter.ofPattern("yyyy/MM/dd"))
+    return local.format(StandardDateFormatter)
 }
 
 /** 列表行内的短日期（如 6/18） */
@@ -32,8 +33,7 @@ fun formatShortDate(instant: Instant?): String? {
     return instant.atZone(ZoneId.systemDefault()).toLocalDateTime().format(ListDateFormatter)
 }
 
-fun relativeTime(instant: Instant): String {
-    val now = Instant.now()
+fun relativeTime(instant: Instant, now: Instant = Instant.now()): String {
     val minutes = ChronoUnit.MINUTES.between(instant, now)
     return when {
         minutes < 1 -> "刚刚"

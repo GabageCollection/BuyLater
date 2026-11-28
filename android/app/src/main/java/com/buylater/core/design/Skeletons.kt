@@ -28,8 +28,8 @@ import com.buylater.core.theme.CardCorner
  */
 @Composable
 fun SkeletonRows(
-    count: Int = 4,
     modifier: Modifier = Modifier,
+    count: Int = 4,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),

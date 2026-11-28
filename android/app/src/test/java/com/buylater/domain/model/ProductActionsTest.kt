@@ -8,6 +8,7 @@ import java.time.Instant
 class ProductActionsTest {
     private val now = Instant.parse("2026-10-16T12:00:00Z")
     private fun actions(status: ProductStatus) = getAvailableActions(product(status = status,
+        coolingEndAt = if (status == ProductStatus.COOLING) now.plusSeconds(86_400L) else null,
         currentPrice = if (status == ProductStatus.READY_TO_BUY) 90.0 else null,
         targetPrice = if (status == ProductStatus.READY_TO_BUY) 100.0 else null), now, emptyList())
 

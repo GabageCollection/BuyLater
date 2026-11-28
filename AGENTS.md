@@ -103,7 +103,7 @@ data/ (Room Entity/DAO + Repo 实现 + Hilt DI)
 - `animation/AnimationTokens` — 时长/曲线令牌，含全局动效缩放 `motionScale` / `isMotionEnabled`（由 `MainActivity` 同步系统"移除动画"，取 animator/transition/window 三个 scale 的最小值；为 0 时 tween 时长归零，无限循环动画需用 `isMotionEnabled` 显式降级为静态）；`animation/Pressable.kt` 的 `Modifier.pressableClickable(onClick, haptic, enabled)` — 卡片/胶囊等主要可点击元素的统一按压反馈（替代裸 `clickable`；列表项传 `haptic = false`）
 - `animation/FabTransitions.kt` 的 `fabEnter()` / `fabExit()` — FAB 从底部锚点弹簧放大（带回弹过冲）+ 上浮的入场、反向收回的出场；全局 FAB 与页内 FAB 共用
 
-表单输入组件在 `ui/add/AddSheetComponents.kt`（`AppTextField` / `PrimaryButton` / `SecondaryButton` / `FieldBlock` / `StepTitle` / `SaveSuccessContent`），详情页编辑弹窗、商品筛选面板与清单编辑弹窗也复用它们；选项 pill 一律用 `core/design` 的 `SelectablePill`。
+表单输入组件在 `ui/add/AddSheetComponents.kt`（`FormSheetHeader` / `AppTextField` / `PrimaryButton` / `SecondaryButton` / `FieldBlock`），详情页编辑弹窗、商品筛选面板与清单编辑弹窗也复用它们；选项 pill 一律用 `core/design` 的 `SelectablePill`。
 
 共享表单块在 `ui/shared/form/ProductFormFields.kt`（`CategoryFieldBlock` / `PriorityFieldBlock` / `PriceFieldsBlock` / `FestivalPillsBlock` / `ReminderDateField` / `MoreFieldsBlocks` 等），添加商品流程与详情页编辑弹窗按需复用（前者用 `CategoryFieldBlock` / `PriorityFieldBlock` / `ReminderDateField` / `ListSelectionFieldBlock`，`PriceFieldsBlock` / `FestivalPillsBlock` / `MoreFieldsBlocks` 目前只在编辑弹窗里出现）；`PriceFieldsBlock` 固定渲染"当前价 + 目标价"两个字段（两者同时给出才能算出"是否已到目标价"，**不要再给它加 `showCurrentPrice` 之类只显示一半的开关**；当前只有详情页编辑弹窗在用，添加流程用的是 `AddProductSteps.kt` 里的单个"目标价格"字段），`FestivalPillsBlock` / `CategoryFieldBlock` / `ListSelectionFieldBlock` 只负责平铺选项（**不要在这些块里再套一层"更多"**）；`CategoryFieldBlock` 开启 `allowCustomInput` 时，"自定义类型"入口是同一行 `FlowRow` 里的最后一颗 pill（`+ 自定义类型`），点开后就地换成输入框（`weight(1f)` 占满余下宽度），**不要挪到 `FlowRow` 下面另起一行**。输入校验与日期工具在 `core/util`：`validatePriceInput`（`PriceFormatter.kt`，非法输入返回 null）、`parseReminderDate` / `localDateFromPickerMillis`（`DateFormatter.kt`）；另有 `formatFestivalDate` / `formatDate` / `formatShortDate` / `relativeTime`（`DateFormatter.kt`）、`formatPrice` / `formatEventPrice`（`PriceFormatter.kt`）、`calculateCooling`（`CoolingCalculator.kt`）与 `firstDisplayChar`（`TextFormatter.kt`）。
 
@@ -114,10 +114,10 @@ data/ (Room Entity/DAO + Repo 实现 + Hilt DI)
 - `NavHost`：六个路由（定义在 `ui/shared/navigation/Screen.kt`）：
   `lists` / `products` / `search` / `detail/{productId}` / `listDetail/{listId}` / `settings`
   - `lists`（首屏，展示名“概览”）：待决策预览前 3 件（购买可填成交价、推迟 7 天、放弃）→ 我的清单两列入口 → 等待预览前 3 件 → 下个购物节 → 去重后的其他最近记录前 3 件。待决策和等待有查看全部入口，明确重置商品页旧筛选。无关联商品时购物节降为信息行。全为终态时提示“暂时没有待办计划”，不再暗示数据丢失。
-  - `listDetail`：清单详情（`ListDetailScreen` + `ListDetailViewModel`），顶部栏是「返回 + 筛选 + 编辑清单」；**页面自带的 `+` FAB 直接打开 `AddProductSheet`（默认预选本清单），不经添加选择面板**（全局 FAB 只在三个顶层 Tab 显示）；商品可按**优先级**与**商品类型**筛选：`ListFilterSheet`（`ui/lists/`）两组各自单选（"全部"即不筛），商品类型只铺**该清单里已经有商品的类型**（枚举按定义顺序、自定义类型去 `custom_` 前缀后排在后面，见 `ListDetailViewModel.presentCategories`），不列空类型；筛选条件与结果（`activePriorityFilter` / `activeCategoryFilter` / `sortedProducts`）都在 `ListDetailViewModel` 里算好，筛选只影响展示列表，头部「N 件商品」与预算仍是整份清单的口径
+  - `listDetail`：清单详情（`ListDetailScreen` + `ListDetailViewModel`），顶部栏是「返回 + 筛选 + 编辑清单」；**页面自带的 `+` FAB 直接打开 `AddProductSheet`（默认预选本清单），不经添加选择面板**（全局 FAB 只在三个顶层 Tab 显示）；商品可按**优先级**与**商品类型**筛选：`ListFilterSheet`（`ui/lists/`）两组各自单选（"全部"即不筛），商品类型只铺**该清单里已经有商品的类型**（枚举按定义顺序、自定义类型去 `custom_` 前缀后排在后面，见 `ListDetailViewModel.presentCategories`），不列空类型；筛选条件、结果与决策分区（`activePriorityFilter` / `activeCategoryFilter` / `sortedProducts` / `decisionProducts` / `restProducts`）都在 `ListDetailViewModel` 里算好，筛选只影响展示列表，头部「N 件商品」与预算仍是整份清单的口径
   - `products`：全部商品含活跃和历史，标题明确各自数量；筛选后显示匹配数和筛选数量。筛选平铺状态、清单、类型、计划价、优先级、购物节，底部只有一个清除入口和完成按钮。清单选项（含未分类）用 OR 合并，不同筛选组用 AND；失效 ID 自动清理。价格筛选/排序/预算共用 `Product.plannedPrice`（目标价优先，未填则当前价）。分区为“待决策/其余”，不声称本周窗口。
   - `search`：全局搜索页（`ui/search/`），内存搜索商品（title/note/reason、类型、平台、标签、系列，**含全部状态**；状态经合并购物节与当前时间重算，清单计数仅活跃）与清单（name/description），进入页面不自动弹键盘（用户点击搜索框后再弹出）；空查询时展示"最近搜索"历史（`data/local/SearchHistoryStore.kt`，SharedPreferences + kotlinx.serialization 持久化，点击搜索结果时记录，去重、最多 8 条，可清空）
-- FAB：三个顶层 Tab 显示全局添加选择；清单详情的 + 直接打开商品表单并预选来源清单。添加商品为单页表单，固定标题/关闭/保存，中间滚动；名称、目标价、动机、全部内置类型及自定义类型、优先级、可清除的提醒日期、清单归属依次展示。目标价错误时保存禁用；提交中禁止编辑、关闭与重复提交。默认归入默认清单，`reset()` 保留 `availableLists`；即使清单列表为空，也保留新建清单入口。内联新建清单成功才关闭对话框，失败保留输入。保存成功即关闭，不再强制停留成功页。
+- FAB：三个顶层 Tab 显示全局添加选择（新建清单使用轻量的 `CreateListViewModel`，不重复实例化 `ListsViewModel`）；清单详情的 + 直接打开商品表单并预选来源清单。添加商品为单页表单，固定标题/关闭/保存，中间滚动；名称、目标价、动机、全部内置类型及自定义类型、优先级、可清除的提醒日期、清单归属依次展示。目标价错误时保存禁用；提交中禁止编辑、关闭与重复提交。默认归入默认清单，`reset()` 保留 `availableLists`；即使清单列表为空，也保留新建清单入口。内联新建清单成功才关闭对话框，失败保留输入。保存成功即关闭，不再强制停留成功页。
 - 新建/编辑清单与商品共用固定 90% 高度表单外壳、IME 留白和关闭入口。顺序为名称、主题色、预算、紧凑预览、默认排序菜单、用途描述。表单使用 Saver 恢复基线与草稿，保存/删除中锁定关闭和修改；失败保留表单。删除仅在成功后返回。
 - 清单详情支持活跃/历史切换与临时排序；头部件数、预算始终为整份清单的活跃口径。预算显示已知计划金额、预算、剩余/超额、未知价件数，不把未知价当成确定的零。商品编辑允许不加入清单；未分类是合法稳定状态，普通保存不会擅自移回默认清单。
 
@@ -131,9 +131,9 @@ data/ (Room Entity/DAO + Repo 实现 + Hilt DI)
 
 通知与后台调度都在 `core/notification/`；`BuyLaterApplication.onCreate` 创建通知渠道并注册每日周期任务。
 
-- **通知渠道 / 权限**：渠道 id `buy_later_reminders`（`BuyLaterApplication.CHANNEL_ID`，名称"购买提醒"）；Android 13+ 需 `POST_NOTIFICATIONS` 运行时权限，设置页"每日提醒"开关打开且未授权时发起申请，用户拒绝则回退关闭开关
+- **通知渠道 / 权限**：渠道 id `buy_later_reminders`（`BuyLaterApplication.CHANNEL_ID`，名称"购买提醒"）；Android 13+（`SDK_INT >= TIRAMISU`）才检查并申请 `POST_NOTIFICATIONS` 运行时权限，设置页"每日提醒"开关打开且未授权时发起申请，用户拒绝则回退关闭开关
 - **每日提醒**（`ReminderWorker`）：`ReminderScheduler.schedule()` 注册唯一的每日 `PeriodicWorkRequest`（`ExistingPeriodicWorkPolicy.KEEP`、无网络约束）；执行时先读 `SettingsPreferences.getNotificationsEnabled()`，关闭则直接返回。三类提醒的窗口判定是纯函数 `ReminderRules`（`now` 可注入，单测 `ReminderRulesTest`）：购物节临近（未来 1~3 天）、冷静期结束（已到期且未超 3 天）、提醒日期（今天起 0~3 天）。`ReminderScheduler.setEnabled()` 随设置开关注册/取消周期任务
-- **去重**：`ReminderDeliveryStore`（SharedPreferences）按含日期/截止时间的键记录已投递的提醒，记录保留 180 天，避免周期任务浮动窗口重复打扰
+- **去重**：`ReminderDeliveryStore`（SharedPreferences）按含日期/截止时间的键记录已投递的提醒，记录保留 180 天，避免周期任务浮动窗口重复打扰；已通过 `res/xml/backup_rules.xml` 与 `data_extraction_rules.xml` 从系统自动备份排除
 - **精确提醒**（`ExactReminderPlanner`）：为冷静期结束 / 提醒日期到期的商品排一次性 WorkManager 任务，在到期后尽力触发，不承诺精确时刻（周期 Worker 仍是兜底）；商品进入终态或删除时取消对应任务
 - **状态刷新**（`RefreshProductStatusScheduler`，与 `ReminderScheduler` 同在 `ReminderScheduler.kt`；`RefreshProductStatusWorker`）：每日用 `computePersistentStatus(product, now, festivals)`（**必须传合并后的节日列表**）在单事务里把满足条件的商品刷成 READY_TO_BUY / REVIEW_DUE，只更新 status、不触碰 `updatedAt`
 - **点击通知深链**：`NotificationHelper.showReminder(...)` 把商品 id 放进 PendingIntent extra，`MainActivity.handleNotificationIntent` 读出后经 `MainScaffold(notificationProductId = ...)` 跳到该商品详情页；通知 id 由"标题 + 商品"共同决定，不同商品的同类提醒不会互相覆盖
@@ -171,12 +171,12 @@ Room 实体在 `data/local/entity/`，通过 `ProductMapper.kt` 的扩展函数�
 - **设置页**：`ui/settings/`，分「偏好」（主题 SYSTEM/LIGHT/DARK、每日提醒开关）与「数据」（导出备份 / 从备份恢复 / 关于入口）；主题切换经 `SettingsPreferences`（DataStore，从旧 SharedPreferences 一次性迁移）订阅生效，通知开关联动 `ReminderScheduler.setEnabled`
 - **JSON 备份导出/恢复**：设置页入口，`data/backup/`。`BackupSerializer` 用 kotlinx.serialization 直接映射 Room 实体（无中间 Map 层），负责版本校验与内容校验；备份内容含商品、清单、购物节（`festivalDates`）与设置（`settings` + `preferencesIncluded`），恢复时用 DAO 批量接口在单事务内全量替换；若备份带设置，恢复后同步通知开关。`BackupManager` 负责 SAF 读写
 - **深色主题**：设置页切换 SYSTEM / LIGHT / DARK，见"主题系统"节
-- **全局动效缩放**：`MainActivity.syncMotionScale()` 读取系统 animator/transition/window 三个动画 scale 取最小值写入 `AnimationTokens.motionScale`，跟随系统"移除动画"设置；`onResume` 也会重新同步
+- **全局动效缩放**：`MainActivity.syncMotionScale()` 读取系统 animator/transition/window 三个动画 scale 取最小值写入 `AnimationTokens.motionScale`（由 `mutableFloatStateOf` 驱动，切回前台时可触发重组），跟随系统"移除动画"设置；`onResume` 也会重新同步
 - **启动画面**：`androidx.core:core-splashscreen`，`MainActivity.onCreate` 开头调用 `installSplashScreen()`；启动主题 `Theme.BuyLater.Splash`（`res/values/themes.xml` 与 `values-night/themes.xml`）挂在 Manifest 的 Activity 上，背景与 `AppWarmBg` 深浅两色保持一致（防冷启动白屏闪烁），结束后回落到 `Theme.BuyLater`
 
 ## 测试
 
-单元测试在 `app/src/test/`（324 用例；新增测试后以当前 XML 报告为准），使用：
+单元测试在 `app/src/test/`（330 用例；新增测试后以当前 XML 报告为准），使用：
 - JUnit 4 + Coroutines Test
 - MockK（mock Repository / UseCase）
 - Turbine（测试 Flow）
@@ -197,7 +197,7 @@ UI 测试在 `app/src/androidTest/`（`DesignComponentsTest` / `AddProductFormTe
 - Kotlin: 2.2.20（含 `kotlin.plugin.compose` 与 `kotlin.plugin.serialization` 两个编译器插件；KSP 2.2.20-2.0.4，默认 KSP2）
 - Compose BOM: 2025.06.00（compose/foundation 1.8.2、material3 1.3.2；共享元素 API 参数 `state` 已改名 `sharedContentState`）
 - Room: 2.8.5（KSP2 要求 Room 2.7+，勿降回 2.6.x）
-- Hilt: 2.57.2（androidx.hilt: 1.3.0；`hiltViewModel` 已迁至 `androidx.hilt.lifecycle.viewmodel.compose` 包，旧包仍可用）
+- Hilt: 2.57.2（androidx.hilt: 1.3.0；`hiltViewModel` 已全仓迁至 `androidx.hilt.lifecycle.viewmodel.compose` 包）
 - Navigation Compose: 2.9.0（声明 2.8.5 被 hilt-navigation-compose 1.3.0 传递拉高）
 - WorkManager: 2.9.0 + androidx.hilt:hilt-work 1.3.0；Application 使用 HiltWorkerFactory 自定义初始化，见“本地提醒与后台任务”。
 - DataStore Preferences: 1.1.1（`SettingsPreferences` 主题/通知开关、`FilterPreferences` 筛选条件）
@@ -213,11 +213,11 @@ UI 测试在 `app/src/androidTest/`（`DesignComponentsTest` / `AddProductFormTe
 ## 2026-10-16 全量修复后的规则补充
 
 - `Product.festivalDate` 是用户选择的具体发生日期；Room v10 增加可空列，旧备份仍可读取。新绑定固定日期，旧记录只对未改日期的预设兼容滚年，不允许已删除或改期的节日被原始月日覆盖。
-- `AppClock` 由 Activity 在前台每 30 秒及恢复时刷新，日期变化时刷新节日仓库；首页、商品、搜索、详情和清单详情订阅同一时钟，不靠数据库变更刷新到期状态。
-- 记录中主操作为开始冷静 7 天；等待/冷静态主操作为调整计划；购买标记作为事实记录始终可达但不突出绕过约束。重新想买前说明重置范围并确认。所有决策写入有提交锁和失败提示。
-- 通知默认偏好关闭；设置展示系统通知是否开放，授权成功才开启，并在恢复前台检查系统/渠道状态。备份恢复后对账一次性提醒；通知导航请求有独立序号，处理后消费，支持重复点击同一商品。
-- JSON 导出格式为 v3，含 `format=BuyLater`；旧 v1/v2 必须包含 version 和 products/shoppingLists/crossRefs 数组才允许恢复，不接受无关 JSON 或缺结构对象作为空备份。恢复为覆盖型操作，期间禁止重复提交并说明是否覆盖设置。
-- 金额最多两位小数，输入须有限且在 0..999999999.99；展示保留分，不四舍五入到元。计划价采用目标价优先，当前价是用户手动更新值，不承诺自动采价。
-- 小字号弱文字令牌已加深：浅色 `#756B61`、深色 `#AAA095`；SelectablePill 统一提供选中语义；搜索框采用最小高度而非固定 48dp。日期选择是整行点击，清除/重置等使用触控尺寸令牌。
+- `AppClock` 由 Activity 在前台每 30 秒及恢复时刷新，日期变化时刷新节日仓库；`LocalAppNow` 使用 `compositionLocalOf` 避免每 30 秒触发全树重组；首页、商品、搜索、详情和清单详情订阅同一时钟，不靠数据库变更刷新到期状态。
+- 记录中主操作为开始冷静 7 天；等待/冷静态主操作为调整计划；购买标记作为事实记录始终可达但不突出绕过约束。重新想买前说明重置范围并确认，写入成功后才关闭确认框。所有决策写入有提交锁和失败提示；异常缺失 `coolingEndAt` 的 `COOLING` 记录自动落回 `REVIEW_DUE` 不卡死。
+- 通知默认偏好关闭；Android 13+ 才检查/申请 `POST_NOTIFICATIONS` 权限（保障 Android 8–12 正常发通知）；设置展示系统通知是否开放，授权成功才开启，并在恢复前台检查系统/渠道状态。备份恢复后对账一次性提醒；通知导航请求有独立序号，处理后消费，支持重复点击同一商品。
+- JSON 导出格式为 v3，含 `format=BuyLater`，在单 Room 事务内导出快照；旧 v1/v2 必须包含 version 和 products/shoppingLists/crossRefs 数组才允许恢复，v1 旧状态自动归一，并校验清单名称/ID 与路由安全字符，不接受无关 JSON 或缺结构对象作为空备份。恢复在 `Dispatchers.IO` 执行且兜底保留默认清单，DAO 写入统一使用 `@Upsert`。恢复为覆盖型操作，期间禁止重复提交并说明是否覆盖设置。
+- 金额最多两位小数，输入须有限且在 0..999999999.99；价格与预算输入框统一使用 `KeyboardType.Decimal`；展示保留分，不四舍五入到元。计划价采用目标价优先，当前价是用户手动更新值，不承诺自动采价。
+- 浅色次级/弱文字令牌保持清晰对比层级：`LightFgSecondary` `#5E564E` 深于 `LightFgMuted` `#756B61`，深色弱文字 `#AAA095`；`MainActivity` 同步状态栏与导航栏深浅色；SelectablePill 统一提供选中语义；搜索框采用最小高度而非固定 48dp。日期选择是整行点击，清除/重置等使用触控尺寸令牌。
 - 当前关于只有设置弹窗一份；依赖许可在 `res/raw/open_source_notices.txt`，不再列未声明的 Coil。没有共享元素空 modifier 或未接路由的 AboutScreen。
 - 当前探查报告是历史基线；修复映射及验证结果见 `doc/App全量修复-2026-10-16.md`。没有设备时不得把 AndroidTest 编译通过写成已通过实机/视觉验收。

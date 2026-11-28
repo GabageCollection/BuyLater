@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.*
 import javax.inject.Inject
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -64,10 +65,15 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun refreshNotificationAccess() {
-        _uiState.update { it.copy(systemNotificationsEnabled =
-            androidx.core.app.NotificationManagerCompat.from(appContext).areNotificationsEnabled() &&
-                appContext.getSystemService(android.app.NotificationManager::class.java)
-                    .getNotificationChannel(com.buylater.BuyLaterApplication.CHANNEL_ID)?.importance != android.app.NotificationManager.IMPORTANCE_NONE) }
+        val channel = appContext.getSystemService(android.app.NotificationManager::class.java)
+            ?.getNotificationChannel(com.buylater.BuyLaterApplication.CHANNEL_ID)
+        _uiState.update {
+            it.copy(
+                systemNotificationsEnabled = androidx.core.app.NotificationManagerCompat.from(appContext)
+                    .areNotificationsEnabled() &&
+                    channel?.importance != android.app.NotificationManager.IMPORTANCE_NONE,
+            )
+        }
     }
 
     fun setThemeMode(mode: SettingsPreferences.ThemeMode) {
@@ -99,10 +105,16 @@ class SettingsViewModel @Inject constructor(
         if (_uiState.value.isBusy) return
         _uiState.update { it.copy(isBusy = true) }
         viewModelScope.launch {
-            runCatching { backupManager.exportBackup(uri) }
-                .onSuccess { _events.emit("备份已导出") }
-                .onFailure { _events.emit("导出失败：${it.message ?: "未知错误"}") }
-            _uiState.update { it.copy(isBusy = false) }
+            try {
+                backupManager.exportBackup(uri)
+                _events.emit("备份已导出")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.emit("导出失败：${e.message ?: "未知错误"}")
+            } finally {
+                _uiState.update { it.copy(isBusy = false) }
+            }
         }
     }
 
@@ -111,27 +123,29 @@ class SettingsViewModel @Inject constructor(
         if (_uiState.value.isBusy) return
         _uiState.update { it.copy(isBusy = true) }
         viewModelScope.launch {
-            runCatching { backupManager.readBackup(uri) }
-                .onSuccess { data ->
-                    pendingRestore = data
-                    _uiState.update {
-                        it.copy(
-                            restorePreview = BackupRestorePreview(
-                                productCount = data.products.size,
-                                listCount = data.shoppingLists.size,
-                                festivalCount = data.festivalDates.customFestivals.size,
-                                preferencesIncluded = data.preferencesIncluded,
-                            ),
-                        )
-                    }
-                }
-                .onFailure { e ->
-                    _events.emit(
-                        if (e is BackupFormatException) e.message ?: "备份文件无效"
-                        else "恢复失败：${e.message ?: "未知错误"}"
+            try {
+                val data = backupManager.readBackup(uri)
+                pendingRestore = data
+                _uiState.update {
+                    it.copy(
+                        restorePreview = BackupRestorePreview(
+                            productCount = data.products.size,
+                            listCount = data.shoppingLists.size,
+                            festivalCount = data.festivalDates.customFestivals.size,
+                            preferencesIncluded = data.preferencesIncluded,
+                        ),
                     )
                 }
-            _uiState.update { it.copy(isBusy = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.emit(
+                    if (e is BackupFormatException) e.message ?: "备份文件无效"
+                    else "恢复失败：${e.message ?: "未知错误"}"
+                )
+            } finally {
+                _uiState.update { it.copy(isBusy = false) }
+            }
         }
     }
 
@@ -140,19 +154,21 @@ class SettingsViewModel @Inject constructor(
         val data = pendingRestore ?: return
         _uiState.update { it.copy(isBusy = true) }
         viewModelScope.launch {
-            runCatching { backupManager.restoreBackup(data) }
-                .onSuccess {
-                    pendingRestore = null
-                    if (data.preferencesIncluded) {
-                        ReminderScheduler.setEnabled(appContext, data.settings.notificationsEnabled)
-                    }
-                    _uiState.update { it.copy(restorePreview = null) }
-                    _events.emit("恢复成功：${data.products.size} 件商品、${data.shoppingLists.size} 个清单")
+            try {
+                backupManager.restoreBackup(data)
+                pendingRestore = null
+                if (data.preferencesIncluded) {
+                    ReminderScheduler.setEnabled(appContext, data.settings.notificationsEnabled)
                 }
-                .onFailure { e ->
-                    _events.emit("恢复失败：${e.message ?: "未知错误"}")
-                }
-            _uiState.update { it.copy(isBusy = false) }
+                _uiState.update { it.copy(restorePreview = null) }
+                _events.emit("恢复成功：${data.products.size} 件商品、${data.shoppingLists.size} 个清单")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.emit("恢复失败：${e.message ?: "未知错误"}")
+            } finally {
+                _uiState.update { it.copy(isBusy = false) }
+            }
         }
     }
 

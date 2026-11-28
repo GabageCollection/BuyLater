@@ -127,6 +127,7 @@ class AddProductViewModel @Inject constructor(
                     )
                 }
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.e("AddProductViewModel", "创建清单失败", e)
                 _uiState.update { it.copy(isCreatingList = false, createListError = "创建失败，请重试") }
             }
@@ -146,6 +147,7 @@ class AddProductViewModel @Inject constructor(
 
     /** 加入清单为单选：选中新清单即替换当前选择，且至少保留一个清单 */
     fun selectList(listId: String) {
+        if (_uiState.value.isSaving) return
         _uiState.update { it.copy(selectedListIds = listOf(listId)) }
     }
 

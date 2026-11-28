@@ -15,15 +15,20 @@ interface ProductDao {
     @Query("SELECT * FROM products ORDER BY createdAt DESC")
     suspend fun getAllProductsOnce(): List<ProductEntity>
 
+    /** 一次性读取商品及关联清单（备份导出单事务快照用） */
+    @Transaction
+    @Query("SELECT * FROM products ORDER BY createdAt DESC")
+    suspend fun getAllProductsWithListsOnce(): List<ProductWithLists>
+
     @Transaction
     @Query("SELECT * FROM products WHERE id = :id")
     fun getProductById(id: String): Flow<ProductWithLists?>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertProduct(product: ProductEntity)
 
-    /** 备份恢复用：批量插入，避免逐行 INSERT */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    /** 备份恢复用：批量写入，避免逐行 INSERT 及 REPLACE 触发级联删除 */
+    @Upsert
     suspend fun insertProducts(products: List<ProductEntity>)
 
     @Query("DELETE FROM products")

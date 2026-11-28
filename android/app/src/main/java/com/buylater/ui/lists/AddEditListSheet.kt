@@ -73,7 +73,6 @@ import com.buylater.domain.model.ShoppingList
 import com.buylater.ui.add.AppTextField
 import com.buylater.ui.add.FieldBlock
 import com.buylater.ui.add.PrimaryButton
-import com.buylater.ui.add.StepTitle
 import com.buylater.ui.shared.form.formSheetContentChrome
 
 private val ListFormSaver = listSaver<AddEditListFormState, String>(
@@ -172,7 +171,7 @@ fun AddEditListSheet(
                         onValueChange = { if (!isSaving) form = form.withBudgetInput(it) },
                         placeholder = "如 1000",
                         keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number,
+                            keyboardType = KeyboardType.Decimal,
                             imeAction = ImeAction.Done,
                         ),
                         isError = form.budgetError != null,

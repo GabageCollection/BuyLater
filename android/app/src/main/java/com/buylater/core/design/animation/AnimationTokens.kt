@@ -14,6 +14,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 
 object AnimationTokens {
     /**
@@ -22,8 +25,7 @@ object AnimationTokens {
      * 为 0 时所有 tween 时长归零，动画瞬时完成。
      * 注意：无限循环动画（infiniteRepeatable）不会自动归零，需用 [isMotionEnabled] 显式降级。
      */
-    @Volatile
-    var motionScale: Float = 1f
+    var motionScale: Float by mutableFloatStateOf(1f)
 
     /** 系统"移除动画"（motionScale=0）时为 false；无限循环动画应据此降级为静态呈现 */
     val isMotionEnabled: Boolean get() = motionScale != 0f

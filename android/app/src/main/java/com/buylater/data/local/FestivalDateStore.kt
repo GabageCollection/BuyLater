@@ -2,6 +2,7 @@ package com.buylater.data.local
 
 import android.content.Context
 import android.util.Log
+import androidx.core.content.edit
 import com.buylater.domain.model.CustomFestivalEntry
 import com.buylater.domain.model.ShoppingFestival
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -51,11 +52,12 @@ class FestivalDateStore @Inject constructor(@ApplicationContext context: Context
     }
 
     fun restore(snapshot: FestivalDateSnapshot) {
-        prefs.edit().clear().apply {
+        prefs.edit {
+            clear()
             snapshot.customDates.forEach { (id, date) -> putString(id, date) }
             putString(KEY_CUSTOM, json.encodeToString(snapshot.customFestivals))
             putStringSet(KEY_DELETED_PRESETS, snapshot.deletedPresetIds)
-        }.apply()
+        }
     }
 
     private fun loadCustomEntries(): List<CustomFestivalEntry> =

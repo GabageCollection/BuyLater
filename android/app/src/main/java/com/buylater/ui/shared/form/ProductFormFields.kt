@@ -247,7 +247,9 @@ fun CategoryFieldBlock(
     onCustomCategoryChange: (String) -> Unit = {},
     allowCustomInput: Boolean = false,
 ) {
-    var showCustomInput by remember { mutableStateOf(false) }
+    var showCustomInput by remember {
+        mutableStateOf(selectedCategoryId.startsWith("custom_") || customCategoryName.isNotBlank())
+    }
 
     FieldBlock("商品类型") {
         FlowRow(
@@ -255,11 +257,14 @@ fun CategoryFieldBlock(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             categories.forEach { category ->
-                val selected = selectedCategoryId == category.id && customCategoryName.isBlank()
+                val selected = selectedCategoryId == category.id && !showCustomInput && customCategoryName.isBlank()
                 SelectablePill(
                     label = category.displayName,
                     selected = selected,
-                    onClick = { onCategorySelect(category.id) },
+                    onClick = {
+                        showCustomInput = false
+                        onCategorySelect(category.id)
+                    },
                     leadingContent = {
                         ProductCategoryIcon(
                             categoryId = category.id,
@@ -271,8 +276,11 @@ fun CategoryFieldBlock(
             extraCategoryPills.forEach { (id, name) ->
                 SelectablePill(
                     label = name,
-                    selected = selectedCategoryId == id,
-                    onClick = { onCategorySelect(id) },
+                    selected = selectedCategoryId == id && !showCustomInput,
+                    onClick = {
+                        showCustomInput = false
+                        onCategorySelect(id)
+                    },
                 )
             }
             if (allowCustomInput) {
@@ -285,7 +293,10 @@ fun CategoryFieldBlock(
                 } else {
                     AppTextField(
                         value = customCategoryName,
-                        onValueChange = onCustomCategoryChange,
+                        onValueChange = {
+                            showCustomInput = true
+                            onCustomCategoryChange(it)
+                        },
                         placeholder = "自定义类型",
                         modifier = Modifier.weight(1f),
                     )

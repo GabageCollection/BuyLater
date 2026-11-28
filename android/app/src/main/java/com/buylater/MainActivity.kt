@@ -11,7 +11,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.buylater.core.design.animation.AnimationTokens
@@ -75,14 +74,17 @@ class MainActivity : ComponentActivity() {
             }
 
             // 系统栏图标颜色跟随 App 内主题（而非系统主题）：
-            // 用户手动切深色时，避免浅色系统下状态栏图标不可见
+            // 用户手动切深色时，避免浅色系统下状态栏/导航栏图标不可见
             LaunchedEffect(darkTheme) {
+                val transparent = android.graphics.Color.TRANSPARENT
+                val barStyle = if (darkTheme) {
+                    SystemBarStyle.dark(transparent)
+                } else {
+                    SystemBarStyle.light(transparent, transparent)
+                }
                 enableEdgeToEdge(
-                    statusBarStyle = if (darkTheme) {
-                        SystemBarStyle.dark(Color.Transparent.value.toInt())
-                    } else {
-                        SystemBarStyle.light(Color.Transparent.value.toInt(), Color.Transparent.value.toInt())
-                    },
+                    statusBarStyle = barStyle,
+                    navigationBarStyle = barStyle,
                 )
             }
 
