@@ -7,6 +7,7 @@ import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductCategory
 import com.buylater.domain.model.ProductStatus
+import com.buylater.domain.model.PurchaseIntent
 import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.ShoppingList
 import java.time.Instant
@@ -19,6 +20,7 @@ import java.time.Instant
 fun product(
     id: String = "p1",
     title: String = "测试商品",
+    intent: PurchaseIntent = PurchaseIntent.WANT,
     status: ProductStatus = ProductStatus.CAPTURED,
     createdAt: Instant = Instant.parse("2026-01-01T00:00:00Z"),
     updatedAt: Instant = createdAt,
@@ -44,6 +46,7 @@ fun product(
 ): Product = Product(
     id = id,
     title = title,
+    intent = intent,
     createdAt = createdAt,
     updatedAt = updatedAt,
     reason = reason,
@@ -71,13 +74,13 @@ fun product(
 fun productEntity(
     id: String = "p1",
     title: String = "测试商品",
+    intent: String = PurchaseIntent.WANT.id,
     status: String = ProductStatus.CAPTURED.id,
     createdAt: Long = 1735689600000L, // 2026-01-01T00:00:00Z
     updatedAt: Long = createdAt,
     reason: String? = null,
     categoryId: String = ProductCategory.OTHER.id,
     priority: String = Priority.OPTIONAL.id,
-    purchaseStrategy: String? = null,
     tags: String? = null,
     currentPrice: Double? = null,
     targetPrice: Double? = null,
@@ -88,40 +91,36 @@ fun productEntity(
     coolingStartAt: Long? = null,
     coolingEndAt: Long? = null,
     seriesName: String? = null,
-    budgetGroupId: String? = null,
     note: String? = null,
     purchasedAt: Long? = null,
     purchasedPrice: Double? = null,
     abandonedReason: String? = null,
-    lastActionAt: Long? = null,
     festivalDate: String? = null,
 ): ProductEntity = ProductEntity(
     id = id,
     title = title,
+    intent = intent,
     reason = reason,
     categoryId = categoryId,
     status = status,
     priority = priority,
-    purchaseStrategy = purchaseStrategy,
     tags = tags,
     currentPrice = currentPrice,
     targetPrice = targetPrice,
     platform = platform,
     url = url,
     festivalId = festivalId,
+    festivalDate = festivalDate,
     reminderDate = reminderDate,
     coolingStartAt = coolingStartAt,
     coolingEndAt = coolingEndAt,
     seriesName = seriesName,
-    budgetGroupId = budgetGroupId,
     note = note,
     createdAt = createdAt,
     updatedAt = updatedAt,
     purchasedAt = purchasedAt,
     purchasedPrice = purchasedPrice,
     abandonedReason = abandonedReason,
-    festivalDate = festivalDate,
-    lastActionAt = lastActionAt,
 )
 
 fun shoppingList(

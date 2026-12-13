@@ -60,4 +60,13 @@ class ProductActionsTest {
         val items = getAvailableActions(product(status = ProductStatus.COOLING, coolingEndAt = now.minusSeconds(1)), now, emptyList())
         assertEquals(ProductAction.MarkAsBought, items.first().action)
     }
+    @Test fun `需要买活跃商品主操作为购买且提供转入再想想`() {
+        val items = getAvailableActions(product(intent = PurchaseIntent.NEED, status = ProductStatus.CAPTURED), now, emptyList())
+        assertEquals(ProductAction.MarkAsBought, items.first { it.isPrimary }.action)
+        assertTrue(items.any { it.action == ProductAction.SwitchToWant && !it.isPrimary })
+    }
+    @Test fun `再想想活跃商品提供转入需要买入口`() {
+        val items = actions(ProductStatus.COOLING)
+        assertTrue(items.any { it.action == ProductAction.SwitchToNeed && !it.isPrimary })
+    }
 }

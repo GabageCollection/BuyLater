@@ -5,19 +5,19 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// ---- BuyLater 自然主义设计系统颜色（陶土暖色调）----
+// ---- BuyLater 瑞士工具风设计系统颜色（方向 A：清爽极简 + 双轨语义色）----
 // 令牌集中放在 AppColors 上，经 LocalAppColors 按深浅主题提供；
-// 下方 App* 顶层 val 均为 @Composable getter，调用点写法不变、自动随主题切换。
+// 下方 App* 顶层 val 均为 @Composable getter，自动随深浅主题切换。
 
-/** 应用颜色令牌集：字段与 App* 令牌一一对应，浅色/深色各一份实例。 */
+/** 应用颜色令牌集：浅色 / 深色各一份实例。 */
 data class AppColors(
     /** 页面背景 */
     val warmBg: Color,
-    /** 卡片背景 */
+    /** 分组卡片背景 */
     val cardBg: Color,
-    /** 弱强调背景色（pill、hover 等） */
+    /** 弱强调背景色（pill、次级块等） */
     val subtleBg: Color,
-    /** 比 subtle 更淡的占位/禁用背景 */
+    /** 占位 / 禁用背景 */
     val disabledBg: Color,
     /** 主文字 */
     val fg: Color,
@@ -25,86 +25,110 @@ data class AppColors(
     val fgSecondary: Color,
     /** 更弱文字 */
     val fgMuted: Color,
-    /** 主强调色 */
+    /** 主强调色（默认映射至「再想想」暖琥珀） */
     val accent: Color,
-    /** 深一点的强调色，用于强调状态 */
+    /** 强强调色 */
     val accentStrong: Color,
+    /** 「需要买」轨道语义色（深松绿） */
+    val needAccent: Color,
+    /** 「需要买」浅底色 */
+    val needSubtleBg: Color,
+    /** 「再想想」轨道语义色（暖琥珀） */
+    val wantAccent: Color,
+    /** 「再想想」浅底色 */
+    val wantSubtleBg: Color,
     /** 边框 */
     val border: Color,
-    /** 拖拽条/分割线 */
+    /** 组内分割线 / 拖拽条 */
     val borderSubtle: Color,
     /** 状态点：需要关注 */
     val statusAttention: Color,
     /** 状态点：常规 */
     val statusDot: Color,
-    /** 破坏操作（Material error 槽位使用，见 Theme.kt） */
+    /** 破坏/危险操作 */
     val destructive: Color,
 )
 
-// ---- 浅色原始值 ----
+// ---- 浅色原始值（方向 A：极淡冷灰白 + 纯白分组卡 + 深松绿/暖琥珀双语义）----
 
-private val LightWarmBg = Color(0xFFFAF7F0)
-private val LightCardBg = Color(0xFFFFFDF8)
-private val LightSubtleBg = Color(0xFFF1E7DC)
-private val LightDisabledBg = Color(0xFFE8DED4)
-private val LightFg = Color(0xFF2F2A24)
-private val LightFgSecondary = Color(0xFF5E564E)
-private val LightFgMuted = Color(0xFF756B61)
-private val LightAccent = Color(0xFFC65F3A)
-private val LightAccentStrong = Color(0xFFB85C3B)
-private val LightBorder = Color(0xFFE5DCD2)
-private val LightBorderSubtle = Color(0xFFD8CEC2)
-private val LightStatusDot = Color(0xFFB8ADA2)
+private val LightBg = Color(0xFFF7F8FA)
+private val LightCardBg = Color(0xFFFFFFFF)
+private val LightSubtleBg = Color(0xFFEEF1F5)
+private val LightDisabledBg = Color(0xFFE4E8EF)
+private val LightFg = Color(0xFF181A1F)
+private val LightFgSecondary = Color(0xFF5A606B)
+private val LightFgMuted = Color(0xFF838A96)
+private val LightNeedAccent = Color(0xFF2E6F5E)
+private val LightNeedSubtleBg = Color(0xFFE8F3EF)
+private val LightWantAccent = Color(0xFFD96B38)
+private val LightWantAccentStrong = Color(0xFFC25827)
+private val LightWantSubtleBg = Color(0xFFFDF0E9)
+private val LightBorder = Color(0xFFE6E9EF)
+private val LightBorderSubtle = Color(0xFFEEF1F5)
+private val LightStatusDot = Color(0xFFB8BFC9)
+private val LightDestructive = Color(0xFFC94A4A)
 
-// ---- 深色原始值：与浅色同一暖色族（陶土/棕灰），亮度反转 ----
+// ---- 深色原始值（方向 A：深石板黑 + 亮松绿/亮琥珀双语义）----
 
-private val DarkWarmBg = Color(0xFF1C1915)
-private val DarkCardBg = Color(0xFF26231E)
-private val DarkSubtleBg = Color(0xFF332D25)
-private val DarkDisabledBg = Color(0xFF3D362C)
-private val DarkFg = Color(0xFFF5F2ED)
-private val DarkFgSecondary = Color(0xFFB8B3AB)
-private val DarkFgMuted = Color(0xFFAAA095)
-private val DarkAccent = Color(0xFFE08F72)
-private val DarkAccentStrong = Color(0xFFE5845C)
-private val DarkBorder = Color(0xFF3D3832)
-private val DarkBorderSubtle = Color(0xFF312C26)
-private val DarkStatusDot = Color(0xFF59524A)
+private val DarkBg = Color(0xFF111317)
+private val DarkCardBg = Color(0xFF1B1E24)
+private val DarkSubtleBg = Color(0xFF242830)
+private val DarkDisabledBg = Color(0xFF2E3440)
+private val DarkFg = Color(0xFFF2F4F7)
+private val DarkFgSecondary = Color(0xFFA6ADB9)
+private val DarkFgMuted = Color(0xFF7B8494)
+private val DarkNeedAccent = Color(0xFF5BB49C)
+private val DarkNeedSubtleBg = Color(0xFF1B322C)
+private val DarkWantAccent = Color(0xFFEE8D5E)
+private val DarkWantAccentStrong = Color(0xFFF29B70)
+private val DarkWantSubtleBg = Color(0xFF34221A)
+private val DarkBorder = Color(0xFF2A2F3A)
+private val DarkBorderSubtle = Color(0xFF222630)
+private val DarkStatusDot = Color(0xFF565E6D)
+private val DarkDestructive = Color(0xFFE57373)
 
 /** 浅色主题令牌集 */
 val LightAppColors = AppColors(
-    warmBg = LightWarmBg,
+    warmBg = LightBg,
     cardBg = LightCardBg,
     subtleBg = LightSubtleBg,
     disabledBg = LightDisabledBg,
     fg = LightFg,
     fgSecondary = LightFgSecondary,
     fgMuted = LightFgMuted,
-    accent = LightAccent,
-    accentStrong = LightAccentStrong,
+    accent = LightWantAccent,
+    accentStrong = LightWantAccentStrong,
+    needAccent = LightNeedAccent,
+    needSubtleBg = LightNeedSubtleBg,
+    wantAccent = LightWantAccent,
+    wantSubtleBg = LightWantSubtleBg,
     border = LightBorder,
     borderSubtle = LightBorderSubtle,
-    statusAttention = LightAccentStrong,
+    statusAttention = LightWantAccentStrong,
     statusDot = LightStatusDot,
-    destructive = LightAccentStrong,
+    destructive = LightDestructive,
 )
 
 /** 深色主题令牌集 */
 val DarkAppColors = AppColors(
-    warmBg = DarkWarmBg,
+    warmBg = DarkBg,
     cardBg = DarkCardBg,
     subtleBg = DarkSubtleBg,
     disabledBg = DarkDisabledBg,
     fg = DarkFg,
     fgSecondary = DarkFgSecondary,
     fgMuted = DarkFgMuted,
-    accent = DarkAccent,
-    accentStrong = DarkAccentStrong,
+    accent = DarkWantAccent,
+    accentStrong = DarkWantAccentStrong,
+    needAccent = DarkNeedAccent,
+    needSubtleBg = DarkNeedSubtleBg,
+    wantAccent = DarkWantAccent,
+    wantSubtleBg = DarkWantSubtleBg,
     border = DarkBorder,
     borderSubtle = DarkBorderSubtle,
-    statusAttention = DarkAccentStrong,
+    statusAttention = DarkWantAccentStrong,
     statusDot = DarkStatusDot,
-    destructive = DarkAccentStrong,
+    destructive = DarkDestructive,
 )
 
 /** 当前主题的颜色令牌集，由 AppTheme 提供；默认浅色。 */
@@ -112,54 +136,56 @@ val LocalAppColors = staticCompositionLocalOf { LightAppColors }
 
 // ---- 主题令牌：@Composable getter，读取当前 LocalAppColors ----
 
-/** 页面背景：暖白色 */
 val AppWarmBg: Color
     @Composable @ReadOnlyComposable get() = LocalAppColors.current.warmBg
 
-/** 卡片背景：比背景更暖的米白色 */
 val AppCardBg: Color
     @Composable @ReadOnlyComposable get() = LocalAppColors.current.cardBg
 
-/** 弱强调背景色（pill、hover 等） */
 val AppSubtleBg: Color
     @Composable @ReadOnlyComposable get() = LocalAppColors.current.subtleBg
 
-/** 比 subtle 更淡的占位/禁用背景 */
 val AppDisabledBg: Color
     @Composable @ReadOnlyComposable get() = LocalAppColors.current.disabledBg
 
-/** 主文字：深棕灰 */
 val AppFg: Color
     @Composable @ReadOnlyComposable get() = LocalAppColors.current.fg
 
-/** 次级文字：灰褐色 */
 val AppFgSecondary: Color
     @Composable @ReadOnlyComposable get() = LocalAppColors.current.fgSecondary
 
-/** 更弱文字：淡灰褐 */
 val AppFgMuted: Color
     @Composable @ReadOnlyComposable get() = LocalAppColors.current.fgMuted
 
-/** 主强调色：陶土色 */
 val AppAccent: Color
     @Composable @ReadOnlyComposable get() = LocalAppColors.current.accent
 
-/** 深一点的强调色，用于强调状态 */
 val AppAccentStrong: Color
     @Composable @ReadOnlyComposable get() = LocalAppColors.current.accentStrong
 
-/** 边框：暖灰 */
+val AppNeedAccent: Color
+    @Composable @ReadOnlyComposable get() = LocalAppColors.current.needAccent
+
+val AppNeedSubtleBg: Color
+    @Composable @ReadOnlyComposable get() = LocalAppColors.current.needSubtleBg
+
+val AppWantAccent: Color
+    @Composable @ReadOnlyComposable get() = LocalAppColors.current.wantAccent
+
+val AppWantSubtleBg: Color
+    @Composable @ReadOnlyComposable get() = LocalAppColors.current.wantSubtleBg
+
 val AppBorder: Color
     @Composable @ReadOnlyComposable get() = LocalAppColors.current.border
 
-/** 拖拽条/分割线：更淡的暖灰 */
 val AppBorderSubtle: Color
     @Composable @ReadOnlyComposable get() = LocalAppColors.current.borderSubtle
 
-/** 状态点：需要关注 */
 val AppStatusAttention: Color
     @Composable @ReadOnlyComposable get() = LocalAppColors.current.statusAttention
 
-/** 状态点：常规 */
 val AppStatusDot: Color
     @Composable @ReadOnlyComposable get() = LocalAppColors.current.statusDot
+
+val AppDestructive: Color
+    @Composable @ReadOnlyComposable get() = LocalAppColors.current.destructive

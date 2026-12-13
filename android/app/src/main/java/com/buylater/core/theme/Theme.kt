@@ -58,15 +58,14 @@ private fun baseColorScheme(
     onErrorContainer = error,
 )
 
-// M3 surfaceContainer 家族：读它的是 M3 组件自身（AlertDialog、DatePicker 等容器），
-// 业务代码仍用 AppCardBg/AppSubtleBg 等令牌。不映射会回落到 M3 默认的中性灰紫，与陶土暖色系冲突。
-private val LightSurfaceContainerLow = Color(0xFFFFFDF8)
-private val LightSurfaceContainerHigh = Color(0xFFFBF6EE)
-private val LightSurfaceContainerHighest = Color(0xFFF6F0E5)
+// M3 surfaceContainer 家族：供 M3 组件自身（AlertDialog、DatePicker 等）取容器色，与方向 A 冷灰白/深石板对齐。
+private val LightSurfaceContainerLow = Color(0xFFFFFFFF)
+private val LightSurfaceContainerHigh = Color(0xFFF7F8FA)
+private val LightSurfaceContainerHighest = Color(0xFFEEF1F5)
 
-private val DarkSurfaceContainerLow = Color(0xFF26231E)
-private val DarkSurfaceContainerHigh = Color(0xFF2E2A24)
-private val DarkSurfaceContainerHighest = Color(0xFF37322A)
+private val DarkSurfaceContainerLow = Color(0xFF1B1E24)
+private val DarkSurfaceContainerHigh = Color(0xFF22262E)
+private val DarkSurfaceContainerHighest = Color(0xFF2A2F3A)
 
 private val LightColorScheme = baseColorScheme(
     dark = false,

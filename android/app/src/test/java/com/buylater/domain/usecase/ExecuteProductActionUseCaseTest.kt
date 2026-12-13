@@ -3,6 +3,7 @@ package com.buylater.domain.usecase
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductAction
 import com.buylater.domain.model.ProductStatus
+import com.buylater.domain.model.PurchaseIntent
 import com.buylater.testing.product
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -58,5 +59,34 @@ class ExecuteProductActionUseCaseTest {
         assertEquals(ProductStatus.CAPTURED, result.status)
         assertNull(result.purchasedAt)
         assertNull(result.purchasedPrice)
+    }
+
+    @Test
+    fun `需要买执行冷静或转入再想想自动切到 WANT 轨道`() {
+        val needItem = makeProduct(ProductStatus.CAPTURED).copy(intent = PurchaseIntent.NEED)
+
+        val cooled = useCase(needItem, ProductAction.CoolAgain, now)
+        assertEquals(PurchaseIntent.WANT, cooled.intent)
+        assertEquals(ProductStatus.COOLING, cooled.status)
+        assertNotNull(cooled.coolingEndAt)
+
+        val switched = useCase(needItem, ProductAction.SwitchToWant, now)
+        assertEquals(PurchaseIntent.WANT, switched.intent)
+        assertEquals(ProductStatus.COOLING, switched.status)
+        assertNotNull(switched.coolingEndAt)
+    }
+
+    @Test
+    fun `再想想转入需要买清空冷静期并切到 NEED 轨道`() {
+        val coolingWant = makeProduct(ProductStatus.COOLING).copy(
+            intent = PurchaseIntent.WANT,
+            coolingStartAt = now,
+            coolingEndAt = now.plusSeconds(86_400L),
+        )
+        val result = useCase(coolingWant, ProductAction.SwitchToNeed, now)
+        assertEquals(PurchaseIntent.NEED, result.intent)
+        assertEquals(ProductStatus.CAPTURED, result.status)
+        assertNull(result.coolingStartAt)
+        assertNull(result.coolingEndAt)
     }
 }

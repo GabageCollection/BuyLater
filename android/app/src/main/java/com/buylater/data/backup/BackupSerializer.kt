@@ -56,12 +56,13 @@ data class BackupFile(
  */
 object BackupSerializer {
 
-    const val BACKUP_VERSION = 3
+    const val BACKUP_VERSION = 4
 
     // 与数据库迁移中的既有默认保持一致
     private const val DEFAULT_CATEGORY_ID = "other"       // ProductCategory.OTHER.id
     private const val DEFAULT_STATUS = "captured"         // ProductStatus.CAPTURED 的存储 id
     private const val DEFAULT_PRIORITY = "casual"         // Priority.CASUAL 的存储 id
+    private const val DEFAULT_INTENT = "want"             // PurchaseIntent.WANT 的存储 id
 
     private val json = Json {
         ignoreUnknownKeys = true   // 向后兼容：新版本新增字段时旧版本仍可读
@@ -129,6 +130,7 @@ object BackupSerializer {
         return copy(
             createdAt = if (createdAt > 0L) createdAt else now,
             updatedAt = if (updatedAt > 0L) updatedAt else now,
+            intent = intent.ifBlank { DEFAULT_INTENT },
             categoryId = categoryId.ifBlank { DEFAULT_CATEGORY_ID },
             status = normalizedStatus,
             priority = priority.ifBlank { DEFAULT_PRIORITY },
@@ -154,10 +156,12 @@ object BackupSerializer {
         }
 
         val priorities = setOf("must", "optional", "casual")
+        val intents = setOf("need", "want")
         data.products.forEach { product ->
             product.festivalDate?.let { validateDate(it, "商品购物节日期") }
             if (product.id.isBlank() || product.title.isBlank()) throw invalid("商品 ID 和名称不能为空")
             if (!isSafeRouteId(product.id)) throw invalid("商品 ID「${product.id}」包含非法字符")
+            if (product.intent !in intents) throw invalid("商品「${product.title}」的消费意图无效")
             if (ProductStatus.fromIdOrNull(product.status) == null) throw invalid("商品「${product.title}」的状态无效")
             if (product.priority !in priorities) throw invalid("商品「${product.title}」的优先级无效")
             listOf(product.currentPrice, product.targetPrice, product.purchasedPrice).forEach { price ->

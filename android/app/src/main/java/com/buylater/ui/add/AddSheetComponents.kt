@@ -2,12 +2,6 @@
 
 package com.buylater.ui.add
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -15,22 +9,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.buylater.core.design.Dimens
-import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.design.animation.pressableClickable
-import com.buylater.core.design.cardChrome
 import com.buylater.core.theme.*
 
 @Composable
@@ -42,82 +31,6 @@ internal fun FormSheetHeader(title: String, subtitle: String, onClose: () -> Uni
         }
         IconButton(onClick = onClose, enabled = enabled, modifier = Modifier.size(Dimens.TopActionSize)) {
             Icon(Icons.Default.Close, "关闭表单", tint = AppFgSecondary)
-        }
-    }
-}
-
-/**
- * 可折叠的可选表单区块：标题 + 当前取值摘要 + 展开箭头，展开后是内容。
- *
- * 添加商品表单用它把"可选条件"收起来：默认只展示摘要（如"目标价 ¥500 · 双11"），
- * 用户需要时才展开填写，避免首屏堆满输入项。
- *
- * 容器用 `cardChrome()`（卡片底 + 1dp 描边）而不是 AppSubtleBg：未选中的 `SelectablePill`
- * 底色正是 AppSubtleBg，同色会让展开后的选项 pill 失去形状。
- */
-@Composable
-internal fun ExpandableFormSection(
-    title: String,
-    summary: String,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val rotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = AnimationTokens.tweenFast(),
-        label = "sectionArrowRotation",
-    )
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .cardChrome()
-            .padding(vertical = 4.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .pressableClickable(onClick = onToggle, haptic = false)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = AppFg,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = summary,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = AppFgMuted,
-                    maxLines = 2,
-                )
-            }
-            Icon(
-                imageVector = Icons.Default.KeyboardArrowDown,
-                contentDescription = if (expanded) "折叠" else "展开",
-                tint = AppFgMuted,
-                modifier = Modifier
-                    .size(20.dp)
-                    .rotate(rotation),
-            )
-        }
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(AnimationTokens.tweenEmphasized()) + fadeIn(AnimationTokens.fadeIn()),
-            exit = shrinkVertically(AnimationTokens.tweenStandard()) + fadeOut(AnimationTokens.tweenStandard()),
-        ) {
-            Column(
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-                content = content,
-            )
         }
     }
 }
@@ -142,6 +55,7 @@ internal fun AppTextField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    textFieldModifier: Modifier = Modifier,
     singleLine: Boolean = true,
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else 6,
@@ -159,7 +73,7 @@ internal fun AppTextField(
                 .heightIn(min = 64.dp)
                 .clip(RoundedCornerShape(PillCorner))
                 .background(AppCardBg)
-                .border(1.dp, if (isError) AppAccentStrong else AppBorder, RoundedCornerShape(PillCorner))
+                .border(1.dp, if (isError) AppDestructive else AppBorder, RoundedCornerShape(PillCorner))
                 .padding(horizontal = 20.dp, vertical = 4.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -193,7 +107,7 @@ internal fun AppTextField(
                     color = AppFg,
                     fontWeight = FontWeight.Normal,
                 ),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = textFieldModifier.fillMaxWidth(),
             )
         }
         if (isError && errorText != null) {
@@ -202,7 +116,7 @@ internal fun AppTextField(
                 text = errorText,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Normal,
-                color = AppAccentStrong,
+                color = AppDestructive,
                 modifier = Modifier.padding(start = 4.dp),
             )
         }
@@ -215,8 +129,9 @@ internal fun PrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    containerColor: Color = AppFg,
 ) {
-    val containerColor = if (enabled) AppFg else AppDisabledBg
+    val bgColor = if (enabled) containerColor else AppDisabledBg
     val contentColor = if (enabled) AppCardBg else AppFgMuted
 
     Box(
@@ -224,7 +139,7 @@ internal fun PrimaryButton(
             .fillMaxWidth()
             .height(56.dp)
             .clip(RoundedCornerShape(CardCorner))
-            .background(containerColor)
+            .background(bgColor)
             .pressableClickable(onClick = onClick, enabled = enabled),
         contentAlignment = Alignment.Center,
     ) {

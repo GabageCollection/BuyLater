@@ -47,7 +47,7 @@ class RefreshProductStatusWorker @AssistedInject constructor(
                 val newStatus = computePersistentStatus(product, now, festivals)
                 if (newStatus != product.status) {
                     // 只更新状态，不触碰 updatedAt，避免污染"最近编辑"/UPDATED_DESC 排序
-                    productDao.updateStatus(product.id, newStatus.id, now.toEpochMilli())
+                    productDao.updateStatus(product.id, newStatus.id)
                 }
             }
         }

@@ -1,16 +1,20 @@
 package com.buylater.ui.add
 
-import com.buylater.domain.repository.ShoppingListRepository
+import com.buylater.core.notification.ExactReminderPlanner
+import com.buylater.core.util.ParsedShareProduct
 import com.buylater.domain.model.DEFAULT_LIST_ID
 import com.buylater.domain.model.ListSortRule
+import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductCategory
 import com.buylater.domain.model.ProductStatus
-import com.buylater.domain.model.Priority
+import com.buylater.domain.model.PurchaseIntent
+import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.ShoppingList
-import com.buylater.core.notification.ExactReminderPlanner
+import com.buylater.domain.repository.FestivalRepository
+import com.buylater.domain.repository.ProductRepository
+import com.buylater.domain.repository.ShoppingListRepository
 import com.buylater.domain.usecase.CreateListUseCase
-import com.buylater.domain.usecase.SaveProductUseCase
 import io.mockk.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,8 +30,9 @@ class AddProductViewModelTest {
 
     private lateinit var viewModel: AddProductViewModel
     private lateinit var shoppingListRepository: ShoppingListRepository
+    private lateinit var festivalRepository: FestivalRepository
+    private lateinit var productRepository: ProductRepository
     private lateinit var createListUseCase: CreateListUseCase
-    private lateinit var saveProductUseCase: SaveProductUseCase
     private lateinit var exactReminderPlanner: ExactReminderPlanner
     private val testDispatcher = StandardTestDispatcher()
 
@@ -35,18 +40,25 @@ class AddProductViewModelTest {
     fun setup() {
         Dispatchers.setMain(testDispatcher)
         shoppingListRepository = mockk(relaxed = true)
+        festivalRepository = mockk(relaxed = true)
+        productRepository = mockk(relaxed = true)
         createListUseCase = mockk(relaxed = true)
-        saveProductUseCase = mockk(relaxed = true)
         exactReminderPlanner = mockk(relaxed = true)
         every { shoppingListRepository.getAllLists() } returns MutableStateFlow(
             listOf(
-                ShoppingList("default", "默认", "0xFF0A84FF", null, ListSortRule.CREATED_DESC, null)
+                ShoppingList("default", "默认", "0xFF2E6F5E", null, ListSortRule.CREATED_DESC, null)
+            )
+        )
+        every { festivalRepository.loadPresetFestivalsFlow() } returns MutableStateFlow(
+            listOf(
+                ShoppingFestival("f_618", "618", "2099-06-18", 0xFFD96B38)
             )
         )
         viewModel = AddProductViewModel(
             shoppingListRepository = shoppingListRepository,
+            festivalRepository = festivalRepository,
+            productRepository = productRepository,
             createListUseCase = createListUseCase,
-            saveProductUseCase = saveProductUseCase,
             exactReminderPlanner = exactReminderPlanner,
         )
     }
@@ -57,88 +69,81 @@ class AddProductViewModelTest {
     }
 
     @Test
-    fun `initialState coolingDays defaults to null`() {
-        assertNull(viewModel.uiState.value.coolingDays)
+    fun `默认进入需要买轨道且不强制冷静期`() {
+        val state = viewModel.uiState.value
+        assertEquals(PurchaseIntent.NEED, state.intent)
+        assertNull(state.coolingDays)
+        assertFalse(state.hasInput())
     }
 
     @Test
-    fun `save with targetPrice only and no currentPrice sets WAITING_PRICE`() = runTest {
-        viewModel.onNameChange("Test Product")
-        viewModel.onTargetPriceChange("100")
+    fun `需要买保存预估价到 currentPrice 且状态为 CAPTURED`() = runTest {
+        viewModel.onNameChange("电动牙刷头")
+        viewModel.onTargetPriceChange("49.5")
         viewModel.save()
         advanceUntilIdle()
 
         val captured = slot<Product>()
-        coVerify { saveProductUseCase.insert(capture(captured)) }
-        assertEquals(ProductStatus.WAITING_PRICE, captured.captured.status)
-        assertNull(captured.captured.currentPrice)
-        assertNotNull(captured.captured.targetPrice)
-    }
-
-    @Test
-    fun `save with coolingDays sets COOLING`() = runTest {
-        viewModel.onNameChange("Test Product")
-        viewModel.onCoolingDaysChange(7)
-        viewModel.save()
-        advanceUntilIdle()
-
-        val captured = slot<Product>()
-        coVerify { saveProductUseCase.insert(capture(captured)) }
-        assertEquals(ProductStatus.COOLING, captured.captured.status)
-        assertNotNull(captured.captured.coolingStartAt)
-        assertNotNull(captured.captured.coolingEndAt)
-    }
-
-    @Test
-    fun `save with coolingDays null sets CAPTURED`() = runTest {
-        viewModel.onNameChange("Test Product")
-        viewModel.onCoolingDaysChange(null)
-        viewModel.save()
-        advanceUntilIdle()
-
-        val captured = slot<Product>()
-        coVerify { saveProductUseCase.insert(capture(captured)) }
+        coVerify { productRepository.saveProductWithLists(capture(captured)) }
+        assertEquals(PurchaseIntent.NEED, captured.captured.intent)
         assertEquals(ProductStatus.CAPTURED, captured.captured.status)
-        assertNull(captured.captured.coolingStartAt)
+        assertEquals(49.5, captured.captured.currentPrice ?: 0.0, 0.01)
+        assertNull(captured.captured.targetPrice)
         assertNull(captured.captured.coolingEndAt)
     }
 
     @Test
-    fun `save with future reminderDate sets WAITING_DATE`() = runTest {
-        viewModel.onNameChange("Test Product")
-        viewModel.onReminderDateChange("2099-07-10")
-        viewModel.onCoolingDaysChange(null)
+    fun `切换再想想自动带出7天冷静期并保存目标价`() = runTest {
+        viewModel.onIntentChange(PurchaseIntent.WANT)
+        assertEquals(7, viewModel.uiState.value.coolingDays)
+
+        viewModel.onNameChange("降噪耳机")
+        viewModel.onTargetPriceChange("999")
         viewModel.save()
         advanceUntilIdle()
 
         val captured = slot<Product>()
-        coVerify { saveProductUseCase.insert(capture(captured)) }
+        coVerify { productRepository.saveProductWithLists(capture(captured)) }
+        assertEquals(PurchaseIntent.WANT, captured.captured.intent)
+        assertEquals(ProductStatus.COOLING, captured.captured.status)
+        assertNull(captured.captured.currentPrice)
+        assertEquals(999.0, captured.captured.targetPrice ?: 0.0, 0.01)
+        assertNotNull(captured.captured.coolingEndAt)
+    }
+
+    @Test
+    fun `再想想关闭冷静期仅设目标价时状态为 WAITING_PRICE`() = runTest {
+        viewModel.onIntentChange(PurchaseIntent.WANT)
+        viewModel.onCoolingDaysChange(null)
+        viewModel.onNameChange("机械键盘")
+        viewModel.onTargetPriceChange("399")
+        viewModel.save()
+        advanceUntilIdle()
+
+        val captured = slot<Product>()
+        coVerify { productRepository.saveProductWithLists(capture(captured)) }
+        assertEquals(ProductStatus.WAITING_PRICE, captured.captured.status)
+        assertEquals(399.0, captured.captured.targetPrice ?: 0.0, 0.01)
+    }
+
+    @Test
+    fun `setInitialIntent 设置初始轨道不误判为用户输入`() {
+        viewModel.setInitialIntent(PurchaseIntent.WANT)
+        assertEquals(PurchaseIntent.WANT, viewModel.uiState.value.intent)
+        assertEquals(7, viewModel.uiState.value.coolingDays)
+        assertFalse(viewModel.uiState.value.hasInput())
+    }
+
+    @Test
+    fun `save with future reminderDate sets WAITING_DATE and plans reminder`() = runTest {
+        viewModel.onNameChange("Test Product")
+        viewModel.onReminderDateChange("2099-07-10")
+        viewModel.save()
+        advanceUntilIdle()
+
+        val captured = slot<Product>()
+        coVerify { productRepository.saveProductWithLists(capture(captured)) }
         assertEquals(ProductStatus.WAITING_DATE, captured.captured.status)
-        assertNotNull(captured.captured.reminderDate)
-    }
-
-    @Test
-    fun `save with no conditions sets CAPTURED`() = runTest {
-        viewModel.onNameChange("Test Product")
-        viewModel.onCoolingDaysChange(null)
-        viewModel.save()
-        advanceUntilIdle()
-
-        val captured = slot<Product>()
-        coVerify { saveProductUseCase.insert(capture(captured)) }
-        assertEquals(ProductStatus.CAPTURED, captured.captured.status)
-    }
-
-    @Test
-    fun `save with reminderDate keeps reminder and planner is called`() = runTest {
-        viewModel.onNameChange("Test Product")
-        viewModel.onReminderDateChange("2099-07-10")
-        viewModel.save()
-        advanceUntilIdle()
-
-        val captured = slot<Product>()
-        coVerify { saveProductUseCase.insert(capture(captured)) }
-        assertNotNull(captured.captured.reminderDate)
         coVerify { exactReminderPlanner.planFor(captured.captured) }
     }
 
@@ -146,21 +151,7 @@ class AddProductViewModelTest {
     fun `save with blank name does nothing`() = runTest {
         viewModel.save()
         advanceUntilIdle()
-        coVerify(exactly = 0) { saveProductUseCase.insert(any()) }
-    }
-
-    @Test
-    fun `reset clears state to defaults`() = runTest {
-        viewModel.onNameChange("Test Product")
-        viewModel.onTargetPriceChange("100")
-        viewModel.onCoolingDaysChange(14)
-        viewModel.reset()
-
-        val state = viewModel.uiState.value
-        assertEquals("", state.name)
-        assertEquals("", state.targetPrice)
-        assertNull(state.coolingDays)
-        assertFalse(state.saved)
+        coVerify(exactly = 0) { productRepository.saveProductWithLists(any()) }
     }
 
     @Test
@@ -168,34 +159,12 @@ class AddProductViewModelTest {
         advanceUntilIdle()
         viewModel.onNameChange("Test Product")
         viewModel.selectList("l2")
-
         viewModel.reset()
 
         val state = viewModel.uiState.value
         assertEquals("", state.name)
-        // 每次打开添加页都从默认清单开始
         assertEquals(listOf(DEFAULT_LIST_ID), state.selectedListIds)
-        // 可选清单来自仓库 Flow，重置后不会再发一次，必须保留，否则「加入清单」区块消失
         assertEquals(listOf(DEFAULT_LIST_ID), state.availableLists.map { it.id })
-    }
-
-    @Test
-    fun `save with name and reason saves both`() = runTest {
-        viewModel.onNameChange("Test Product")
-        viewModel.onReasonChange("旧键盘坏了")
-        viewModel.save()
-        advanceUntilIdle()
-
-        val captured = slot<Product>()
-        coVerify { saveProductUseCase.insert(capture(captured)) }
-        assertEquals("Test Product", captured.captured.title)
-        assertEquals("旧键盘坏了", captured.captured.reason)
-        assertEquals(ProductStatus.CAPTURED, captured.captured.status)
-    }
-
-    @Test
-    fun `hasInput 初始状态为 false`() {
-        assertFalse(viewModel.uiState.value.hasInput())
     }
 
     @Test
@@ -213,24 +182,10 @@ class AddProductViewModelTest {
     }
 
     @Test
-    fun `加入清单为单选 选中新清单会替换当前选择`() {
-        viewModel.selectList("l2")
-        assertEquals(listOf("l2"), viewModel.uiState.value.selectedListIds)
-
-        viewModel.selectList("l3")
-        assertEquals(listOf("l3"), viewModel.uiState.value.selectedListIds)
-
-        // 重复点击已选清单仍保留该项（至少一个清单）
-        viewModel.selectList("l3")
-        assertEquals(listOf("l3"), viewModel.uiState.value.selectedListIds)
-    }
-
-    @Test
     fun `hasInput 从清单详情进入带来的默认清单不算输入`() {
         viewModel.setDefaultListId("l1")
         assertFalse(viewModel.uiState.value.hasInput())
 
-        // 在来源清单基础上再改动清单选择则算输入
         viewModel.selectList("default")
         assertTrue(viewModel.uiState.value.hasInput())
     }
@@ -238,7 +193,7 @@ class AddProductViewModelTest {
     @Test
     fun `保存进行中忽略切换清单`() = runTest {
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
-        coEvery { saveProductUseCase.insert(any()) } coAnswers { gate.await() }
+        coEvery { productRepository.saveProductWithLists(any()) } coAnswers { gate.await() }
         viewModel.onNameChange("Test Product")
         viewModel.save()
         runCurrent()
@@ -248,5 +203,74 @@ class AddProductViewModelTest {
 
         gate.complete(Unit)
         advanceUntilIdle()
+    }
+
+    @Test
+    fun `prefillFromShare 预填标题平台链接并默认归入再想想7天冷静期`() = runTest {
+        viewModel.prefillFromShare(
+            ParsedShareProduct(
+                title = "索尼 WH-1000XM5",
+                url = "https://item.jd.com/10001234.html",
+                platform = "京东",
+            )
+        )
+        val state = viewModel.uiState.value
+        assertEquals(PurchaseIntent.WANT, state.intent)
+        assertEquals("索尼 WH-1000XM5", state.name)
+        assertEquals("https://item.jd.com/10001234.html", state.url)
+        assertEquals("京东", state.platform)
+        assertEquals(7, state.coolingDays)
+        assertTrue(state.fromShare)
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        val captured = slot<Product>()
+        coVerify { productRepository.saveProductWithLists(capture(captured)) }
+        assertEquals(PurchaseIntent.WANT, captured.captured.intent)
+        assertEquals(ProductStatus.COOLING, captured.captured.status)
+        assertEquals("京东", captured.captured.platform)
+        assertEquals("https://item.jd.com/10001234.html", captured.captured.url)
+    }
+
+    @Test
+    fun `非法商品链接阻止保存并给出提示`() = runTest {
+        viewModel.onNameChange("测试商品")
+        viewModel.onUrlChange("not-a-valid-url")
+        assertNotNull(viewModel.uiState.value.urlError)
+
+        viewModel.save()
+        advanceUntilIdle()
+        coVerify(exactly = 0) { productRepository.saveProductWithLists(any()) }
+    }
+
+    @Test
+    fun `再想想快记绑定购物节时固定保存发生日期并进入 WAITING_FESTIVAL`() = runTest {
+        advanceUntilIdle()
+        viewModel.onIntentChange(PurchaseIntent.WANT)
+        viewModel.onCoolingDaysChange(null)
+        viewModel.onNameChange("显示器")
+        viewModel.onFestivalChange("f_618")
+        assertTrue(viewModel.uiState.value.hasInput())
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        val captured = slot<Product>()
+        coVerify { productRepository.saveProductWithLists(capture(captured)) }
+        assertEquals("f_618", captured.captured.festivalId)
+        assertEquals("2099-06-18", captured.captured.festivalDate)
+        assertEquals(ProductStatus.WAITING_FESTIVAL, captured.captured.status)
+    }
+
+    @Test
+    fun `切回需要买时自动清空已选购物节`() = runTest {
+        advanceUntilIdle()
+        viewModel.onIntentChange(PurchaseIntent.WANT)
+        viewModel.onFestivalChange("f_618")
+        assertEquals("f_618", viewModel.uiState.value.selectedFestivalId)
+
+        viewModel.onIntentChange(PurchaseIntent.NEED)
+        assertNull(viewModel.uiState.value.selectedFestivalId)
     }
 }

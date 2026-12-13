@@ -25,6 +25,7 @@ import com.buylater.domain.model.isTerminal
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductStatus
+import com.buylater.domain.model.PurchaseIntent
 import com.buylater.domain.model.ShoppingFestival
 import com.buylater.ui.shared.form.formSheetContentChrome
 import java.time.Instant
@@ -56,6 +57,7 @@ private val ProductBaselineSaver = listSaver<Product, String>(
             it.purchasedPrice?.toString().orEmpty(),
             it.abandonedReason.orEmpty(),
             it.festivalDate.orEmpty(),
+            it.intent.id,
         )
     },
     restore = {
@@ -84,6 +86,7 @@ private val ProductBaselineSaver = listSaver<Product, String>(
             purchasedPrice = it[21].toDoubleOrNull(),
             abandonedReason = it[22].ifEmpty { null },
             festivalDate = it[23].ifEmpty { null },
+            intent = PurchaseIntent.fromId(it.getOrNull(24)),
         )
     },
 )
@@ -94,7 +97,7 @@ private val ProductEditFormSaver = listSaver<ProductEditFormState, String>(
             it.title, it.reason, it.categoryId, it.priority.id, it.currentPrice,
             it.targetPrice, it.festivalId.orEmpty(), it.reminderDate, it.platform, it.url, it.note,
             Json.encodeToString(it.listIds), it.tags, it.seriesName, it.coolingDays?.toString().orEmpty(),
-            it.coolingChanged.toString(), it.festivalDate.orEmpty(),
+            it.coolingChanged.toString(), it.festivalDate.orEmpty(), it.intent.id,
         )
     },
     restore = {
@@ -102,7 +105,7 @@ private val ProductEditFormSaver = listSaver<ProductEditFormState, String>(
             it[0], it[1], it[2], Priority.fromId(it[3]), it[4], it[5],
             it[6].ifEmpty { null }, it[7], it[8], it[9], it[10],
             Json.decodeFromString<List<String>>(it[11]), it[12], it[13], it[14].toIntOrNull(),
-            it[15].toBoolean(), it[16].ifEmpty { null },
+            it[15].toBoolean(), it[16].ifEmpty { null }, PurchaseIntent.fromId(it.getOrNull(17)),
         )
     },
 )

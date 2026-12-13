@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents working in this repository.
 
 ## 项目定位
 
-BuyLater — 个人购物计划管理 Android App。帮助用户记录"想买但暂时不买"的商品，在购物节、降价时提醒决策。定位为"反购物车"：不是帮你买得更划算，而是帮你判断该不该买。
+BuyLater — 个人消费清单 Android App。核心定位：**先分清「需要买（Need）」和「再想想（Want）」，刚需不遗漏，冲动缓一缓**。跨平台无噪音地收拢日常刚需补货与愿望种草，在冷静期、降价、购物节或提醒日期到期时辅助理性决策。
 
 ## 环境要求
 
@@ -55,7 +55,7 @@ data/ (Room Entity/DAO + Repo 实现 + Hilt DI)
 **关键约定**:
 - Repository 接口（`ProductRepository` / `ShoppingListRepository` / `FestivalRepository`）在 `domain/repository/`，实现类（`*Impl`）在 `data/repository/`
 - ViewModel 通过 `@HiltViewModel @Inject constructor(...)` 注入
-- use case 只在**有真实逻辑**时保留（如 `ExecuteProductActionUseCase`、`SaveProductUseCase`、`CreateListUseCase`）；一行转发的薄封装不要新增，ViewModel 直接注入 Repository 即可
+- use case 只在**有真实逻辑**时保留（如 `ExecuteProductActionUseCase`、`CreateListUseCase`）；一行转发的薄封装不要新增，ViewModel 直接注入 Repository 即可（原 `SaveProductUseCase` 已删除，直接调 `ProductRepository.saveProductWithLists`）
 - 把 Flow 转成热流用 `StateFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), initialValue)`；不要手写 `MutableStateFlow + collect { _state.value = it }`（需要在数据更新时保留瞬态 UI 字段的场景除外，用 `combine { ... _uiState.value.copy(...) }.collect` 模式）
 - 派生数据（过滤/分组/统计）在 ViewModel 里算一次存进 UiState，不要在 Compose 重组期间重复计算
 - `ProductMapper.kt` 中 `ProductEntity.toDomain()` 和 `Product.toEntity()` 做映射
@@ -64,30 +64,29 @@ data/ (Room Entity/DAO + Repo 实现 + Hilt DI)
 
 ## 主题系统
 
-设计系统在 `core/theme/`，为陶土暖色系（自然主义风格），支持浅色/深色双主题：
+设计系统在 `core/theme/`，为**方向 A · 清爽瑞士工具风（Calm Utility）**，支持浅色/深色双主题：
 
-- **颜色**（`Color.kt`）：`AppColors` 数据类集中定义全部令牌，`LightAppColors` / `DarkAppColors` 两份实例经 `LocalAppColors`（CompositionLocal）按主题提供。调用点使用 `App*` 顶层 `@Composable` getter，写法不变、自动随主题切换：
-  - `AppWarmBg`（页面背景）/ `AppCardBg`（卡片背景）/ `AppSubtleBg`（弱强调背景）/ `AppDisabledBg`（禁用背景）
-  - `AppFg`（主文字）/ `AppFgSecondary`（次级）/ `AppFgMuted`（更弱）
-  - `AppAccent`（主强调色：浅色 `0xFFC65F3A` 陶土色 / 深色 `0xFFE08F72`）/ `AppAccentStrong`
-  - `AppBorder` / `AppBorderSubtle`（分割线）
+- **颜色**（`Color.kt`）：`AppColors` 数据类集中定义全部令牌，`LightAppColors` / `DarkAppColors` 两份实例经 `LocalAppColors`（CompositionLocal）按主题提供。调用点使用 `App*` 顶层 `@Composable` getter，自动随主题切换：
+  - `AppWarmBg`（页面背景：浅 `#F7F8FA` / 深 `#111317`）/ `AppCardBg`（分组卡片：浅 `#FFFFFF` / 深 `#1B1E24`）/ `AppSubtleBg`（弱强调背景）/ `AppDisabledBg`（禁用背景）
+  - `AppFg`（主文字：浅 `#181A1F` / 深 `#F2F4F7`）/ `AppFgSecondary`（次级）/ `AppFgMuted`（更弱）
+  - **双轨语义强调色**：`AppNeedAccent` / `AppNeedSubtleBg`（「需要买」深松绿：浅 `#2E6F5E` / 深 `#5BB49C`）；`AppWantAccent` / `AppWantSubtleBg`（「再想想」暖琥珀：浅 `#D96B38` / 深 `#EE8D5E`）；`AppDestructive`（独立危险红：浅 `#C94A4A` / 深 `#E57373`）；`AppAccent` / `AppAccentStrong` 映射至暖琥珀
+  - `AppBorder` / `AppBorderSubtle`（外描边与组内分割线）
   - `AppStatusAttention` / `AppStatusDot`（状态点）
-- **字号与字族**（`Type.kt`）：`AppTypography` 为 Material3 Typography 全集；字族按原型分三族——标题档（`display*`/`headline*`）用衬线 `AppDisplayFontFamily`（= `FontFamily.Serif` 系统回退），正文/标签档（`title*`/`body*`/`label*`）用无衬线 `AppBodyFontFamily`，数字用等宽 `AppMonoFontFamily`。Android 无内置衬线中文字体，中文 glyph 在多数 ROM 上仍会回退到系统默认黑体；当前未提供、下载或内置字体资产。若后续引入 Noto Serif SC 等字体，必须先确认字体授权、实际字体包来源与版本，并评估 APK/AAB 体积、下载字体失败回退和各厂商 ROM 渲染体验。常用 `displaySmall` 22sp（页面标题）、`headlineMedium` 20sp Medium（区块标题）、`bodyLarge` 17sp / `bodyMedium` 15sp（正文）、`labelMedium` 12sp / `labelSmall` 11sp（标签、底部导航）。等宽数字令牌：`TextStyle.withTabularNumbers()`（等宽 + tnum）及现成档位 `AppNumBadge` 11sp（徽标计数）/ `AppNumLabel` 12sp（计数/日期/eyebrow）/ `AppNumValue` 14sp（信息行数值）/ `AppDisplayHero` 60sp 衬线（购物节倒计时）；价格/日期/倒计时/计数一律用这些，不要手写 `FontFamily.Monospace`
-- **圆角**（`Shape.kt`）：`AppShapes`（8/12/18/20/24 dp）+ 专用常量 `CardCorner` 20dp（卡片）、`SheetCorner` 28dp（底部弹窗）、`PillCorner` 22dp（胶囊）、`SmallPillCorner` 14dp（小 pill/Tab）、`IconTileCorner` 14dp（图标底色块）、`DockCorner` 32dp（底部导航 dock）、`CapsuleShape`（50% 全圆胶囊，原型 pill/chip/toast 的 999px 语义）。**不要在业务文件里再定义圆角别名常量或硬编码数值**，直接用这些令牌；正圆用 `CircleShape`
+- **字号与字族**（`Type.kt`）：`AppTypography` 为 Material3 Typography 全集；标题与正文统一使用系统无衬线 `FontFamily.Default`（放弃 Android 中文失效的 `FontFamily.Serif`，靠 `SemiBold`/`Medium`/`Regular` 字重与字号阶梯拉层级）；数字统一使用等宽 `AppMonoFontFamily` + `tnum`（`AppNumBadge` 11sp / `AppNumLabel` 12sp / `AppNumValue` 14sp / `AppDisplayHero` 60sp）；价格/日期/倒计时/计数一律用这些令牌，不要手写 `FontFamily.Monospace`
+- **圆角**（`Shape.kt`）：`AppShapes`（6/10/14/16/24 dp）+ 专用常量 `CardCorner` 16dp（分组卡片）、`SheetCorner` 24dp（底部弹窗）、`PillCorner` 18dp（胶囊）、`SmallPillCorner` 12dp（小 pill/分段开关）、`SearchBarCorner` 12dp（搜索栏）、`IconTileCorner` 10dp（图标底色块）、`DockCorner` 24dp、`CapsuleShape`（50% 全圆胶囊）。**不要在业务文件里再定义圆角别名常量或硬编码数值**；正圆用 `CircleShape`
 - **深色主题**：已支持。设置页可切换 SYSTEM / LIGHT / DARK（`SettingsPreferences.ThemeMode`），`AppTheme` 据此提供对应 `AppColors`
-- **M3 容器槽位**：`surfaceContainerLow` / `surfaceContainerHigh` / `surfaceContainerHighest` 已在 `Theme.kt` 映射为暖白/暖灰层级，供 M3 组件自身（`AlertDialog`、`DatePicker` 等）取容器色；业务代码仍用 `AppCardBg` 等令牌，不要直接读 M3 的 `surface*`
-- **设计基准同步**：`前端设计/opendesign/` 是现行设计基准；其中 token 与组件变化必须同步更新本节主题系统和下方核心 UI 组件文档。
-- 状态色**不做**深浅两套映射：`StatusChip` 按"是否需要关注"使用 `AppAccentStrong` / `AppFgMuted` 两种呈现（曾经的 `StatusColors.kt` 与 `ProductStatus.color` 已删除，不要再引入第二套状态色）
+- **M3 容器槽位**：`surfaceContainerLow` / `surfaceContainerHigh` / `surfaceContainerHighest` 已在 `Theme.kt` 映射为中性冷灰/深石板层级，供 M3 组件自身（`AlertDialog`、`DatePicker` 等）取容器色；业务代码仍用 `AppCardBg` 等令牌
+- 状态色**不做**深浅两套映射：`StatusChip` 按"是否需要关注"使用 `AppAccentStrong` / `AppFgMuted` 两种呈现（曾经的 `StatusColors.kt` 与 `ProductStatus.color` 已删除）
 
 ## 核心 UI 组件
 
 `core/design/` 目录是可复用组件库，修改前请先检查：
 - `StatusChip(status)` — 状态胶囊标签，展示三档简化文案（`ProductStatus.simpleDisplayName`：记录中/等待中/该做决定了/已购买/已放弃）；9 状态枚举的完整 `displayName` 仅用于筛选等内部语义场景
 - `SelectablePill(label, selected, onClick, modifier, bordered, selectedContainerColor, leadingDotColor)`（`SelectablePill.kt`）— **全项目唯一的可选 pill**（快速标签、筛选面板、表单选项共用）；商品与清单筛选直接复用它
-- `Modifier.cardChrome()`（`CardChrome.kt`）— 卡片标准外壳：20dp 圆角 + 1dp 暖灰描边 + 卡片背景，无阴影；卡片内边距用 `Dimens.CardPadding`
+- `Modifier.cardChrome()`（`CardChrome.kt`）— 卡片标准外壳：`CardCorner`（16dp）圆角 + 1dp 暖灰描边 + 卡片背景，无阴影；卡片内边距用 `Dimens.CardPadding`
 - `Dimens`（`Dimens.kt`）— 布局尺寸令牌：`DockHeight` / `DockBottomOffset` / `DockHorizontalMargin` / `BottomDockClearance` / `TopActionSize`（顶部图标按钮）/ `CardPadding` / `DetailSectionCardPadding` / `DetailActionBarTopPadding` / `DetailActionBarBottomPadding` / `DetailContentTopPadding` / `DetailContentBottomPadding` / `TouchTarget`（通用最小触控区：色块等视觉小目标用它的容器撑开点击范围）/ `FabSize` / `ProductTileSize` / `StatusDotSize` / `BudgetBarHeight`
 - `ProductRow(product, onClick, showStatusChip)` — 商品列表行；`showStatusChip = false` 时隐藏状态点与状态文案（概览页等已在外层展示状态的场景用）
-- `ProductCategoryIcon(categoryId, modifier)`（`ProductCategoryIcon.kt`）— 现有 `ProductCategory` 领域分类的唯一 drawable 映射；11 个内置分类各用独立、可 tint 的 1.6dp 描边 vector，列表、详情、搜索等商品入口统一复用。表单/筛选若按既有设计显示 emoji，继续使用 `ProductCategory.emoji`，不要另建图标映射
+- `ProductCategoryIcon(categoryId, modifier)`（`ProductCategoryIcon.kt`）— 现有 `ProductCategory` 领域分类的唯一 drawable 映射；11 个内置分类各用独立、可 tint 的 1.6dp 描边 vector，列表、详情、搜索等商品入口统一复用（原未使用的 `ProductCategory.emoji` 已删除）
 - `AppSearchBar(query, onQueryChange)` — 搜索输入框（`SearchBar.kt`）：暖白卡面 + 常态 1dp 暖灰边框，无投影；聚焦态用 `AppFgSecondary` 的 2dp 平面 focus ring，不得重新引入卡片阴影
 - `EmptyState(...)` — 空状态占位
 - `BudgetBar(percentage)` — 预算进度条
@@ -105,25 +104,23 @@ data/ (Room Entity/DAO + Repo 实现 + Hilt DI)
 
 表单输入组件在 `ui/add/AddSheetComponents.kt`（`FormSheetHeader` / `AppTextField` / `PrimaryButton` / `SecondaryButton` / `FieldBlock`），详情页编辑弹窗、商品筛选面板与清单编辑弹窗也复用它们；选项 pill 一律用 `core/design` 的 `SelectablePill`。
 
-共享表单块在 `ui/shared/form/ProductFormFields.kt`（`CategoryFieldBlock` / `PriorityFieldBlock` / `PriceFieldsBlock` / `FestivalPillsBlock` / `ReminderDateField` / `MoreFieldsBlocks` 等），添加商品流程与详情页编辑弹窗按需复用（前者用 `CategoryFieldBlock` / `PriorityFieldBlock` / `ReminderDateField` / `ListSelectionFieldBlock`，`PriceFieldsBlock` / `FestivalPillsBlock` / `MoreFieldsBlocks` 目前只在编辑弹窗里出现）；`PriceFieldsBlock` 固定渲染"当前价 + 目标价"两个字段（两者同时给出才能算出"是否已到目标价"，**不要再给它加 `showCurrentPrice` 之类只显示一半的开关**；当前只有详情页编辑弹窗在用，添加流程用的是 `AddProductSteps.kt` 里的单个"目标价格"字段），`FestivalPillsBlock` / `CategoryFieldBlock` / `ListSelectionFieldBlock` 只负责平铺选项（**不要在这些块里再套一层"更多"**）；`CategoryFieldBlock` 开启 `allowCustomInput` 时，"自定义类型"入口是同一行 `FlowRow` 里的最后一颗 pill（`+ 自定义类型`），点开后就地换成输入框（`weight(1f)` 占满余下宽度），**不要挪到 `FlowRow` 下面另起一行**。输入校验与日期工具在 `core/util`：`validatePriceInput`（`PriceFormatter.kt`，非法输入返回 null）、`parseReminderDate` / `localDateFromPickerMillis`（`DateFormatter.kt`）；另有 `formatFestivalDate` / `formatDate` / `formatShortDate` / `relativeTime`（`DateFormatter.kt`）、`formatPrice` / `formatEventPrice`（`PriceFormatter.kt`）、`calculateCooling`（`CoolingCalculator.kt`）与 `firstDisplayChar`（`TextFormatter.kt`）。
+共享表单块在 `ui/shared/form/ProductFormFields.kt`（`CategoryFieldBlock` / `PriorityFieldBlock` / `CoolingPeriodFieldBlock` / `PriceFieldsBlock` / `FestivalPillsBlock` / `ReminderDateField` / `MoreFieldsBlocks` 等），添加商品流程与详情页编辑弹窗按需复用（前者用 `CoolingPeriodFieldBlock` / `CategoryFieldBlock` / `PriorityFieldBlock` / `ReminderDateField` / `ListSelectionFieldBlock`，`PriceFieldsBlock` / `FestivalPillsBlock` / `MoreFieldsBlocks` 目前只在编辑弹窗里出现）；`PriceFieldsBlock` 固定渲染"当前价 + 目标价"两个字段（两者同时给出才能算出"是否已到目标价"，**不要再给它加 `showCurrentPrice` 之类只显示一半的开关**；当前只有详情页编辑弹窗在用，添加流程用的是 `AddProductSteps.kt` 里的单个"目标价格"字段），`FestivalPillsBlock` / `CategoryFieldBlock` / `ListSelectionFieldBlock` 只负责平铺选项（**不要在这些块里再套一层"更多"**）；`CategoryFieldBlock` 开启 `allowCustomInput` 时，"自定义类型"入口是同一行 `FlowRow` 里的最后一颗 pill（`+ 自定义类型`），点开后就地换成输入框（`weight(1f)` 占满余下宽度），**不要挪到 `FlowRow` 下面另起一行**。输入校验与工具在 `core/util`：`validatePriceInput`（`PriceFormatter.kt`，非法输入返回 null）、`parseReminderDate` / `localDateFromPickerMillis`（`DateFormatter.kt`）、`parseSharedProduct`（`ShareTextParser.kt`，解析系统分享文本的 URL/平台/标题）；另有 `formatFestivalDate` / `formatDate` / `formatShortDate` / `relativeTime`（`DateFormatter.kt`）、`formatPrice` / `formatEventPrice`（`PriceFormatter.kt`）、`calculateCooling`（`CoolingCalculator.kt`）与 `firstDisplayChar`（`TextFormatter.kt`）。
 
 ## 导航结构
 
-`ui/shared/navigation/MainScaffold.kt` 是根组件（签名 `MainScaffold(notificationProductId, notificationRequestId, onNotificationHandled)`，非空时用于从通知深链跳转到对应商品详情），包含：
-- `BottomBar`：三 Tab（概览 → 商品 → 搜索），图标为 `res/drawable/` 下的 `ic_lists.xml` / `ic_products.xml` / `ic_search.xml` 矢量图；选中态为图标回弹缩放 + 着色，**无选中指示条**（有意用裸 `clickable(indication = null)`，避免叠加按压反馈）
-- `NavHost`：六个路由（定义在 `ui/shared/navigation/Screen.kt`）：
-  `lists` / `products` / `search` / `detail/{productId}` / `listDetail/{listId}` / `settings`
-  - `lists`（首屏，展示名“概览”）：待决策预览前 3 件（购买可填成交价、推迟 7 天、放弃）→ 我的清单两列入口 → 等待预览前 3 件 → 下个购物节 → 去重后的其他最近记录前 3 件。待决策和等待有查看全部入口，明确重置商品页旧筛选。无关联商品时购物节降为信息行。全为终态时提示“暂时没有待办计划”，不再暗示数据丢失。
-  - `listDetail`：清单详情（`ListDetailScreen` + `ListDetailViewModel`），顶部栏是「返回 + 筛选 + 编辑清单」；**页面自带的 `+` FAB 直接打开 `AddProductSheet`（默认预选本清单），不经添加选择面板**（全局 FAB 只在三个顶层 Tab 显示）；商品可按**优先级**与**商品类型**筛选：`ListFilterSheet`（`ui/lists/`）两组各自单选（"全部"即不筛），商品类型只铺**该清单里已经有商品的类型**（枚举按定义顺序、自定义类型去 `custom_` 前缀后排在后面，见 `ListDetailViewModel.presentCategories`），不列空类型；筛选条件、结果与决策分区（`activePriorityFilter` / `activeCategoryFilter` / `sortedProducts` / `decisionProducts` / `restProducts`）都在 `ListDetailViewModel` 里算好，筛选只影响展示列表，头部「N 件商品」与预算仍是整份清单的口径
-  - `products`：全部商品含活跃和历史，标题明确各自数量；筛选后显示匹配数和筛选数量。筛选平铺状态、清单、类型、计划价、优先级、购物节，底部只有一个清除入口和完成按钮。清单选项（含未分类）用 OR 合并，不同筛选组用 AND；失效 ID 自动清理。价格筛选/排序/预算共用 `Product.plannedPrice`（目标价优先，未填则当前价）。分区为“待决策/其余”，不声称本周窗口。
-  - `search`：全局搜索页（`ui/search/`），内存搜索商品（title/note/reason、类型、平台、标签、系列，**含全部状态**；状态经合并购物节与当前时间重算，清单计数仅活跃）与清单（name/description），进入页面不自动弹键盘（用户点击搜索框后再弹出）；空查询时展示"最近搜索"历史（`data/local/SearchHistoryStore.kt`，SharedPreferences + kotlinx.serialization 持久化，点击搜索结果时记录，去重、最多 8 条，可清空）
-- FAB：三个顶层 Tab 显示全局添加选择（新建清单使用轻量的 `CreateListViewModel`，不重复实例化 `ListsViewModel`）；清单详情的 + 直接打开商品表单并预选来源清单。添加商品为单页表单，固定标题/关闭/保存，中间滚动；名称、目标价、动机、全部内置类型及自定义类型、优先级、可清除的提醒日期、清单归属依次展示。目标价错误时保存禁用；提交中禁止编辑、关闭与重复提交。默认归入默认清单，`reset()` 保留 `availableLists`；即使清单列表为空，也保留新建清单入口。内联新建清单成功才关闭对话框，失败保留输入。保存成功即关闭，不再强制停留成功页。
+`ui/shared/navigation/MainScaffold.kt` 是根组件（签名含通知深链参数 `notificationProductId`/`notificationRequestId`/`onNotificationHandled` 与系统分享快速录入参数 `sharedProduct`/`shareRequestId`/`onShareHandled`），包含：
+- `AppBottomBar`：贴底轻量 **2 Tab（清单 → 记录）**，纯白/深石板底 + 1dp 顶细线，图标为 `ic_lists.xml` / `ic_products.xml`；取消独立「搜索」Tab（搜索收进清单与记录页顶栏原地展开）。
+- `NavHost`：五个路由（定义在 `ui/shared/navigation/Screen.kt`）：`lists` / `products` / `detail/{productId}` / `listDetail/{listId}` / `settings`
+  - `lists`（首屏，展示名「清单」）：**双轨分段切换**——顶部左右双轨汇总切换卡（「需要买」松绿件数与预估总价 ｜ 「再想想」琥珀件数、待定计数与计划总价）→ 单行横向场景清单胶囊（`全部` + 清单 + `+ 新建清单`）→ 按轨道差异化列表：「需要买」轨用 `GroupedListCard` + `NeedCheckRow`（左侧圆形勾选框一键标已买 + Snackbar 撤销）；「再想想」轨展示紧凑购物节横幅（可点筛选）+ 独立「该做决定了」决策卡（再缓 7 天 / 买了 / 放弃确认弹窗）+ `GroupedListCard` + `WantItemRow`（人话展示等待原因与倒计时）。
+  - `products`（Tab 2，展示名「记录」）：顶部「理性消费复盘」双列卡（放弃省下金额 + 冷静后放弃率 ｜ 买下花费金额，未知价诚实单列）+ 3 胶囊筛选（`全部` / `已买下` / `已放弃`）+ 原地搜索 + `GroupedListCard` 历史记录列表。原 `ProductFilterPanel` / `FilterPreferences` 与独立 `SearchScreen` / `SearchHistoryStore` 已移除。
+  - `listDetail`：清单详情（`ListDetailScreen` + `ListDetailViewModel`），支持活跃/历史切换、临时排序、按优先级与类型筛选、预算统计与编辑/删除清单，自带 `+` FAB 预选本清单。
+- FAB 与渐进式快记：顶层 Tab 点击 `+` **直接打开渐进式贴键盘快记弹窗 `AddProductSheet`**（原 `AddChooserSheet` 已删除），默认跟随主屏当前选中的轨道（`initialIntent`）；系统分享（`ACTION_SEND` `text/plain`）经 `ShareTextParser` 预填并默认归入「再想想 + 7 天冷静期」。顶行 `[ 需要买 | 再想想 ]` 分段开关，核心区仅保留名称、价格（需要买存 `currentPrice` / 再想想存 `targetPrice`）、冷静期（仅再想想显示）与单行清单胶囊；动机、平台、链接、提醒日期、分类、优先级按需展开。
 - 新建/编辑清单与商品共用固定 90% 高度表单外壳、IME 留白和关闭入口。顺序为名称、主题色、预算、紧凑预览、默认排序菜单、用途描述。表单使用 Saver 恢复基线与草稿，保存/删除中锁定关闭和修改；失败保留表单。删除仅在成功后返回。
 - 清单详情支持活跃/历史切换与临时排序；头部件数、预算始终为整份清单的活跃口径。预算显示已知计划金额、预算、剩余/超额、未知价件数，不把未知价当成确定的零。商品编辑允许不加入清单；未分类是合法稳定状态，普通保存不会擅自移回默认清单。
 
 **页面动效**：共享元素过渡的空实现与 scope 包装已移除，页面继续使用下述常规过渡。
 
-页面切换过渡：三个底栏 Tab（lists/products/search）之间用淡入淡出（`fadeIn`/`fadeOut`，时长取 `AnimationTokens.fadeIn()`/`tweenStandard()`）；二级页（detail/listDetail/settings/about）用横向滑动 + 淡入淡出（`slideInFromRight` 入场、`slideOutToRight` 返回，时长取 `AnimationTokens.DurationScreen`/`DurationSlow`）。
+页面切换过渡：两个底栏 Tab（lists/products）之间用淡入淡出（`fadeIn`/`fadeOut`，时长取 `AnimationTokens.fadeIn()`/`tweenStandard()`）；二级页（detail/listDetail/settings）用横向滑动 + 淡入淡出（`slideInFromRight` 入场、`slideOutToRight` 返回，时长取 `AnimationTokens.DurationScreen`/`DurationSlow`）。
 
 **顶部间距（insets）**：根 `Scaffold` 把状态栏高度作为 `innerPadding.top` 让给了 NavHost，所以 NavHost 内的页面**不要再自己消耗状态栏**——二级页的 `TopAppBar` 都显式传 `windowInsets = WindowInsets(0, 0, 0, 0)`，否则状态栏间距会被叠加两次（顶栏整体下移一整条状态栏的高度）。顶层 Tab 页没有自己的顶栏，直接吃 NavHost 让出的间距即可；底部 dock 是有意不消费 `innerPadding.bottom` 的（见 FAB 一节）。
 
@@ -141,10 +138,10 @@ data/ (Room Entity/DAO + Repo 实现 + Hilt DI)
 
 ## 购物节自定义系统
 
-- `FestivalDateStore`（SharedPreferences）存储：自定义日期覆盖、内置节软删除标记、自定义节列表（kotlinx.serialization 序列化的 `CustomFestivalEntry`）
-- `FestivalRepository`（接口在 `domain/repository/`，实现 `FestivalRepositoryImpl` 在 data 层）**只读**：`loadPresetFestivals()` 加载混合列表（内置未被删 + 自定义），用户自定义日期优先；内置购物节日期解析到"下一次发生"（滚年），自定义节（id 以 `custom_` 开头）为一次性日期不滚年。`loadPresetFestivalsFlow()` 发射存储变化——需要响应变化的界面订阅它，不要手动重算
+- `FestivalDateStore`（SharedPreferences）存储：自定义日期覆盖、内置节软删除标记、自定义节列表（kotlinx.serialization 序列化的 `CustomFestivalEntry`），提供读写与 `snapshot()`/`restore()`/`resetPresetOverrides()` 方法
+- `FestivalRepository`（接口在 `domain/repository/`，实现 `FestivalRepositoryImpl` 在 data 层）：`loadPresetFestivals()` 加载混合列表（内置未被删 + 自定义），用户自定义日期优先；内置购物节日期解析到"下一次发生"（滚年），自定义节（id 以 `custom_` 开头）为一次性日期不滚年。`loadPresetFestivalsFlow()` 发射存储变化——需要响应变化的界面订阅它，不要手动重算；写入接口（`updateFestivalDate` / `addCustomFestival` / `deleteFestival` / `resetPresetFestivals`）写入后均自动调用 `refresh()` 广播最新列表
 - 节日日期在 UI 上可见：添加/编辑/筛选面板的节日 pill 与详情页信息行均显示"名称 · M月d日"，格式化用 `core/util/DateFormatter.kt` 的 `formatFestivalDate`
-- ⚠️ 自定义节的写入 API（`addCustomFestival` / `updateFestivalDate` / `deleteFestival`）与 `FestivalDateStore` 的写方法已删除，读取侧与 `snapshot()` / `restore()`（备份导出/恢复用）保留：持久化的自定义节数据仍会被读取和备份，但应用内**无法新增/修改/删除**自定义节；如需恢复管理能力，要在 data 层补回写方法并在界面层加入口
+- 设置页「偏好」提供「购物节日期」入口（`FestivalManageSheet`），支持修改内置/自定义节日期、添加自定义购物节、移除节日以及「恢复内置默认」（保留自定义节）
 - ⚠️ 自定义购物节的持久化依赖 kotlinx.serialization **编译器插件**（`org.jetbrains.kotlin.plugin.serialization`）。插件缺失时 `@Serializable` 不会生成 serializer，运行时才抛异常（曾被静默吞掉导致自定义购物节丢失）
 
 ## 数据模型
@@ -156,19 +153,15 @@ data/ (Room Entity/DAO + Repo 实现 + Hilt DI)
 - `ShoppingFestival` — 购物节（id, name, date, color）；内置节定义与滚年计算在同文件
 - `CustomFestivalEntry` — 自定义购物节的持久化条目（@Serializable）
 - `ShoppingList` — 清单（含 `ListSortRule` 排序规则，`rule.sort(products)` 是唯一的排序实现）
-- `ProductCategory` — 枚举：GAME_CART/DIGITAL_GAME/DLC/GAME_CONSOLE/GAME_ACCESSORY/DIGITAL/PERIPHERAL/COLLECTIBLE/DAILY/FOOD/OTHER（自带 `emoji`，不要再写第二份 id→emoji 映射）
+- `ProductCategory` — 枚举：GAME_CART/DIGITAL_GAME/DLC/GAME_CONSOLE/GAME_ACCESSORY/DIGITAL/PERIPHERAL/COLLECTIBLE/DAILY/FOOD/OTHER（图标统一走 `ProductCategoryIcon`）
 - 规则型模型：`DecisionPartition`（`partitionDecisionDue`：把商品划分为"待决策 + 其余"两层，互斥）、`ProductActions`（详情页操作：至多 1 个主按钮，次操作 ≤2 个时平铺为文字按钮、超过 2 个收进"更多"菜单（`DropdownMenu`）；`DeleteProduct` 在所有状态可用，编辑条件走 TopBar 入口不在操作列表中；CAPTURED 状态以冷静 7 天为主操作，购买记录作为次操作可达。曾经的 `SmartGroups` / `HomeSections` / `MonthlyDecisionReview` / `ReviewStats` 已随分组与首页改造一并删除
 
-注：`Budget` 领域模型已删除，`BudgetEntity` 表仍然保留（勿在迁移中删表），但 `BudgetDao` 已删除（`data/local/dao/` 现只剩 `ProductDao.kt` / `ShoppingListDao.kt`）。`Product.purchaseStrategy` / `Product.budgetGroupId` / `Product.lastActionAt` 也已从领域层移除（DB 列保留以兼容 schema：purchaseStrategy/budgetGroupId 映射时恒为 null，lastActionAt 的 toDomain 忽略、toEntity 写出恒定值 createdAt；`ProductDao.updateStatus` 仍写该列，后台 Worker 在用）。
-
-Room 实体在 `data/local/entity/`，通过 `ProductMapper.kt` 的扩展函数与 domain 模型互转。实体同时用于 JSON 备份，因此**新增字段必须给默认值**（否则旧备份解析失败）。
-
-数据库版本迁移：当前 version=10，迁移链 `MIGRATION_2_3` → `3_4` → `4_5` → `5_6` → `6_7` → `7_8` → `8_9` → `9_10` 完整（均在 `AppDatabase.kt` 中），迁移测试在 `AppDatabaseMigrationTest.kt` 中**执行真实的 Migration 对象**（通过 `JdbcSupportDatabase` 把 sqlite-jdbc 连接包装成 `SupportSQLiteDatabase`）。升级数据库时新增 migration、更新 version、补测试，并保证链条连续。
+注：旧版 `BudgetEntity` 僵尸表、`purchaseStrategy`/`budgetGroupId`/`lastActionAt` 废弃列与 v2→v10 历史迁移已清空。数据库已重置为干净的 **Room version=1**（`buylater_v2.db`，3 张表：`products` / `shopping_lists` / `product_list_cross_ref`，其中 `products` 新增 `intent` 列表示 `PurchaseIntent.NEED`/`WANT`），`onCreate` 插入默认清单；JSON 备份升级至 v4 并兼容 v1–v3 缺省 `intent` 回落 `"want"`。
 
 ## 其他功能入口
 
-- **详情页“编辑商品”**：固定标题/关闭/保存，中间直接展开商品信息、决策条件、补充记录；减少分段编号和重复说明。可改清单归属（含未分类）、自定义类型、冷静期、标签和系列；购买记录不因编辑改变。商品链接仅允许完整 http/https URL，无嵌入凭据。草稿支持状态恢复，保存中禁止关闭与重复提交。
-- **设置页**：`ui/settings/`，分「偏好」（主题 SYSTEM/LIGHT/DARK、每日提醒开关）与「数据」（导出备份 / 从备份恢复 / 关于入口）；主题切换经 `SettingsPreferences`（DataStore，从旧 SharedPreferences 一次性迁移）订阅生效，通知开关联动 `ReminderScheduler.setEnabled`
+- **详情页“编辑商品”与快捷改价**：编辑弹窗固定标题/关闭/保存，中间直接展开商品信息、决策条件、补充记录；可改清单归属（含未分类）、自定义类型、冷静期、标签和系列；购买记录不因编辑改变。商品链接仅允许完整 http/https URL，无嵌入凭据。草稿支持状态恢复，保存中禁止关闭与重复提交。非终态且已设目标价或当前价的商品，可在「决策条件」卡片内直接点击「记录当前价 / 更新当前价」弹出快捷改价对话框，保存后即时按合并购物节重算状态。
+- **设置页**：`ui/settings/`，分「偏好」（主题 SYSTEM/LIGHT/DARK、每日提醒开关、购物节日期管理 `FestivalManageSheet`）与「数据」（导出备份 / 从备份恢复 / 关于入口）；主题切换经 `SettingsPreferences`（DataStore，从旧 SharedPreferences 一次性迁移）订阅生效，通知开关联动 `ReminderScheduler.setEnabled`
 - **JSON 备份导出/恢复**：设置页入口，`data/backup/`。`BackupSerializer` 用 kotlinx.serialization 直接映射 Room 实体（无中间 Map 层），负责版本校验与内容校验；备份内容含商品、清单、购物节（`festivalDates`）与设置（`settings` + `preferencesIncluded`），恢复时用 DAO 批量接口在单事务内全量替换；若备份带设置，恢复后同步通知开关。`BackupManager` 负责 SAF 读写
 - **深色主题**：设置页切换 SYSTEM / LIGHT / DARK，见"主题系统"节
 - **全局动效缩放**：`MainActivity.syncMotionScale()` 读取系统 animator/transition/window 三个动画 scale 取最小值写入 `AnimationTokens.motionScale`（由 `mutableFloatStateOf` 驱动，切回前台时可触发重组），跟随系统"移除动画"设置；`onResume` 也会重新同步
@@ -176,7 +169,7 @@ Room 实体在 `data/local/entity/`，通过 `ProductMapper.kt` 的扩展函数�
 
 ## 测试
 
-单元测试在 `app/src/test/`（330 用例；新增测试后以当前 XML 报告为准），使用：
+单元测试在 `app/src/test/`（296 用例；新增测试后以当前 XML 报告为准），使用：
 - JUnit 4 + Coroutines Test
 - MockK（mock Repository / UseCase）
 - Turbine（测试 Flow）
@@ -187,7 +180,7 @@ Room 实体在 `data/local/entity/`，通过 `ProductMapper.kt` 的扩展函数�
 
 ViewModel 测试模式：mock Repository → 创建 ViewModel → `advanceUntilIdle()` 后断言 `uiState`。
 
-UI 测试在 `app/src/androidTest/`（`DesignComponentsTest` / `AddProductFormTest` / `ProductEditFormTest` / `AddEditListSheetTest` / `AppBottomSheetDragTest` / `Migration7To8Test`）：用 `createComposeRule()` + `AppTheme { }` 挂载**纯状态组件**（state 传入、回调改写 state，不依赖 Hilt/ViewModel；`internal` 组件在 androidTest 中可直接访问），断言首屏该显示什么、折叠展开后该出现什么、按钮何时可点；`AppBottomSheetDragTest` 用 `performTouchInput` 的下拉手势断言"拉多远才关弹窗"（短下拉回弹、够远才关闭，并与 `dragScale = 1f` 的默认灵敏度对照）；**需要连接设备/模拟器才能跑**（`connectedDebugAndroidTest`，可按类过滤：`-Pandroid.testInstrumentationRunnerArguments.class=...`，注意 `connectedDebugAndroidTest` 不支持 `--tests`），没有设备时只能验证到 `compileDebugAndroidTestKotlin` 通过。
+UI 测试在 `app/src/androidTest/`（`DesignComponentsTest` / `AddProductFormTest` / `ProductEditFormTest` / `AddEditListSheetTest` / `AppBottomSheetDragTest` / `WorkerWiringTest`）：用 `createComposeRule()` + `AppTheme { }` 挂载**纯状态组件**（state 传入、回调改写 state，不依赖 Hilt/ViewModel；`internal` 组件在 androidTest 中可直接访问），断言首屏该显示什么、折叠展开后该出现什么、按钮何时可点；`AppBottomSheetDragTest` 用 `performTouchInput` 的下拉手势断言"拉多远才关弹窗"（短下拉回弹、够远才关闭，并与 `dragScale = 1f` 的默认灵敏度对照）；**需要连接设备/模拟器才能跑**（`connectedDebugAndroidTest`，可按类过滤：`-Pandroid.testInstrumentationRunnerArguments.class=...`，注意 `connectedDebugAndroidTest` 不支持 `--tests`），没有设备时只能验证到 `compileDebugAndroidTestKotlin` 通过。
 
 ## 依赖版本
 
@@ -200,7 +193,7 @@ UI 测试在 `app/src/androidTest/`（`DesignComponentsTest` / `AddProductFormTe
 - Hilt: 2.57.2（androidx.hilt: 1.3.0；`hiltViewModel` 已全仓迁至 `androidx.hilt.lifecycle.viewmodel.compose` 包）
 - Navigation Compose: 2.9.0（声明 2.8.5 被 hilt-navigation-compose 1.3.0 传递拉高）
 - WorkManager: 2.9.0 + androidx.hilt:hilt-work 1.3.0；Application 使用 HiltWorkerFactory 自定义初始化，见“本地提醒与后台任务”。
-- DataStore Preferences: 1.1.1（`SettingsPreferences` 主题/通知开关、`FilterPreferences` 筛选条件）
+- DataStore Preferences: 1.1.1（`SettingsPreferences` 主题/通知开关）
 - kotlinx.serialization: 1.6.3
 
 ## 文档

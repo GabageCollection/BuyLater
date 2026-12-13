@@ -11,6 +11,8 @@ import com.buylater.data.backup.BackupData
 import com.buylater.data.backup.BackupFormatException
 import com.buylater.data.backup.BackupManager
 import com.buylater.data.local.SettingsPreferences
+import com.buylater.domain.model.ShoppingFestival
+import com.buylater.domain.repository.FestivalRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.*
@@ -29,6 +31,7 @@ data class SettingsUiState(
     val isBusy: Boolean = false,
     val systemNotificationsEnabled: Boolean = false,
     val restorePreview: BackupRestorePreview? = null,
+    val festivals: List<ShoppingFestival> = emptyList(),
 )
 
 data class BackupRestorePreview(
@@ -43,6 +46,7 @@ class SettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val settingsPreferences: SettingsPreferences,
     private val backupManager: BackupManager,
+    private val festivalRepository: FestivalRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -60,6 +64,11 @@ class SettingsViewModel @Inject constructor(
                     it.copy(themeMode = SettingsPreferences.ThemeMode.valueOf(prefs.theme),
                         notificationsEnabled = prefs.notificationsEnabled)
                 }
+            }
+        }
+        viewModelScope.launch {
+            festivalRepository.loadPresetFestivalsFlow().collect { festivals ->
+                _uiState.update { it.copy(festivals = festivals) }
             }
         }
     }
@@ -176,5 +185,35 @@ class SettingsViewModel @Inject constructor(
         if (_uiState.value.isBusy) return
         pendingRestore = null
         _uiState.update { it.copy(restorePreview = null) }
+    }
+
+    fun updateFestivalDate(festivalId: String, date: String) {
+        if (_uiState.value.isBusy) return
+        runCatching { festivalRepository.updateFestivalDate(festivalId, date) }
+            .onSuccess { _events.tryEmit("已更新购物节日期") }
+            .onFailure { _events.tryEmit("日期格式无效，请重试") }
+    }
+
+    fun addCustomFestival(name: String, date: String) {
+        if (_uiState.value.isBusy) return
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        runCatching { festivalRepository.addCustomFestival(trimmed, date) }
+            .onSuccess { _events.tryEmit("已添加「$trimmed」") }
+            .onFailure { _events.tryEmit("添加失败，请检查名称与日期") }
+    }
+
+    fun deleteFestival(festivalId: String) {
+        if (_uiState.value.isBusy) return
+        runCatching { festivalRepository.deleteFestival(festivalId) }
+            .onSuccess { _events.tryEmit("已移除购物节") }
+            .onFailure { _events.tryEmit("移除失败，请重试") }
+    }
+
+    fun resetPresetFestivals() {
+        if (_uiState.value.isBusy) return
+        runCatching { festivalRepository.resetPresetFestivals() }
+            .onSuccess { _events.tryEmit("已恢复内置购物节默认日期") }
+            .onFailure { _events.tryEmit("恢复失败，请重试") }
     }
 }

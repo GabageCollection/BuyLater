@@ -8,6 +8,7 @@ import com.buylater.domain.model.ListSortRule
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductStatus
+import com.buylater.domain.model.PurchaseIntent
 import com.buylater.domain.model.ShoppingList
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
@@ -21,6 +22,7 @@ fun ProductEntity.toDomain(): Product = toDomain(listIds = emptyList())
 fun ProductEntity.toDomain(listIds: List<String>): Product = Product(
     id = id,
     title = title,
+    intent = PurchaseIntent.fromId(intent),
     reason = reason,
     categoryId = categoryId,
     status = ProductStatus.fromId(status),
@@ -50,31 +52,28 @@ fun ProductWithLists.toDomain(): Product = product.toDomain(listIds = lists.map 
 fun Product.toEntity(): ProductEntity = ProductEntity(
     id = id,
     title = title,
+    intent = intent.id,
     reason = reason,
     categoryId = categoryId,
     status = status.id,
     priority = priority.id,
-    purchaseStrategy = null, // 列保留（schema 兼容），领域层已移除该派生字段
     tags = json.encodeToString(tags),
     currentPrice = currentPrice,
     targetPrice = targetPrice,
     platform = platform,
     url = url,
     festivalId = festivalId,
+    festivalDate = festivalDate,
     reminderDate = reminderDate?.toEpochMilli(),
     coolingStartAt = coolingStartAt?.toEpochMilli(),
     coolingEndAt = coolingEndAt?.toEpochMilli(),
     seriesName = seriesName,
-    budgetGroupId = null, // 列保留（schema 兼容），领域层已移除该死字段
     note = note,
     createdAt = createdAt.toEpochMilli(),
     updatedAt = updatedAt.toEpochMilli(),
     purchasedAt = purchasedAt?.toEpochMilli(),
     purchasedPrice = purchasedPrice,
     abandonedReason = abandonedReason,
-    festivalDate = festivalDate,
-    // 列保留（schema/备份兼容），领域层不再读该字段，写出恒定值 createdAt
-    lastActionAt = createdAt.toEpochMilli(),
 )
 
 fun ShoppingListEntity.toDomain(): ShoppingList = ShoppingList(

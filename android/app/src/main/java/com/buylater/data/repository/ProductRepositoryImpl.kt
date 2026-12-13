@@ -25,14 +25,6 @@ class ProductRepositoryImpl @Inject constructor(
     override fun getProductById(id: String): Flow<Product?> =
         productDao.getProductById(id).map { it?.toDomain() }
 
-    override suspend fun insertProduct(product: Product) {
-        productDao.insertProduct(product.toEntity())
-    }
-
-    override suspend fun updateProduct(product: Product) {
-        productDao.updateProduct(product.toEntity())
-    }
-
     override suspend fun deleteProduct(product: Product) {
         // 连带清理清单关联，避免 product_list_cross_ref 积累孤儿行
         db.withTransaction {

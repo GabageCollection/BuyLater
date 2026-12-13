@@ -24,20 +24,19 @@ class BackupSerializerTest {
         val data = BackupData(
             products = listOf(
                 ProductEntity(
-                    id = "p1", title = "机械键盘", reason = "旧键盘坏了",
+                    id = "p1", title = "机械键盘", intent = "want", reason = "旧键盘坏了",
                     categoryId = "digital", status = "cooling", priority = "must",
-                    purchaseStrategy = "[]", tags = "[\"办公\"]",
+                    tags = "[\"办公\"]",
                     currentPrice = 599.0, targetPrice = 499.0,
                     platform = "jd", url = "https://example.com/k",
                     festivalId = "double11", reminderDate = 1730000000000L,
                     coolingStartAt = 1720000000000L, coolingEndAt = 1720604800000L,
-                    seriesName = "Keychron", budgetGroupId = null, note = "等降价",
+                    seriesName = "Keychron", note = "等降价",
                     createdAt = 1710000000000L, updatedAt = 1715000000000L,
                     purchasedAt = null, purchasedPrice = null, abandonedReason = null,
-                    lastActionAt = 1715000000000L,
                 ),
                 ProductEntity(
-                    id = "p2", title = "已买商品",
+                    id = "p2", title = "已买商品", intent = "need",
                     categoryId = "daily", status = "bought", priority = "optional",
                     currentPrice = null, targetPrice = null,
                     createdAt = 1700000000000L, updatedAt = 1701000000000L,
@@ -114,6 +113,7 @@ class BackupSerializerTest {
     fun `商品可选字段缺失时使用默认值`() {
         val data = decode("""{"shoppingLists":[],"crossRefs":[],"format":"BuyLater","version":1,"products":[{"id":"p1","title":"裸字段商品"}]}""")
         val p = data.products.single()
+        assertEquals("want", p.intent)
         assertEquals("other", p.categoryId)
         assertEquals("captured", p.status)
         assertEquals("casual", p.priority)
@@ -121,7 +121,6 @@ class BackupSerializerTest {
         assertEquals(now, p.updatedAt)
         assertNull(p.currentPrice)
         assertNull(p.note)
-        assertNull(p.lastActionAt)
     }
 
     @Test

@@ -1,12 +1,15 @@
 package com.buylater.data.repository
 
 import com.buylater.data.local.FestivalDateStore
+import com.buylater.domain.model.CustomFestivalEntry
 import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.getUpcomingPresetFestivals
 import com.buylater.domain.repository.FestivalRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.time.LocalDate
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,6 +40,41 @@ class FestivalRepositoryImpl @Inject constructor(
      */
     override fun refresh() {
         festivalsFlow.value = loadPresetFestivals()
+    }
+
+    override fun updateFestivalDate(festivalId: String, date: String) {
+        val normalized = LocalDate.parse(date).toString()
+        festivalDateStore.setCustomDate(festivalId, normalized)
+        refresh()
+    }
+
+    override fun addCustomFestival(name: String, date: String, color: Long): ShoppingFestival {
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty()) { "购物节名称不能为空" }
+        val normalized = LocalDate.parse(date).toString()
+        val entry = CustomFestivalEntry(
+            id = "custom_${UUID.randomUUID().toString().take(8)}",
+            name = trimmed,
+            date = normalized,
+            color = color,
+        )
+        festivalDateStore.addCustomFestival(entry)
+        refresh()
+        return entry.toFestival()
+    }
+
+    override fun deleteFestival(festivalId: String) {
+        if (festivalId.startsWith("custom_")) {
+            festivalDateStore.deleteCustomFestival(festivalId)
+        } else {
+            festivalDateStore.softDeletePreset(festivalId)
+        }
+        refresh()
+    }
+
+    override fun resetPresetFestivals() {
+        festivalDateStore.resetPresetOverrides()
+        refresh()
     }
 
     private fun ShoppingFestival.withCustomDate(): ShoppingFestival =

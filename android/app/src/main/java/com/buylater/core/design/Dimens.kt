@@ -4,18 +4,14 @@ import androidx.compose.ui.unit.dp
 
 /** 布局尺寸令牌 */
 object Dimens {
-    /** 悬浮导航栏（dock）栏高 */
-    val DockHeight = 64.dp
+    /** 底部导航栏高 */
+    val DockHeight = 60.dp
 
-    /** 悬浮导航栏（dock）底部浮起距离 */
-    val DockBottomOffset = 14.dp
+    /** 底部导航栏浮起距离 */
+    val DockBottomOffset = 10.dp
 
-    /**
-     * 悬浮导航栏（dock）完全悬浮于内容之上时，列表底部需要的留白：
-     * [DockHeight] + [DockBottomOffset] + 系统导航 inset 上限 + 余量。
-     * 顶层页面的滚动内容以此作为底部 padding，保证最后一项能完整滚出 dock 遮挡区。
-     */
-    val BottomDockClearance = 140.dp
+    /** 顶层页面滚动内容底部留白，保证最后一项完整滚出底栏与 FAB */
+    val BottomDockClearance = 104.dp
 
     /** 顶部操作按钮（返回、设置、更多等图标按钮）的统一触控尺寸 */
     val TopActionSize = 44.dp
@@ -47,16 +43,16 @@ object Dimens {
     val ProductRowVerticalPadding = 12.dp
 
     /** 商品行之间的间距 */
-    val ProductListItemSpacing = 12.dp
+    val ProductListItemSpacing = 10.dp
 
-    /** dock 水平边距（悬浮胶囊距屏幕左右缘） */
+    /** dock 水平边距 */
     val DockHorizontalMargin = 20.dp
 
-    /** 全局及清单详情页 FAB 直径（墨色正圆） */
-    val FabSize = 44.dp
+    /** 全局及清单详情页 FAB 直径 */
+    val FabSize = 52.dp
 
-    /** 商品行/清单行的图标瓦片尺寸（对齐原型 .tile 46px；ListCard 的 44dp 色块属不同语义，见 ListsComponents） */
-    val ProductTileSize = 46.dp
+    /** 商品行/清单行的图标瓦片尺寸 */
+    val ProductTileSize = 40.dp
 
     /** 商品状态点直径（对齐原型 .sdot 7px） */
     val StatusDotSize = 7.dp

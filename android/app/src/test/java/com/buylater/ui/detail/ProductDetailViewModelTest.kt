@@ -11,7 +11,6 @@ import com.buylater.domain.model.ShoppingList
 import com.buylater.domain.model.getAvailableActions
 import com.buylater.domain.usecase.ExecuteProductActionUseCase
 import com.buylater.core.notification.ExactReminderPlanner
-import com.buylater.domain.usecase.SaveProductUseCase
 import com.buylater.testing.product
 import io.mockk.*
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +31,6 @@ class ProductDetailViewModelTest {
     private lateinit var productRepository: ProductRepository
     private lateinit var shoppingListRepository: ShoppingListRepository
     private lateinit var festivalRepository: FestivalRepository
-    private lateinit var saveProductUseCase: SaveProductUseCase
     private lateinit var exactReminderPlanner: ExactReminderPlanner
 
     private val listsFlow = MutableStateFlow<List<ShoppingList>>(emptyList())
@@ -46,7 +44,6 @@ class ProductDetailViewModelTest {
         productRepository = mockk(relaxed = true)
         shoppingListRepository = mockk(relaxed = true)
         festivalRepository = mockk(relaxed = true)
-        saveProductUseCase = mockk(relaxed = true)
         exactReminderPlanner = mockk(relaxed = true)
 
         every { shoppingListRepository.getAllLists() } returns listsFlow
@@ -112,7 +109,7 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
 
         coVerify {
-            saveProductUseCase.update(match {
+            productRepository.saveProductWithLists(match {
                 it.status == ProductStatus.BOUGHT && it.purchasedPrice == 99.0
             })
         }
@@ -130,7 +127,7 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
 
         coVerify {
-            saveProductUseCase.update(match {
+            productRepository.saveProductWithLists(match {
                 it.status == ProductStatus.ABANDONED && it.abandonedReason == "不急需"
             })
         }
@@ -146,12 +143,12 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
         viewModel.executeAction(ProductAction.ReCapture)
         assertTrue(viewModel.uiState.value.showRecaptureConfirm)
-        coVerify(exactly = 0) { saveProductUseCase.update(any()) }
+        coVerify(exactly = 0) { productRepository.saveProductWithLists(any()) }
         viewModel.confirmRecapture()
         advanceUntilIdle()
 
         coVerify {
-            saveProductUseCase.update(match {
+            productRepository.saveProductWithLists(match {
                 it.status == ProductStatus.CAPTURED &&
                     it.purchasedAt == null &&
                     it.purchasedPrice == null &&
@@ -190,7 +187,7 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
 
         coVerify {
-            saveProductUseCase.update(match {
+            productRepository.saveProductWithLists(match {
                 it.status == ProductStatus.COOLING && it.coolingStartAt != null && it.coolingEndAt != null
             })
         }
@@ -214,7 +211,7 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
 
         coVerify {
-            saveProductUseCase.update(match {
+            productRepository.saveProductWithLists(match {
                 it.status == ProductStatus.REVIEW_DUE &&
                     it.coolingStartAt == null &&
                     it.coolingEndAt == null
@@ -226,7 +223,7 @@ class ProductDetailViewModelTest {
     fun `重新想买在持久化成功后才关闭确认弹窗`() = runTest {
         val product = createProduct("p1", "测试商品", status = ProductStatus.BOUGHT)
         productFlow.value = product
-        coEvery { saveProductUseCase.update(any()) } throws IllegalStateException("db error")
+        coEvery { productRepository.saveProductWithLists(any()) } throws IllegalStateException("db error")
 
         val viewModel = createViewModel()
         viewModel.loadProduct("p1")
@@ -239,7 +236,7 @@ class ProductDetailViewModelTest {
         assertTrue(viewModel.uiState.value.showRecaptureConfirm)
         assertNotNull(viewModel.uiState.value.actionError)
 
-        coEvery { saveProductUseCase.update(any()) } just Runs
+        coEvery { productRepository.saveProductWithLists(any()) } just Runs
         viewModel.confirmRecapture()
         advanceUntilIdle()
         assertFalse(viewModel.uiState.value.showRecaptureConfirm)
@@ -264,7 +261,7 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
 
         coVerify {
-            saveProductUseCase.update(match { it.status == ProductStatus.REVIEW_DUE })
+            productRepository.saveProductWithLists(match { it.status == ProductStatus.REVIEW_DUE })
         }
     }
 
@@ -301,7 +298,7 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.editMode)
-        coVerify(exactly = 0) { saveProductUseCase.update(any()) }
+        coVerify(exactly = 0) { productRepository.saveProductWithLists(any()) }
     }
 
     @Test
@@ -318,7 +315,7 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
 
         coVerify {
-            saveProductUseCase.update(match {
+            productRepository.saveProductWithLists(match {
                 it.status == ProductStatus.WAITING_PRICE &&
                     it.targetPrice == 100.0 &&
                     it.note == "等降价"
@@ -340,7 +337,7 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
 
         coVerify {
-            saveProductUseCase.update(match {
+            productRepository.saveProductWithLists(match {
                 it.status == ProductStatus.BOUGHT && it.note == "已买到"
             })
         }
@@ -367,7 +364,7 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
 
         coVerify {
-            saveProductUseCase.update(match {
+            productRepository.saveProductWithLists(match {
                 it.title == "编辑后" &&
                     it.status == ProductStatus.WAITING_FESTIVAL &&
                     it.tags == product.tags &&
@@ -403,7 +400,7 @@ class ProductDetailViewModelTest {
         advanceUntilIdle()
 
         coVerifyOrder {
-            saveProductUseCase.update(match { it.purchasedPrice == 100.0 })
+            productRepository.saveProductWithLists(match { it.purchasedPrice == 100.0 })
             exactReminderPlanner.planFor(match { it.purchasedPrice == 100.0 })
         }
         assertFalse(viewModel.uiState.value.showBuyDialog)
@@ -417,7 +414,7 @@ class ProductDetailViewModelTest {
         viewModel.loadProduct(original.id)
         advanceUntilIdle()
         viewModel.enterEditMode()
-        coEvery { saveProductUseCase.update(any()) } throws IllegalStateException("disk full")
+        coEvery { productRepository.saveProductWithLists(any()) } throws IllegalStateException("disk full")
 
         viewModel.updateProduct(original.copy(reason = "新理由"))
         advanceUntilIdle()
@@ -426,7 +423,7 @@ class ProductDetailViewModelTest {
         assertFalse(viewModel.uiState.value.isSavingEdit)
         assertEquals("保存未完成，请重试。", viewModel.uiState.value.editSaveError)
 
-        coEvery { saveProductUseCase.update(any()) } just Runs
+        coEvery { productRepository.saveProductWithLists(any()) } just Runs
         viewModel.updateProduct(original.copy(reason = "新理由"))
         advanceUntilIdle()
         assertFalse(viewModel.uiState.value.editMode)
@@ -445,8 +442,58 @@ class ProductDetailViewModelTest {
         viewModel.toggleEditMode()
         assertTrue(viewModel.uiState.value.editMode)
         advanceUntilIdle()
-        coVerify(exactly = 1) { saveProductUseCase.update(any()) }
+        coVerify(exactly = 1) { productRepository.saveProductWithLists(any()) }
         assertFalse(viewModel.uiState.value.isSavingEdit)
+    }
+
+    @Test
+    fun `快捷更新当前价达到目标价时转为可购买并关闭弹窗`() = runTest {
+        val original = createProduct(
+            "p1", "耳机",
+            status = ProductStatus.WAITING_PRICE,
+            currentPrice = 500.0,
+            targetPrice = 399.0,
+        )
+        productFlow.value = original
+
+        val viewModel = createViewModel()
+        viewModel.loadProduct("p1")
+        advanceUntilIdle()
+        viewModel.togglePriceUpdateDialog()
+        assertTrue(viewModel.uiState.value.showPriceUpdateDialog)
+
+        viewModel.updateCurrentPrice(380.0)
+        advanceUntilIdle()
+
+        coVerify {
+            productRepository.saveProductWithLists(match {
+                it.currentPrice == 380.0 && it.status == ProductStatus.READY_TO_BUY
+            })
+        }
+        assertFalse(viewModel.uiState.value.showPriceUpdateDialog)
+    }
+
+    @Test
+    fun `快捷清除当前价后保持等降价状态`() = runTest {
+        val original = createProduct(
+            "p1", "耳机",
+            status = ProductStatus.READY_TO_BUY,
+            currentPrice = 350.0,
+            targetPrice = 399.0,
+        )
+        productFlow.value = original
+
+        val viewModel = createViewModel()
+        viewModel.loadProduct("p1")
+        advanceUntilIdle()
+        viewModel.updateCurrentPrice(null)
+        advanceUntilIdle()
+
+        coVerify {
+            productRepository.saveProductWithLists(match {
+                it.currentPrice == null && it.status == ProductStatus.WAITING_PRICE
+            })
+        }
     }
 
     private fun createViewModel(): ProductDetailViewModel {
@@ -455,7 +502,6 @@ class ProductDetailViewModelTest {
             shoppingListRepository = shoppingListRepository,
             festivalRepository = festivalRepository,
             executeProductActionUseCase = ExecuteProductActionUseCase(),
-            saveProductUseCase = saveProductUseCase,
             exactReminderPlanner = exactReminderPlanner,
         )
     }

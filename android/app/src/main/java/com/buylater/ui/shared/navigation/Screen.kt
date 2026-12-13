@@ -8,7 +8,6 @@ private fun encodeRouteSegment(value: String): String =
 sealed class Screen(val route: String) {
     object Lists : Screen("lists")
     object Products : Screen("products")
-    object Search : Screen("search")
     object ProductDetail : Screen("detail/{productId}") {
         fun createRoute(productId: String) = "detail/${encodeRouteSegment(productId)}"
     }

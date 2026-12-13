@@ -9,7 +9,11 @@ import com.buylater.data.backup.BackupManager
 import com.buylater.data.local.SettingsPreferences
 import com.buylater.data.local.entity.ProductEntity
 import com.buylater.data.local.entity.ShoppingListEntity
+import com.buylater.domain.model.ShoppingFestival
+import com.buylater.domain.repository.FestivalRepository
 import io.mockk.every
+import io.mockk.verify
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import com.buylater.data.local.SettingsSnapshot
 import io.mockk.coEvery
@@ -33,6 +37,10 @@ class SettingsViewModelTest {
     private lateinit var settingsPreferences: SettingsPreferences
     private lateinit var appContext: Context
     private lateinit var backupManager: BackupManager
+    private lateinit var festivalRepository: FestivalRepository
+    private val festivalsFlow = MutableStateFlow(
+        listOf(ShoppingFestival("618", "618", "2026-06-18", 0xFFEC4899))
+    )
 
     @Before
     fun setup() {
@@ -42,12 +50,14 @@ class SettingsViewModelTest {
         }
         appContext = mockk(relaxed = true)
         backupManager = mockk()
+        festivalRepository = mockk(relaxed = true)
+        every { festivalRepository.loadPresetFestivalsFlow() } returns festivalsFlow
         coEvery { settingsPreferences.themeMode() } returns SettingsPreferences.ThemeMode.SYSTEM
         coEvery { settingsPreferences.getNotificationsEnabled() } returns true
     }
 
     private fun createViewModel() =
-        SettingsViewModel(appContext, settingsPreferences, backupManager)
+        SettingsViewModel(appContext, settingsPreferences, backupManager, festivalRepository)
 
     @Test
     fun `初始化读取已保存的主题和通知设置`() = runTest {
@@ -143,12 +153,37 @@ class SettingsViewModelTest {
         }
     }
 
+    @Test
+    fun `设置页订阅购物节列表并转发增删改重置操作`() = runTest {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        assertEquals(listOf("618"), viewModel.uiState.value.festivals.map { it.id })
+
+        viewModel.events.test {
+            viewModel.updateFestivalDate("618", "2026-06-20")
+            assertEquals("已更新购物节日期", awaitItem())
+            verify { festivalRepository.updateFestivalDate("618", "2026-06-20") }
+
+            viewModel.addCustomFestival("黑五", "2026-11-27")
+            assertEquals("已添加「黑五」", awaitItem())
+            verify { festivalRepository.addCustomFestival("黑五", "2026-11-27", any()) }
+
+            viewModel.deleteFestival("618")
+            assertEquals("已移除购物节", awaitItem())
+            verify { festivalRepository.deleteFestival("618") }
+
+            viewModel.resetPresetFestivals()
+            assertEquals("已恢复内置购物节默认日期", awaitItem())
+            verify { festivalRepository.resetPresetFestivals() }
+        }
+    }
+
     private fun productEntity(id: String) = ProductEntity(
-        id = id, title = "商品$id", reason = null, categoryId = "other", status = "captured",
-        priority = "casual", purchaseStrategy = null, tags = null, currentPrice = null,
+        id = id, title = "商品$id", intent = "want", reason = null, categoryId = "other", status = "captured",
+        priority = "casual", tags = null, currentPrice = null,
         targetPrice = null, platform = null, url = null, festivalId = null, reminderDate = null,
-        coolingStartAt = null, coolingEndAt = null, seriesName = null, budgetGroupId = null,
+        coolingStartAt = null, coolingEndAt = null, seriesName = null,
         note = null, createdAt = 0L, updatedAt = 0L, purchasedAt = null, purchasedPrice = null,
-        abandonedReason = null, lastActionAt = null,
+        abandonedReason = null,
     )
 }

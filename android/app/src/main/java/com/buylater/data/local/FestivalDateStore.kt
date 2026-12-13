@@ -35,13 +35,57 @@ class FestivalDateStore @Inject constructor(@ApplicationContext context: Context
     fun getCustomDate(festivalId: String): String? =
         prefs.getString(festivalId, null)
 
+    fun setCustomDate(festivalId: String, date: String) {
+        if (festivalId.startsWith("custom_")) {
+            val updated = loadCustomEntries().map { entry ->
+                if (entry.id == festivalId) entry.copy(date = date) else entry
+            }
+            prefs.edit {
+                putString(KEY_CUSTOM, json.encodeToString(updated))
+                remove(festivalId)
+            }
+        } else {
+            prefs.edit { putString(festivalId, date) }
+        }
+    }
+
     // ---- 自定义购物节 ----
     fun getCustomFestivals(): List<ShoppingFestival> =
         loadCustomEntries().map { it.toFestival() }
 
+    fun addCustomFestival(entry: CustomFestivalEntry) {
+        val updated = loadCustomEntries() + entry
+        prefs.edit { putString(KEY_CUSTOM, json.encodeToString(updated)) }
+    }
+
+    fun deleteCustomFestival(id: String) {
+        val updated = loadCustomEntries().filterNot { it.id == id }
+        prefs.edit {
+            putString(KEY_CUSTOM, json.encodeToString(updated))
+            remove(id)
+        }
+    }
+
     // ---- 内置购物节软删除 ----
     fun getDeletedPresetIds(): Set<String> =
         prefs.getStringSet(KEY_DELETED_PRESETS, emptySet()) ?: emptySet()
+
+    fun softDeletePreset(id: String) {
+        val updated = getDeletedPresetIds() + id
+        prefs.edit {
+            putStringSet(KEY_DELETED_PRESETS, updated)
+            remove(id)
+        }
+    }
+
+    /** 恢复所有内置购物节的默认日期与删除状态，保留用户创建的自定义购物节。 */
+    fun resetPresetOverrides() {
+        val overrideKeys = prefs.all.keys.filter { !it.startsWith("__") }
+        prefs.edit {
+            overrideKeys.forEach { remove(it) }
+            remove(KEY_DELETED_PRESETS)
+        }
+    }
 
     /** 导出与购物节有关的全部用户配置。 */
     fun snapshot(): FestivalDateSnapshot {

@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import com.buylater.core.util.AppClock
 import com.buylater.core.util.LocalAppNow
+import com.buylater.core.util.ParsedShareProduct
+import com.buylater.core.util.parseSharedProduct
 import androidx.compose.runtime.CompositionLocalProvider
 import com.buylater.domain.repository.FestivalRepository
 import java.time.LocalDate
@@ -42,13 +44,15 @@ class MainActivity : ComponentActivity() {
 
     private val notificationDestination = MutableStateFlow<Pair<String, Long>?>(null)
     private var notificationSequence = 0L
+    private val shareDestination = MutableStateFlow<Pair<ParsedShareProduct, Long>?>(null)
+    private var shareSequence = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         // 系统栏样式在 LaunchedEffect 里按主题设置，这里不再重复调用 enableEdgeToEdge
         syncMotionScale()
-        handleNotificationIntent(intent)
+        handleIncomingIntent(intent)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 var date: LocalDate? = null
@@ -89,6 +93,7 @@ class MainActivity : ComponentActivity() {
             }
 
             val productId by notificationDestination.collectAsStateWithLifecycle()
+            val shared by shareDestination.collectAsStateWithLifecycle()
             val now by appClock.now.collectAsStateWithLifecycle()
             AppTheme(darkTheme = darkTheme) {
                 CompositionLocalProvider(LocalAppNow provides now) {
@@ -96,6 +101,13 @@ class MainActivity : ComponentActivity() {
                     notificationProductId = productId?.first,
                     notificationRequestId = productId?.second,
                     onNotificationHandled = { notificationDestination.value = null; intent?.removeExtra(NotificationHelper.EXTRA_PRODUCT_ID) },
+                    sharedProduct = shared?.first,
+                    shareRequestId = shared?.second,
+                    onShareHandled = {
+                        shareDestination.value = null
+                        intent?.removeExtra(Intent.EXTRA_TEXT)
+                        intent?.removeExtra(Intent.EXTRA_SUBJECT)
+                    },
                 )
                 }
             }
@@ -110,7 +122,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleNotificationIntent(intent)
+        handleIncomingIntent(intent)
     }
 
     /** 同步系统"移除动画"设置：三个动画 scale 取最小值，全保真传给令牌（0 即关闭动效） */
@@ -127,9 +139,19 @@ class MainActivity : ComponentActivity() {
         1f
     }
 
-    private fun handleNotificationIntent(intent: Intent?) {
-        intent?.getStringExtra(NotificationHelper.EXTRA_PRODUCT_ID)?.let {
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        intent.getStringExtra(NotificationHelper.EXTRA_PRODUCT_ID)?.let {
             notificationDestination.value = it to ++notificationSequence
+        }
+        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            val parsed = parseSharedProduct(
+                text = intent.getStringExtra(Intent.EXTRA_TEXT),
+                subject = intent.getStringExtra(Intent.EXTRA_SUBJECT),
+            )
+            if (parsed != null) {
+                shareDestination.value = parsed to ++shareSequence
+            }
         }
     }
 }

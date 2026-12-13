@@ -71,6 +71,7 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     var showAboutSheet by remember { mutableStateOf(false) }
     var showLicensesDialog by remember { mutableStateOf(false) }
+    var showFestivalSheet by remember { mutableStateOf(false) }
 
     // 备份导出/恢复的文件选择器
     val exportLauncher = rememberLauncherForActivityResult(
@@ -143,6 +144,12 @@ fun SettingsScreen(
                             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         } else viewModel.setNotificationsEnabled(enabled)
                     },
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                SettingsActionRow(
+                    label = "购物节日期",
+                    subtitle = "共 ${uiState.festivals.size} 个 · 可调整日期或添加自定义节",
+                    onClick = { if (!uiState.isBusy) showFestivalSheet = true },
                 )
             }
 
@@ -223,6 +230,17 @@ fun SettingsScreen(
                     Text("取消", color = AppFgSecondary)
                 }
             },
+        )
+    }
+
+    if (showFestivalSheet) {
+        FestivalManageSheet(
+            festivals = uiState.festivals,
+            onUpdateDate = viewModel::updateFestivalDate,
+            onAddCustom = viewModel::addCustomFestival,
+            onDelete = viewModel::deleteFestival,
+            onResetPresets = viewModel::resetPresetFestivals,
+            onDismiss = { showFestivalSheet = false },
         )
     }
 

@@ -1,9 +1,13 @@
 package com.buylater.ui.lists
 
 import androidx.lifecycle.SavedStateHandle
+import app.cash.turbine.test
+import com.buylater.core.notification.ExactReminderPlanner
 import com.buylater.domain.model.*
 import com.buylater.domain.repository.FestivalRepository
+import com.buylater.domain.repository.ProductRepository
 import com.buylater.domain.repository.ShoppingListRepository
+import com.buylater.domain.usecase.ExecuteProductActionUseCase
 import com.buylater.testing.MainDispatcherRule
 import com.buylater.testing.product
 import io.mockk.*
@@ -21,7 +25,10 @@ class ListDetailViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private lateinit var shoppingListRepository: ShoppingListRepository
+    private lateinit var productRepository: ProductRepository
     private lateinit var festivalRepository: FestivalRepository
+    private lateinit var exactReminderPlanner: ExactReminderPlanner
+    private val executeProductActionUseCase = ExecuteProductActionUseCase()
 
     private val listFlow = MutableStateFlow<ShoppingList?>(null)
     private val productsFlow = MutableStateFlow<List<Product>>(emptyList())
@@ -29,7 +36,9 @@ class ListDetailViewModelTest {
     @Before
     fun setup() {
         shoppingListRepository = mockk(relaxed = true)
+        productRepository = mockk(relaxed = true)
         festivalRepository = mockk()
+        exactReminderPlanner = mockk(relaxed = true)
 
         every { shoppingListRepository.getListById("l1") } returns listFlow
         every { shoppingListRepository.getProductsByListId("l1") } returns productsFlow
@@ -381,6 +390,35 @@ class ListDetailViewModelTest {
         assertEquals(listOf("r2", "r1"), viewModel.uiState.value.decisionProducts.map { it.id })
     }
 
+    @Test
+    fun `清单详情按双轨分区并支持刚需一键勾选与撤销`() = runTest {
+        listFlow.value = testList()
+        val need = createProduct("n1", "电动牙刷头", 49.0).copy(intent = PurchaseIntent.NEED)
+        val wantDue = createProduct("w1", "耳机", 699.0).copy(intent = PurchaseIntent.WANT, status = ProductStatus.REVIEW_DUE)
+        val wantWait = createProduct("w2", "键盘", 399.0).copy(intent = PurchaseIntent.WANT, status = ProductStatus.WAITING_PRICE)
+        productsFlow.value = listOf(need, wantDue, wantWait)
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(listOf("n1"), viewModel.uiState.value.needProducts.map { it.id })
+        assertEquals(listOf("w1"), viewModel.uiState.value.wantDecisionProducts.map { it.id })
+        assertEquals(listOf("w2"), viewModel.uiState.value.wantWaitingProducts.map { it.id })
+
+        viewModel.quickBoughtEvents.test {
+            viewModel.quickMarkBought(need)
+            advanceUntilIdle()
+            val event = awaitItem()
+            assertEquals("n1", event.originalProduct.id)
+            coVerify { productRepository.saveProductWithLists(match { it.id == "n1" && it.status == ProductStatus.BOUGHT }) }
+
+            viewModel.undoQuickBought(event.originalProduct)
+            advanceUntilIdle()
+            coVerify { productRepository.saveProductWithLists(match { it.id == "n1" && it.status == ProductStatus.CAPTURED }) }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     // endregion
 
     private fun createViewModel(): ListDetailViewModel {
@@ -388,6 +426,9 @@ class ListDetailViewModelTest {
             savedStateHandle = SavedStateHandle(mapOf("listId" to "l1")),
             shoppingListRepository = shoppingListRepository,
             festivalRepository = festivalRepository,
+            productRepository = productRepository,
+            executeProductActionUseCase = executeProductActionUseCase,
+            exactReminderPlanner = exactReminderPlanner,
         )
     }
 

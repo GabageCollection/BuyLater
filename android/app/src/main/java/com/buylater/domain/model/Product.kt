@@ -7,7 +7,8 @@ data class Product(
     val title: String,
     val createdAt: Instant,
     val updatedAt: Instant,
-    val reason: String? = null,                    // 为什么想买
+    val intent: PurchaseIntent = PurchaseIntent.WANT,
+    val reason: String? = null,                    // 为什么想买 / 备注
     val categoryId: String = ProductCategory.OTHER.id,
     val status: ProductStatus = ProductStatus.CAPTURED,
     val priority: Priority = Priority.OPTIONAL,

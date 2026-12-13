@@ -4,6 +4,7 @@ import com.buylater.data.local.FestivalDateStore
 import com.buylater.domain.model.ShoppingFestival
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -101,6 +102,30 @@ class FestivalRepositoryTest {
 
         val latest = repository.loadPresetFestivalsFlow().take(1).toList().first()
         assertEquals("2027-01-01", latest.first { it.id == "618" }.date)
+    }
+
+    @Test
+    fun `写入方法更新存储并触发刷新`() = runTest {
+        every { store.getDeletedPresetIds() } returns emptySet()
+        every { store.getCustomFestivals() } returns emptyList()
+        every { store.getCustomDate(any()) } returns null
+
+        repository.updateFestivalDate("618", "2027-06-20")
+        verify { store.setCustomDate("618", "2027-06-20") }
+
+        val created = repository.addCustomFestival("  黑五  ", "2027-11-26")
+        assert(created.id.startsWith("custom_"))
+        assertEquals("黑五", created.name)
+        verify { store.addCustomFestival(match { it.id == created.id && it.name == "黑五" && it.date == "2027-11-26" }) }
+
+        repository.deleteFestival(created.id)
+        verify { store.deleteCustomFestival(created.id) }
+
+        repository.deleteFestival("double11")
+        verify { store.softDeletePreset("double11") }
+
+        repository.resetPresetFestivals()
+        verify { store.resetPresetOverrides() }
     }
 
     // endregion

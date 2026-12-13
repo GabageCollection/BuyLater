@@ -74,7 +74,13 @@ internal fun ProductEditForm(
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             EditFormSection("商品信息") {
-                FieldBlock("想买什么") {
+                FieldBlock("消费定位") {
+                    com.buylater.ui.add.IntentSegmentSwitch(
+                        selected = state.intent,
+                        onSelect = { onStateChange(state.copy(intent = it)) },
+                    )
+                }
+                FieldBlock("商品名称") {
                     AppTextField(
                         value = state.title,
                         onValueChange = { onStateChange(state.copy(title = it)) },

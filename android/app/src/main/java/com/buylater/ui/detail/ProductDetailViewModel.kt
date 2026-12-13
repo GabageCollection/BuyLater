@@ -13,7 +13,6 @@ import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.ShoppingList
 import com.buylater.domain.model.computePersistentStatus
 import com.buylater.domain.usecase.ExecuteProductActionUseCase
-import com.buylater.domain.usecase.SaveProductUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -36,6 +35,7 @@ data class ProductDetailUiState(
     val showDeleteConfirm: Boolean = false,
     val showAbandonDialog: Boolean = false,
     val showBuyDialog: Boolean = false,
+    val showPriceUpdateDialog: Boolean = false,
     val showRecaptureConfirm: Boolean = false,
     val isActionRunning: Boolean = false,
     val actionError: String? = null,
@@ -49,7 +49,6 @@ class ProductDetailViewModel @Inject constructor(
     private val shoppingListRepository: ShoppingListRepository,
     private val festivalRepository: FestivalRepository,
     private val executeProductActionUseCase: ExecuteProductActionUseCase,
-    private val saveProductUseCase: SaveProductUseCase,
     private val exactReminderPlanner: ExactReminderPlanner,
     clock: AppClock = AppClock(),
 ) : ViewModel() {
@@ -114,6 +113,31 @@ class ProductDetailViewModel @Inject constructor(
         _uiState.update { it.copy(showBuyDialog = !it.showBuyDialog) }
     }
 
+    fun togglePriceUpdateDialog() {
+        if (_uiState.value.isActionRunning || _uiState.value.isSavingEdit) return
+        _uiState.update { it.copy(showPriceUpdateDialog = !it.showPriceUpdateDialog, actionError = null) }
+    }
+
+    /** 快捷更新当前价格并按合并购物节重算持久化状态。 */
+    fun updateCurrentPrice(price: Double?) {
+        val product = _uiState.value.product ?: return
+        runAction {
+            val now = Instant.now()
+            val festivals = _uiState.value.availableFestivals
+            val draft = product.copy(currentPrice = price)
+            val finalStatus = computePersistentStatus(draft, now, festivals)
+            val updated = draft.copy(status = finalStatus, updatedAt = now)
+            saveAndPlanReminder(updated)
+            _uiState.update { it.copy(showPriceUpdateDialog = false) }
+            val message = when {
+                price == null -> "已清除当前价格"
+                updated.isPriceReached -> "当前价 ¥${formatEventPrice(price)}，已达到目标价"
+                else -> "已更新当前价 ¥${formatEventPrice(price)}"
+            }
+            _events.tryEmit(message)
+        }
+    }
+
     /** 执行指定操作。 */
     fun executeAction(action: ProductAction) {
         if (_uiState.value.isActionRunning || _uiState.value.isSavingEdit) return
@@ -132,7 +156,17 @@ class ProductDetailViewModel @Inject constructor(
         val product = _uiState.value.product ?: return
         val updated = executeProductActionUseCase(product, action)
         if (updated == product) return
-        runAction { saveAndPlanReminder(updated) }
+        runAction {
+            saveAndPlanReminder(updated)
+            val feedback = when (action) {
+                ProductAction.SwitchToNeed -> "已转入「需要买」"
+                ProductAction.SwitchToWant -> "已转入「再想想」，开始冷静 7 天"
+                ProductAction.CoolAgain -> "已开启 7 天冷静期"
+                ProductAction.SkipCooling -> "已结束冷静，可做决定了"
+                else -> null
+            }
+            feedback?.let { _events.tryEmit(it) }
+        }
     }
 
     fun dismissRecapture() {
@@ -165,7 +199,7 @@ class ProductDetailViewModel @Inject constructor(
     }
 
     private suspend fun saveAndPlanReminder(product: Product) {
-        saveProductUseCase.update(product)
+        productRepository.saveProductWithLists(product)
         exactReminderPlanner.planFor(product)
     }
 

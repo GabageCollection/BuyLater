@@ -10,7 +10,7 @@ import com.buylater.domain.model.DEFAULT_LIST_ID
 object DefaultList {
     const val ID = DEFAULT_LIST_ID
     const val NAME = "默认清单"
-    const val COLOR_HEX = "0xFF0A84FF"
+    const val COLOR_HEX = "0xFF2E6F5E"
     const val SORT_RULE = "created_desc"
 
     val ENTITY = ShoppingListEntity(

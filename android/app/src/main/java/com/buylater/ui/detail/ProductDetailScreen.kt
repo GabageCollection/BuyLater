@@ -19,9 +19,12 @@ import com.buylater.core.design.AppBackButton
 import com.buylater.core.design.Dimens
 import com.buylater.core.design.animation.AnimationTokens
 import com.buylater.core.theme.*
+import com.buylater.core.util.formatEventPrice
 import com.buylater.core.util.validatePriceInput
+import com.buylater.domain.model.PurchaseIntent
 import com.buylater.domain.model.getAvailableActions
 import com.buylater.domain.model.getProductStatus
+import com.buylater.domain.model.isTerminal
 import com.buylater.ui.add.AppTextField
 import com.buylater.ui.detail.components.DetailActionBar
 import com.buylater.ui.detail.components.ProductDetailSkeleton
@@ -91,9 +94,19 @@ fun ProductDetailScreen(
                                 lists = uiState.availableLists,
                                 onListClick = onListClick,
                                 modifier = Modifier.weight(1f),
+                                onQuickUpdatePrice = viewModel::togglePriceUpdateDialog,
                             )
-                            uiState.actionError?.let { Text(it, color = AppAccentStrong, modifier = Modifier.padding(horizontal = 20.dp)) }
-                            DetailActionBar(actions = actions, onAction = viewModel::executeAction, enabled = !uiState.isActionRunning)
+                            uiState.actionError?.let { Text(it, color = AppDestructive, modifier = Modifier.padding(horizontal = 20.dp)) }
+                            DetailActionBar(
+                                actions = actions,
+                                onAction = viewModel::executeAction,
+                                enabled = !uiState.isActionRunning,
+                                primaryContainerColor = if (product.intent == PurchaseIntent.NEED && !product.isTerminal()) {
+                                    AppNeedAccent
+                                } else {
+                                    AppFg
+                                },
+                            )
                         }
                     }
                 }
@@ -134,23 +147,83 @@ fun ProductDetailScreen(
         PurchaseDialog(uiState.product!!, uiState.isActionRunning, uiState.actionError,
             viewModel::toggleBuyDialog, viewModel::markAsBought)
     }
+
+    if (uiState.showPriceUpdateDialog && uiState.product != null) {
+        val currentProduct = uiState.product!!
+        var priceText by remember(currentProduct.id, currentProduct.currentPrice) {
+            mutableStateOf(currentProduct.currentPrice?.let(::formatEventPrice) ?: "")
+        }
+        val trimmed = priceText.trim()
+        val parsed = trimmed.takeIf { it.isNotEmpty() }?.let(::validatePriceInput)?.toDoubleOrNull()
+        val priceError = if (trimmed.isNotEmpty() && parsed == null) "请输入有效的非负数字" else null
+        AlertDialog(
+            onDismissRequest = { if (!uiState.isActionRunning) viewModel.togglePriceUpdateDialog() },
+            title = { Text(if (currentProduct.currentPrice == null) "记录当前价" else "更新当前价") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    currentProduct.targetPrice?.let { target ->
+                        Text(
+                            "目标价 ¥${formatEventPrice(target)}，留空保存可清除当前价",
+                            style = AppNumLabel,
+                            color = AppFgSecondary,
+                        )
+                    }
+                    AppTextField(
+                        value = priceText,
+                        onValueChange = { if (!uiState.isActionRunning) priceText = it },
+                        placeholder = "输入当前售价（元）",
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    )
+                    (priceError ?: uiState.actionError)?.let { err ->
+                        Text(err, style = MaterialTheme.typography.bodySmall, color = AppDestructive)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !uiState.isActionRunning && priceError == null,
+                    onClick = { viewModel.updateCurrentPrice(parsed) },
+                ) { Text("保存", color = AppAccentStrong) }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !uiState.isActionRunning,
+                    onClick = viewModel::togglePriceUpdateDialog,
+                ) { Text("取消", color = AppFgSecondary) }
+            },
+            containerColor = AppCardBg,
+        )
+    }
     if (uiState.showRecaptureConfirm) {
-        AlertDialog(onDismissRequest = viewModel::dismissRecapture,
-            title = { Text("重新记录这个想法？") },
-            text = { Text("将清除这条记录的购买时间、成交价、放弃原因，以及目标价、购物节、提醒日期和冷静期。名称、动机、归属及补充记录保留。") },
-            confirmButton = { TextButton(onClick = viewModel::confirmRecapture, enabled = !uiState.isActionRunning) { Text("确认重新记录") } },
-            dismissButton = { TextButton(onClick = viewModel::dismissRecapture, enabled = !uiState.isActionRunning) { Text("取消") } })
+        AlertDialog(
+            onDismissRequest = viewModel::dismissRecapture,
+            title = { Text("重新记录这个想法？", color = AppFg) },
+            text = {
+                Text(
+                    "将清除这条记录的购买时间、成交价、放弃原因，以及目标价、购物节、提醒日期和冷静期。名称、动机、归属及补充记录保留。",
+                    color = AppFgSecondary,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmRecapture, enabled = !uiState.isActionRunning) {
+                    Text("确认重新记录", color = AppFg)
+                }
+            },
+            dismissButton = { CancelTextButton(viewModel::dismissRecapture) },
+            containerColor = AppCardBg,
+        )
     }
 
     if (uiState.showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { if (!uiState.isActionRunning) viewModel.toggleDeleteConfirm() },
-            title = { Text("确认删除") },
+            title = { Text("确认删除", color = AppFg) },
             text = { Text("删除后无法恢复，确定要删除这件商品吗？", color = AppFgSecondary) },
             confirmButton = {
                 TextButton(enabled = !uiState.isActionRunning, onClick = {
                     viewModel.deleteProduct()
-                }) { Text("删除", color = AppAccentStrong) }
+                }) { Text("删除", color = AppDestructive) }
             },
             dismissButton = { CancelTextButton(viewModel::toggleDeleteConfirm) },
             containerColor = AppCardBg,

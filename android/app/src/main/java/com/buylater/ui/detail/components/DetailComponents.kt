@@ -25,6 +25,7 @@ internal fun DetailActionBar(
     onAction: (ProductAction) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    primaryContainerColor: Color = AppFg,
 ) {
     val primaryAction = actions.firstOrNull { it.isPrimary }?.action
     val secondaryActions = remember(actions) { actions.filter { !it.isPrimary }.map { it.action } }
@@ -64,6 +65,7 @@ internal fun DetailActionBar(
                             PrimaryButton(
                                 text = primaryAction.label,
                                 enabled = enabled,
+                                containerColor = primaryContainerColor,
                                 onClick = { onAction(primaryAction) },
                                 modifier = Modifier.height(52.dp),
                             )
@@ -82,7 +84,7 @@ internal fun DetailActionBar(
                                         action.label,
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium,
-                                        color = AppAccentStrong,
+                                        color = actionSemanticColor(action),
                                     )
                                 }
                             }
@@ -104,7 +106,12 @@ internal fun DetailActionBar(
                             ) {
                                 secondaryActions.forEach { action ->
                                     DropdownMenuItem(
-                                        text = { Text(action.label) },
+                                        text = {
+                                            Text(
+                                                text = action.label,
+                                                color = actionSemanticColor(action),
+                                            )
+                                        },
                                         onClick = {
                                             menuExpanded.value = false
                                             onAction(action)
@@ -123,6 +130,14 @@ internal fun DetailActionBar(
             )
         }
     }
+}
+
+@Composable
+private fun actionSemanticColor(action: ProductAction): Color = when (action) {
+    ProductAction.DeleteProduct -> AppDestructive
+    ProductAction.SwitchToNeed -> AppNeedAccent
+    ProductAction.SwitchToWant, ProductAction.Abandon -> AppWantAccent
+    else -> AppFg
 }
 
 @Composable

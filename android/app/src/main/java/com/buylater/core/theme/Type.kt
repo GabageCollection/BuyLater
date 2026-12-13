@@ -6,21 +6,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// ---- BuyLater 自然主义设计系统字体 ----
-//
-// 字族映射（对齐 opendesign 原型的 --font-display / --font-body / --font-mono）：
-//   标题（display*/headline*）→ 衬线；正文/标签（title*/body*/label*）→ 无衬线；数字 → 等宽 + tnum。
+// ---- BuyLater 瑞士工具风设计系统字体（方向 A：统一系统无衬线 + 等宽数字）----
 
-/**
- * 标题字族：衬线。
- * Android 无内置衬线中文字体，FontFamily.Serif 落到系统 serif 字体：
- * 拉丁字母与数字呈衬线；中文 glyph 在多数 ROM 上会再回退到系统默认黑体，
- * 即"标题衬线"目前只对拉丁字符生效。要完整还原原型的宋体中文标题，
- * 需内置 Noto Serif SC 等字体资产——按约定暂不引入字体依赖/资产，待确认后再补。
- */
-val AppDisplayFontFamily: FontFamily = FontFamily.Serif
+/** 标题字族：系统无衬线，消除中文回退黑体与拉丁衬线混排的割裂感，靠字重与字号阶梯拉层级。 */
+val AppDisplayFontFamily: FontFamily = FontFamily.Default
 
-/** 正文字族：无衬线（系统默认，等价于原型的 PingFang SC / system-ui 栈）。 */
+/** 正文字族：无衬线。 */
 val AppBodyFontFamily: FontFamily = FontFamily.Default
 
 /** 数字字族：等宽。价格/日期/倒计时/计数专用，配合 [withTabularNumbers] 的 tnum 使用。 */
@@ -29,44 +20,44 @@ val AppMonoFontFamily: FontFamily = FontFamily.Monospace
 val AppTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = AppDisplayFontFamily,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 28.sp,
         letterSpacing = (-0.5).sp,
         lineHeight = 36.sp,
     ),
     displayMedium = TextStyle(
         fontFamily = AppDisplayFontFamily,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
         letterSpacing = (-0.4).sp,
         lineHeight = 32.sp,
     ),
     displaySmall = TextStyle(
         fontFamily = AppDisplayFontFamily,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 22.sp,
         letterSpacing = (-0.3).sp,
         lineHeight = 30.sp,
     ),
     headlineLarge = TextStyle(
         fontFamily = AppDisplayFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 22.sp,
-        letterSpacing = (-0.3).sp,
-        lineHeight = 30.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        letterSpacing = (-0.2).sp,
+        lineHeight = 28.sp,
     ),
     headlineMedium = TextStyle(
         fontFamily = AppDisplayFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 20.sp,
-        letterSpacing = (-0.3).sp,
-        lineHeight = 28.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 18.sp,
+        letterSpacing = (-0.2).sp,
+        lineHeight = 26.sp,
     ),
     headlineSmall = TextStyle(
         fontFamily = AppDisplayFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 18.sp,
-        lineHeight = 26.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
     ),
     titleLarge = TextStyle(
         fontFamily = AppBodyFontFamily,

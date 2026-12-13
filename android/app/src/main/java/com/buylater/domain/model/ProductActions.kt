@@ -8,6 +8,8 @@ sealed class ProductAction(val label: String) {
     object CoolAgain : ProductAction("再冷静 7 天")
     object SkipCooling : ProductAction("结束冷静，回顾一下")
     object EditConditions : ProductAction("调整计划")
+    object SwitchToNeed : ProductAction("转入需要买")
+    object SwitchToWant : ProductAction("转入再想想")
     object ReCapture : ProductAction("重新想买")
     object DeleteProduct : ProductAction("删除商品")
 }
@@ -20,6 +22,14 @@ fun getAvailableActions(
     festivals: List<ShoppingFestival> = PRESET_FESTIVALS,
 ): List<ProductActionItem> {
     val status = getProductStatus(product, now, festivals)
+    if (product.intent == PurchaseIntent.NEED && !product.isTerminal()) {
+        return listOf(
+            ProductActionItem(ProductAction.MarkAsBought, true),
+            ProductActionItem(ProductAction.SwitchToWant),
+            ProductActionItem(ProductAction.Abandon),
+            ProductActionItem(ProductAction.DeleteProduct),
+        )
+    }
     val primary = when (status) {
         ProductStatus.CAPTURED -> ProductAction.CoolAgain
         ProductStatus.COOLING, ProductStatus.WAITING_PRICE,
@@ -29,11 +39,19 @@ fun getAvailableActions(
     }
     val secondary = when (status) {
         ProductStatus.BOUGHT, ProductStatus.ABANDONED -> listOf(ProductAction.DeleteProduct)
-        ProductStatus.COOLING -> listOf(ProductAction.SkipCooling, ProductAction.MarkAsBought, ProductAction.Abandon, ProductAction.DeleteProduct)
+        ProductStatus.COOLING -> listOf(
+            ProductAction.SkipCooling,
+            ProductAction.SwitchToNeed,
+            ProductAction.MarkAsBought,
+            ProductAction.Abandon,
+            ProductAction.DeleteProduct,
+        )
         else -> listOfNotNull(
             ProductAction.CoolAgain.takeUnless { primary == it },
             ProductAction.MarkAsBought.takeUnless { primary == it },
-            ProductAction.Abandon, ProductAction.DeleteProduct,
+            ProductAction.SwitchToNeed,
+            ProductAction.Abandon,
+            ProductAction.DeleteProduct,
         )
     }
     return listOf(ProductActionItem(primary, true)) + secondary.map { ProductActionItem(it) }

@@ -4,7 +4,36 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [3.0.0] - 2026-12-13
+
+> **升级提示（破坏性变更）**：本版本清理了历史冗余表与迁移链，本地数据库切换为干净的 Room v1（`buylater_v2.db`）。从 v2.x 升级前请先在旧版「设置 → 导出备份」保存 JSON 文件，升级后再从「设置 → 从备份恢复」导入（v4 备份格式向下兼容 v1–v3，缺省 `intent` 自动归入 `want`）。
+
+### 重大重构：个人消费清单（方向 A · 双轨分段切换）
+
+- **产品定位与领域模型升级**：
+  - 引入双轨消费意图 `PurchaseIntent`（`NEED` 需要买 / `WANT` 再想想）：刚需无强制冷静期、详情页主操作为「标记已购买」；愿望保留冷静期、目标价与购物节等待闭环。
+  - 清空历史包袱：移除僵尸表 `BudgetEntity`、3 个废弃列与 8 段历史迁移代码，重置为干净的 Room v1（`buylater_v2.db`），备份升级至 v4（兼容缺省 `intent` 回落 `want`）。
+- **视觉基调重构（方向 A · 清爽瑞士工具风）**：
+  - 重构 `Color.kt`、`Theme.kt`、`Type.kt`、`Shape.kt`、`Dimens.kt` 与启动页主题：浅色冷灰白 `#F7F8FA` + 纯白分组卡 `#FFFFFF`，深色深石板 `#111317` + `#1B1E24`；建立深松绿（需要买）/ 暖琥珀（再想想）/ 独立危险红三语义色；全站统一系统无衬线字体 + 等宽数字；收紧圆角并新增 `GroupedListCard`、`NeedCheckRow`、`WantItemRow` 轻清单组件。
+- **信息架构与核心界面简化**：
+  - **2-Tab 贴底轻量导航（「清单」/「记录」）**：移除独立「搜索」Tab（搜索收进清单与记录顶栏原地展开）、移除 `AddChooserSheet`、`ProductFilterPanel`、`FilterPreferences`、`SearchHistoryStore`。
+  - **双轨分段切换主屏（「清单」）**：顶部可点击双轨汇总切换卡（`需要买` ｜ `再想想`，诚实统计已知金额与待补价）+ 单行场景清单胶囊；「需要买」轨支持左侧圆形勾选框一键标已买并弹出 Snackbar 撤销；「再想想」轨展示紧凑购物节横幅、到期决策卡与人话等待行。
+  - **渐进式贴键盘快记弹窗**：点 `+` 直接进入快记半屏，顶行 `[ 需要买 | 再想想 ]` 切换，刚需 2 秒录完，愿望默认带 7 天冷静期，动机/链接/提醒/分类按需展开；编辑页同样支持一键切换轨道。
+  - **「记录」与复盘页**：集中展示「理性消费复盘」卡与已买下 / 已放弃历史记录。
+
+### 新增与优化
+
+- **核心链路补强**：
+  - **系统分享快速录入（`ACTION_SEND` `text/plain`）**：新增 `ShareTextParser` 纯函数解析淘宝/天猫/京东/拼多多/Steam/小红书等平台分享文本（提取合法 http/https 链接、识别平台、清洗口令与模板文案），从外部 App 分享至 BuyLater 直接预填商品表单并默认归入「再想想 + 7 天冷静期」。
+  - **快速添加表单支持直接设定冷静期**：快记表单接入 `CoolingPeriodFieldBlock`，并在分享入口或展开更多时支持「来源平台」「商品链接」输入与校验。
+  - **详情页快捷更新当前价**：非终态且存在目标价/当前价的商品可在「决策条件」卡片内一键弹出「记录/更新当前价」对话框，即时重算状态并提示是否已达到目标价。
+  - **待决策放弃二次确认**：清单页待决策卡片点击「放弃」弹出确认与可选放弃原因对话框，避免单点误触。
+- **理性消费复盘与购物节闭环**：
+  - **理性消费复盘卡**：在 `PlanSummary.kt` 新增 `summarizeRationalReview`，在「记录」页存在历史记录时展示已放弃省下金额、已购买花费金额与冷静后放弃率（严格单列未知价件数，不按 ¥0 估算），点击分栏可快筛已放弃/已买下。
+  - **购物节横幅直达筛选**：「再想想」轨顶部紧凑购物节横幅支持直接点选按该购物节筛选商品。
+  - **应用内购物节日期管理**：恢复 `FestivalDateStore` 与 `FestivalRepository` 写入接口，设置页「偏好」新增「购物节日期」管理面板（`FestivalManageSheet`），支持修改内置/自定义节日期、添加自定义购物节、移除与恢复内置默认。
+- **轻量清理与精简**：
+  - 移除死组件 `ExpandableFormSection`、薄封装 `SaveProductUseCase`、未使用的 `ProductRepository.insertProduct`/`updateProduct` 与 `ProductDao.updateProduct`、未使用的 `ProductCategory.emoji` 及 `AddProductUiState` 幽灵字段。
 
 ### 修复与优化
 
@@ -13,18 +42,19 @@
   - **消除 30 秒整树重组**：`LocalAppNow` 由 `staticCompositionLocalOf` 改为 `compositionLocalOf`，仅重组读取当前时间的节点。
   - **备份与路由健壮性**：`BackupSerializer` 兼容并归一 v1 旧状态、补全清单 ID/名称与路由安全字符校验；`Screen` 路由参数统一 URL 编码；`BackupManager` 单事务导出快照、`restoreBackup` 切至 `Dispatchers.IO` 并兜底保留默认清单；Room DAO 写入迁移至 `@Upsert` 防止外键级联误删关联。
 - **中优先级并发与体验修复**：
-  - 修复 `SettingsViewModel` / `AddProductViewModel` 协程 `CancellationException` 被吞问题；补齐 `AddProductViewModel.selectList` 保存锁与 `AddProductSheet` 无输入关闭重置；`ProductsViewModel` 改为 `Channel(CONFLATED)` 串行持久化筛选并阻止异步 `load()` 覆盖用户新选条件；`ProductDetailViewModel.confirmRecapture` 改为写入成功后关闭确认框。
+  - 修复 `SettingsViewModel` / `AddProductViewModel` 协程 `CancellationException` 被吞问题；补齐 `AddProductViewModel.selectList` 保存锁与 `AddProductSheet` 无输入关闭重置；`ProductDetailViewModel.confirmRecapture` 改为写入成功后关闭确认框。
   - 根导航新建清单抽离为轻量 `CreateListViewModel`，避免在 `MainScaffold` 重复订阅全量流。
   - 表单与展示细节：目标价与清单预算键盘改为 `KeyboardType.Decimal`；编辑自定义分类退格不闪退并在保存时 `trim`；`EditConditionsSheet` 基线纳入 `rememberSaveable`；清单详情决策分区移入 `ListDetailViewModel` 预计算并修正历史空态文案；购物节通知不再把未知价格显示为 `¥0`；异常缺失 `coolingEndAt` 的 `COOLING` 记录自动落回 `REVIEW_DUE`。
-  - 视觉与系统适配：浅色次级文字 `LightFgSecondary` 加深至 `#5E564E` 恢复层级；`MainActivity` 同步导航栏深浅色；系统通知设置跳转补齐 `ActivityNotFoundException` 兜底。
+  - 视觉与系统适配：`MainActivity` 同步状态栏与导航栏深浅色；系统通知设置跳转补齐 `ActivityNotFoundException` 兜底。
 - **工程与构建清理**：
   - 全仓 `hiltViewModel` 迁至 `androidx.hilt.lifecycle.viewmodel.compose`；开启 Release `isShrinkResources = true` 并迁至 Kotlin `compilerOptions`；修正 `proguard-rules.pro` 并移除根目录冗余副本。
   - 清理 11 个未使用的旧分类图标、死代码分支与 3 条 `ic_launcher` 资源规范 Lint 警告（移动至 `drawable-nodpi/ic_launcher_foreground.png`）；`AnimationTokens.motionScale` 改由 `mutableFloatStateOf` 驱动，移除 `Pressable` 多余 `composed` 包装；缓存 `DateFormatter` 并为 `relativeTime` 注入时钟；配置 Android 自动备份规则排除 `reminder_delivery.xml`。
 
 ### 验证
 
-- `testDebugUnitTest`：30 个测试套件、330 项单元测试全部通过。
-- `compileDebugAndroidTestKotlin`、`lintDebug`（应用自身 0 errors / 0 warnings）、`assembleDebug`、`assembleRelease` 全部通过。
+- `testDebugUnitTest`：29 个测试套件、296 项单元测试全部通过。
+- `compileDebugAndroidTestKotlin`、`lintDebug`（应用自身 0 errors / 0 warnings）、`assembleDebug`、`assembleRelease`（R8 混淆与资源裁剪）全部通过。
+- 实机测试通过。
 
 ## [2.6.0] - 2026-10-18
 

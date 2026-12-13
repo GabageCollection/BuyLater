@@ -3,6 +3,7 @@ package com.buylater.domain.usecase
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductAction
 import com.buylater.domain.model.ProductStatus
+import com.buylater.domain.model.PurchaseIntent
 import java.time.Instant
 import javax.inject.Inject
 
@@ -34,10 +35,19 @@ class ExecuteProductActionUseCase @Inject constructor() {
             updatedAt = now,
         )
 
-        ProductAction.CoolAgain -> product.copy(
+        ProductAction.CoolAgain, ProductAction.SwitchToWant -> product.copy(
+            intent = PurchaseIntent.WANT,
             status = ProductStatus.COOLING,
             coolingStartAt = now,
             coolingEndAt = now.plusSeconds(coolingDays * 24L * 60L * 60L),
+            updatedAt = now,
+        )
+
+        ProductAction.SwitchToNeed -> product.copy(
+            intent = PurchaseIntent.NEED,
+            status = ProductStatus.CAPTURED,
+            coolingStartAt = null,
+            coolingEndAt = null,
             updatedAt = now,
         )
 

@@ -28,4 +28,16 @@ interface FestivalRepository {
      * 写入路径（备份恢复等）在改完存储后必须调用，否则界面仍显示进程启动时的旧快照。
      */
     fun refresh()
+
+    /** 修改指定购物节（内置或自定义）的日期（ISO yyyy-MM-dd）并刷新订阅流。 */
+    fun updateFestivalDate(festivalId: String, date: String)
+
+    /** 新增一个自定义购物节（一次性日期，不滚年）并刷新订阅流。 */
+    fun addCustomFestival(name: String, date: String, color: Long = 0xFFC65F3A): ShoppingFestival
+
+    /** 删除自定义购物节或软删除内置购物节，并刷新订阅流。 */
+    fun deleteFestival(festivalId: String)
+
+    /** 恢复全部内置购物节的默认日期与展示状态（保留用户自定义节），并刷新订阅流。 */
+    fun resetPresetFestivals()
 }

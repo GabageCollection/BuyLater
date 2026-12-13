@@ -34,12 +34,9 @@ interface ProductDao {
     @Query("DELETE FROM products")
     suspend fun deleteAllProducts()
 
-    @Update
-    suspend fun updateProduct(product: ProductEntity)
-
     /** 仅更新状态（后台每日刷新用），不触碰 updatedAt，避免污染"最近编辑"排序 */
-    @Query("UPDATE products SET status = :status, lastActionAt = :lastActionAt WHERE id = :id")
-    suspend fun updateStatus(id: String, status: String, lastActionAt: Long?)
+    @Query("UPDATE products SET status = :status WHERE id = :id")
+    suspend fun updateStatus(id: String, status: String)
 
     @Delete
     suspend fun deleteProduct(product: ProductEntity)

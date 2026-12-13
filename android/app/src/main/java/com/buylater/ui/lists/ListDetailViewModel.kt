@@ -4,23 +4,30 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.buylater.core.notification.ExactReminderPlanner
+import com.buylater.core.util.AppClock
+import com.buylater.domain.model.ListSortRule
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
+import com.buylater.domain.model.ProductAction
 import com.buylater.domain.model.ProductCategory
+import com.buylater.domain.model.PurchaseIntent
 import com.buylater.domain.model.ShoppingFestival
 import com.buylater.domain.model.ShoppingList
 import com.buylater.domain.model.isActive
 import com.buylater.domain.model.partitionDecisionDueWith
+import com.buylater.domain.model.summarizeBudget
 import com.buylater.domain.model.withEffectiveStatus
 import com.buylater.domain.repository.FestivalRepository
+import com.buylater.domain.repository.ProductRepository
 import com.buylater.domain.repository.ShoppingListRepository
+import com.buylater.domain.usecase.ExecuteProductActionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.time.Instant
 import javax.inject.Inject
-import com.buylater.core.util.AppClock
-import com.buylater.domain.model.ListSortRule
-import com.buylater.domain.model.summarizeBudget
 
 data class ListDetailUiState(
     val list: ShoppingList? = null,
@@ -35,6 +42,10 @@ data class ListDetailUiState(
     val sortedProducts: List<Product> = emptyList(),
     val decisionProducts: List<Product> = emptyList(),
     val restProducts: List<Product> = emptyList(),
+    /** 双轨分区（活跃模式下生效，遵循清单排序规则） */
+    val needProducts: List<Product> = emptyList(),
+    val wantDecisionProducts: List<Product> = emptyList(),
+    val wantWaitingProducts: List<Product> = emptyList(),
     val productCount: Int = 0,
     val totalCurrentPrice: Double = 0.0,
     val festivals: List<ShoppingFestival> = emptyList(),
@@ -46,12 +57,17 @@ data class ListDetailUiState(
     val unknownPriceCount: Int = 0,
     val sortOverride: ListSortRule? = null,
     val deleted: Boolean = false,
+    val busyProductIds: Set<String> = emptySet(),
+    val actionError: String? = null,
 ) {
     val activeFilterCount: Int
         get() = (if (activePriorityFilter != null) 1 else 0) +
             (if (activeCategoryFilter != null) 1 else 0)
 
     val hasFilter: Boolean get() = activeFilterCount > 0
+
+    val activeSortRule: ListSortRule
+        get() = sortOverride ?: list?.sortRule ?: ListSortRule.CREATED_DESC
 }
 
 @HiltViewModel
@@ -59,6 +75,9 @@ class ListDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val shoppingListRepository: ShoppingListRepository,
     festivalRepository: FestivalRepository,
+    private val productRepository: ProductRepository,
+    private val executeProductActionUseCase: ExecuteProductActionUseCase,
+    private val exactReminderPlanner: ExactReminderPlanner,
     private val clock: AppClock = AppClock(),
 ) : ViewModel() {
 
@@ -70,6 +89,9 @@ class ListDetailViewModel @Inject constructor(
     // 编辑清单弹窗的保存状态：独立成流，避免被 combine 的 copy 覆盖
     private val _listSaveState = MutableStateFlow(ListSaveState())
     val listSaveState: StateFlow<ListSaveState> = _listSaveState.asStateFlow()
+
+    private val _quickBoughtEvents = MutableSharedFlow<QuickBoughtEvent>(extraBufferCapacity = 1)
+    val quickBoughtEvents: SharedFlow<QuickBoughtEvent> = _quickBoughtEvents.asSharedFlow()
 
     init {
         viewModelScope.launch {
@@ -100,6 +122,17 @@ class ListDetailViewModel @Inject constructor(
                     now = now,
                     festivals = festivals,
                 )
+                val needList = if (state.showHistory) emptyList() else filtered.filter { it.intent == PurchaseIntent.NEED }
+                val wantPartition = if (state.showHistory) {
+                    com.buylater.domain.model.DecisionPartition(emptyList(), emptyList())
+                } else {
+                    partitionDecisionDueWith(
+                        products = filtered.filter { it.intent == PurchaseIntent.WANT },
+                        order = { sortRule.sort(it) },
+                        now = now,
+                        festivals = festivals,
+                    )
+                }
                 state.copy(
                     list = list,
                     products = effective,
@@ -109,6 +142,9 @@ class ListDetailViewModel @Inject constructor(
                     sortedProducts = filtered,
                     decisionProducts = partition.decision,
                     restProducts = partition.rest,
+                    needProducts = needList,
+                    wantDecisionProducts = wantPartition.decision,
+                    wantWaitingProducts = wantPartition.rest,
                     productCount = effective.size,
                     totalCurrentPrice = summarizeBudget(effective, list?.budgetCap).planned,
                     unknownPriceCount = effective.count { it.plannedPrice == null },
@@ -158,6 +194,50 @@ class ListDetailViewModel @Inject constructor(
         _uiState.update { it.withFilter(priority = null, categoryId = null) }
     }
 
+    /** 清单内「需要买」一键勾选买下，支持通过 Snackbar 撤销。 */
+    fun quickMarkBought(product: Product) {
+        if (product.id in _uiState.value.busyProductIds) return
+        _uiState.update { it.copy(busyProductIds = it.busyProductIds + product.id, actionError = null) }
+        viewModelScope.launch {
+            try {
+                val updated = executeProductActionUseCase(
+                    product = product,
+                    action = ProductAction.MarkAsBought,
+                    actualPrice = product.plannedPrice,
+                )
+                productRepository.saveProductWithLists(updated)
+                exactReminderPlanner.planFor(updated)
+                _quickBoughtEvents.tryEmit(
+                    QuickBoughtEvent(originalProduct = product, message = "已买下「${product.title}」")
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update { it.copy(actionError = "操作未完成，请重试") }
+            } finally {
+                _uiState.update { it.copy(busyProductIds = it.busyProductIds - product.id) }
+            }
+        }
+    }
+
+    /** 撤销清单内刚刚的一键买下。 */
+    fun undoQuickBought(originalProduct: Product) {
+        if (originalProduct.id in _uiState.value.busyProductIds) return
+        _uiState.update { it.copy(busyProductIds = it.busyProductIds + originalProduct.id, actionError = null) }
+        viewModelScope.launch {
+            try {
+                productRepository.saveProductWithLists(originalProduct.copy(updatedAt = Instant.now()))
+                exactReminderPlanner.planFor(originalProduct)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update { it.copy(actionError = "撤销失败，可在记录页重新加入") }
+            } finally {
+                _uiState.update { it.copy(busyProductIds = it.busyProductIds - originalProduct.id) }
+            }
+        }
+    }
+
     private fun ListDetailUiState.withFilter(priority: Priority?, categoryId: String?): ListDetailUiState {
         val visible = if (showHistory) historyProducts else products
         val sortRule = sortOverride ?: list?.sortRule ?: ListSortRule.CREATED_DESC
@@ -169,6 +249,17 @@ class ListDetailViewModel @Inject constructor(
             now = clock.now.value,
             festivals = festivals,
         )
+        val needList = if (showHistory) emptyList() else filtered.filter { it.intent == PurchaseIntent.NEED }
+        val wantPartition = if (showHistory) {
+            com.buylater.domain.model.DecisionPartition(emptyList(), emptyList())
+        } else {
+            partitionDecisionDueWith(
+                products = filtered.filter { it.intent == PurchaseIntent.WANT },
+                order = { sortRule.sort(it) },
+                now = clock.now.value,
+                festivals = festivals,
+            )
+        }
         return copy(
             activePriorityFilter = priority,
             activeCategoryFilter = categoryId,
@@ -176,6 +267,9 @@ class ListDetailViewModel @Inject constructor(
             sortedProducts = filtered,
             decisionProducts = partition.decision,
             restProducts = partition.rest,
+            needProducts = needList,
+            wantDecisionProducts = wantPartition.decision,
+            wantWaitingProducts = wantPartition.rest,
         )
     }
 

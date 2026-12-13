@@ -5,6 +5,7 @@ import com.buylater.core.util.validatePriceInput
 import com.buylater.domain.model.Priority
 import com.buylater.domain.model.Product
 import com.buylater.domain.model.ProductCategory
+import com.buylater.domain.model.PurchaseIntent
 import com.buylater.domain.model.toLocalDate
 import com.buylater.domain.model.isTerminal
 import com.buylater.domain.model.ProductStatus
@@ -29,6 +30,7 @@ internal data class ProductEditFormState(
     val coolingDays: Int? = null,
     val coolingChanged: Boolean = false,
     val festivalDate: String? = null,
+    val intent: PurchaseIntent = PurchaseIntent.WANT,
 ) {
     val currentPriceError: String? get() = priceError(currentPrice)
     val targetPriceError: String? get() = priceError(targetPrice)
@@ -46,6 +48,7 @@ internal data class ProductEditFormState(
         }
         return product.copy(
             title = title.trim(),
+            intent = intent,
             reason = reason.trim().ifEmpty { null },
             categoryId = normalizedCategoryId,
             priority = priority,
@@ -85,6 +88,7 @@ internal data class ProductEditFormState(
             tags = product.tags.joinToString(", "),
             seriesName = product.seriesName.orEmpty(),
             festivalDate = product.festivalDate,
+            intent = product.intent,
         )
 
         private fun priceError(value: String): String? =
